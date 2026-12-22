@@ -1,0 +1,102 @@
+// Mirrors server/internal/game/view.go.
+
+export type Phase = 'lobby' | 'question' | 'closed' | 'discussion' | 'revote' | 'result' | 'finished';
+
+export interface Level {
+  label: string;
+  correct: number;
+  wrong: number;
+  range: { from: number; to: number; best: boolean };
+}
+
+export interface Question {
+  text: string;
+  options: string[];
+  letters: boolean;
+  multiplier: number;
+}
+
+export interface RecapEntry {
+  number: number;
+  text: string;
+  answer: string;
+  level: string;
+  sure: boolean;
+  correct: string;
+  right: boolean | null;
+  points: number | null;
+}
+
+export interface Me {
+  name: string;
+  total: number;
+  rank: number | null;
+  of: number;
+  answer: { option: number; level: number; locked: boolean } | null;
+  points: number | null;
+  right: boolean | null;
+  rounds?: number[];
+  recap?: RecapEntry[];
+}
+
+export interface Seat {
+  id: string;
+  name: string;
+  connected: boolean;
+  answered: boolean;
+}
+
+export interface ScoreRow {
+  rank: number;
+  name: string;
+  total: number;
+  gained: number;
+}
+
+export interface HostView {
+  locked: boolean;
+  players: Seat[];
+  answered: number;
+  can_discuss: boolean;
+  suggest_discuss: boolean;
+  add_time_step: number;
+  auto_advance: boolean;
+  last: boolean;
+  distributions?: number[][];
+  leaderboard?: ScoreRow[];
+  podium?: ScoreRow[];
+  key?: RecapEntry[];
+}
+
+export type RevoteScoring = 'half_half' | 'last' | 'first' | 'unscored';
+
+export interface GameState {
+  type: 'state';
+  code: string;
+  title: string;
+  phase: Phase;
+  phase_id: number;
+  warmup: boolean;
+  number: number;
+  total: number;
+  round: number;
+  remaining_ms: number | null;
+  question?: Question;
+  levels?: Level[];
+  revote_scoring?: RevoteScoring;
+  prompt?: string;
+  reveal?: { correct: number | null; explanation: string };
+  me?: Me;
+  host?: HostView;
+}
+
+export interface QuizInfo {
+  title: string;
+  questions: number;
+  levels: Level[];
+  warmup: boolean;
+  time_limit: number | null;
+  discussion: boolean;
+  revote_scoring: RevoteScoring;
+  speed_bonus: number;
+}

@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState } from 'react';
+import type { GameState } from './types';
+
+export type Hello =
+  | { type: 'host'; code: string; token: string }
+  | { type: 'join'; code: string; name?: string; token?: string };
+
+export interface Stopped {
+  reason: string;
+}
+
+// The server sends a beat every 10 seconds; longer silence means a dead link.
+const SILENCE_MS = 25_000;
+const FINAL = ['kicked', 'replaced', 'ended'];
+
+/** Keeps one browser attached to a game and reconnects until told to stop. */
+export function useGame(hello: Hello | null, onJoined?: (code: string, token: string) => void) {
+  const [state, setState] = useState<GameState | null>(null);
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [lost, setLost] = useState(false);
+  const [stopped, setStopped] = useState<Stopped | null>(null);
+  const socket = useRef<WebSocket | null>(null);
+  const joined = useRef(onJoined);
+  joined.current = onJoined;
+
+  useEffect(() => {
+    if (!hello) return;
+    let current = hello;
+    let ws: WebSocket;
+    let retry = 0;
+    let retryTimer = 0;
+    let heard = performance.now();
+    let phaseId = -1;
+    let over = false;
+
+    setState(null);
+    setStopped(null);
+    setLost(false);
+
+    const stop = (reason: string) => {
+      over = true;
+      setStopped({ reason });
+    };
+
+    const connect = () => {
+      window.clearTimeout(retryTimer);
+      heard = performance.now();
+      const mine = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+      ws = mine;
+      socket.current = mine;
+      mine.onopen = () => mine.send(JSON.stringify(current));
+      mine.onmessage = (event) => {
+        if (ws !== mine) return;
+        heard = performance.now();
+        const m = JSON.parse(event.data);
+        const until = m.remaining_ms == null ? null : performance.now() + m.remaining_ms;
+        if (m.type === 'state') {
+          retry = 0;
+          phaseId = m.phase_id;
+          setLost(false);
+          setDeadline(until);
+          setState(m);
+        } else if (m.type === 'beat' && m.phase_id === phaseId) {
+          setDeadline(until);
+        } else if (m.type === 'joined') {
+          // From here on, reconnect as the same player.
+          current = { type: 'join', code: m.code, token: m.token };
+          joined.current?.(m.code, m.token);
+        } else if (m.type === 'error') {
+          stop(m.error);
+        }
+      };
+      mine.onclose = (event) => {
+        if (over || ws !== mine) return;
+        if (event.code === 4000 && FINAL.includes(event.reason)) return stop(event.reason);
+        setLost(true);
+        retryTimer = window.setTimeout(connect, Math.min(5000, 400 * 2 ** retry++));
+      };
+    };
+
+    const check = () => {
+      if (over || document.hidden) return;
+      const silent = performance.now() - heard > SILENCE_MS;
+      if (ws.readyState === WebSocket.CLOSED || silent) {
+        const old = ws;
+        setLost(true);
+        connect();
+        old.close();
+      }
+    };
+
+    connect();
+    const watchdog = window.setInterval(check, 5000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('online', check);
+    return () => {
+      over = true;
+      window.clearTimeout(retryTimer);
+      window.clearInterval(watchdog);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('online', check);
+      ws.close();
+    };
+  }, [hello]);
+
+  const send = (message: object) => {
+    if (socket.current?.readyState === WebSocket.OPEN && state) {
+      socket.current.send(JSON.stringify({ phase_id: state.phase_id, ...message }));
+    }
+  };
+
+  return { state, deadline, lost, stopped, send };
+}
+
+/** Small JSON store that survives private mode and blocked storage. */
+export const saved = {
+  get<T>(key: string): T | null {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? 'null');
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: unknown) {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Without storage the game still works; it just cannot resume.
+    }
+  },
+};

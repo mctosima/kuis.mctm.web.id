@@ -1,0 +1,158 @@
+// Every word the user sees. To add English, add a second object of this shape.
+import type { Level, RevoteScoring } from './types';
+
+const number = new Intl.NumberFormat('id-ID');
+const minus = (text: string) => text.replace('-', '−');
+
+export const score = (n: number) => minus(number.format(n));
+export const gain = (n: number) => (n > 0 ? '+' : '') + minus(number.format(n));
+export const letter = (i: number) => String.fromCharCode(65 + i);
+export const spacedCode = (code: string) => `${code.slice(0, 3)}\u00a0${code.slice(3)}`;
+
+const revote: Record<RevoteScoring, string> = {
+  half_half: 'Nilai soal ini: setengah dari jawaban pertama, setengah dari jawaban ulang.',
+  last: 'Nilai soal ini diambil dari jawaban ulang saja.',
+  first: 'Nilai soal ini tetap diambil dari jawaban pertama.',
+  unscored: 'Soal ini tidak dinilai.',
+};
+
+export const id = {
+  join: {
+    intro: 'Masuk ke kuis',
+    code: 'Kode',
+    codeHint: 'Enam angka di layar kelas',
+    name: 'Nama panggilan',
+    submit: 'Masuk',
+  },
+  errors: {
+    not_found: 'Kode ini tidak ditemukan. Periksa lagi angka di layar kelas.',
+    locked: 'Ruang sudah dikunci. Minta pengajar membukanya.',
+    late_blocked: 'Kuis sudah dimulai dan peserta baru tidak bisa masuk.',
+    finished: 'Kuis ini sudah selesai.',
+    server_full: 'Server sedang penuh. Coba lagi beberapa menit lagi.',
+    game_full: 'Kuis ini sudah penuh.',
+    name_invalid: 'Isi nama 1 sampai 20 huruf.',
+    name_taken: 'Nama ini sudah dipakai. Tambahkan inisial, misalnya.',
+    code_format: 'Kode terdiri dari 6 angka.',
+    kicked: 'Pengajar mengeluarkanmu dari kuis ini.',
+    replaced: 'Kuis ini dibuka di jendela lain.',
+    ended: 'Kuis ini sudah ditutup.',
+  } as Record<string, string>,
+  reopen: 'Lanjutkan di sini',
+  reconnecting: 'Koneksi terputus. Menyambung lagi…',
+  loading: 'Memuat…',
+
+  warmup: 'Pemanasan',
+  warmupNote: 'Pemanasan, tidak dinilai',
+  questionOf: (n: number, total: number) => `Soal ${n} dari ${total}`,
+  revoteTag: 'Jawab ulang',
+  multiplier: (n: number) => (n === 0 ? 'Tidak dinilai' : `Poin ×${n}`),
+  timeLeft: 'Sisa waktu',
+  revoteScoring: revote,
+  correct: 'Jawaban benar',
+
+  range: ({ range }: Level) => {
+    if (!range.best) return 'Tidak pernah paling untung';
+    if (range.from <= 0 && range.to >= 100) return 'Selalu paling untung';
+    if (range.from <= 0) return `Paling untung kalau peluang benarmu di bawah ${range.to}%`;
+    if (range.to >= 100) return `Paling untung kalau peluang benarmu di atas ${range.from}%`;
+    return `Paling untung kalau peluang benarmu ${range.from}–${range.to}%`;
+  },
+
+  player: {
+    hello: (name: string) => `Halo, ${name}`,
+    lobby: 'Kamu sudah masuk. Kuis dimulai sebentar lagi.',
+    yourAnswer: 'Jawabanmu',
+    howSure: 'Seberapa yakin?',
+    ifRight: 'benar',
+    ifWrong: 'salah',
+    change: 'Ganti jawaban',
+    lockedIn: 'Jawaban terkunci',
+    waiting: 'Menunggu teman yang lain.',
+    pickLetter: 'Pilih huruf sesuai layar kelas',
+    closed: 'Waktu menjawab selesai',
+    lookUp: 'Lihat layar kelas.',
+    noAnswer: 'Kamu belum menjawab soal ini.',
+    firstAnswer: 'Jawaban pertamamu',
+    right: 'Benar',
+    wrong: 'Belum tepat',
+    missed: 'Tidak menjawab',
+    perRound: (first: string, second: string) => `Jawaban pertama ${first}, jawaban ulang ${second}.`,
+    saved: 'Jawabanmu tersimpan',
+    hiddenAnswer: 'Jawaban benar belum ditampilkan.',
+    sureButWrong: 'Kamu yakin, padahal keliru. Bagian ini yang paling perlu kamu pelajari lagi.',
+    wouldBe: (points: string) => `Pemanasan tidak dinilai. Kalau dinilai: ${points}`,
+    total: 'Total',
+    rank: 'Peringkat',
+    rankOf: (rank: number, of: number) => `${rank} dari ${of}`,
+    done: 'Kuis selesai',
+    relearn: 'Pelajari lagi ini dulu',
+    relearnNote: 'Kamu menjawabnya dengan yakin, tetapi keliru.',
+    allAnswers: 'Semua jawabanmu',
+    another: 'Masuk ke kuis lain',
+  },
+
+  host: {
+    notTeacher: 'Halaman pengajar hanya bisa dibuka di laptop yang menjalankan Geims.',
+    joinInstead: 'Masuk sebagai peserta',
+    quizBroken: 'Berkas kuis belum bisa dibaca.',
+    offline: 'Server Geims tidak menjawab. Pastikan jendela Terminal-nya masih terbuka, lalu coba lagi.',
+    retry: 'Coba lagi',
+    open: 'Buka ruang tunggu',
+    questions: (n: number) => `${n} soal`,
+    withWarmup: 'diawali satu soal pemanasan',
+    perQuestion: (s: number | null) => (s === null ? 'Tanpa batas waktu' : `${s} detik per soal`),
+    speed: (n: number) => (n === 0 ? 'Menjawab cepat tidak menambah poin.' : `Menjawab cepat menambah sampai ${score(n)} poin.`),
+    discussion: 'Kalau kelas terbelah, ajak berdiskusi lalu jawab ulang.',
+    levels: 'Poin menurut keyakinan',
+    level: 'Keyakinan',
+    ifRight: 'Benar',
+    ifWrong: 'Salah',
+    bestWhen: 'Kapan dipilih',
+    joinAt: 'Buka di HP, lewat Wi-Fi yang sama',
+    joinCode: 'Kode',
+    scan: 'Kode QR untuk masuk ke kuis',
+    joined: (n: number) => `${n} peserta`,
+    nobody: 'Nama peserta akan muncul di sini.',
+    needPlayers: 'Tunggu paling sedikit satu peserta untuk memulai.',
+    lock: 'Kunci ruang',
+    unlock: 'Buka kunci',
+    start: 'Mulai',
+    skipWarmup: 'Lewati pemanasan',
+    close: 'Tutup soal',
+    addTime: (s: number) => `+${s} detik`,
+    discuss: 'Diskusikan',
+    revote: 'Jawab ulang',
+    reveal: 'Tampilkan hasil',
+    next: 'Lanjut',
+    finish: 'Lihat hasil akhir',
+    players: 'Peserta',
+    fullscreen: 'Layar penuh',
+    end: 'Akhiri kuis',
+    space: 'Spasi',
+    controls: 'Kendali kuis',
+    answered: 'menjawab',
+    closed: 'Waktu menjawab selesai',
+    split: 'Jawaban kelas terbelah. Diskusi akan berguna di sini.',
+    before: 'Sebelum',
+    after: 'Sesudah',
+    timeUp: 'Waktu diskusi habis',
+    answers: 'jawaban',
+    hiddenAnswer: 'Jawaban benar belum ditampilkan.',
+    leaderboard: 'Papan peringkat',
+    done: 'Kuis selesai',
+    thanks: 'Terima kasih sudah ikut. Hasilmu ada di HP masing-masing.',
+    key: 'Kunci jawaban',
+    again: 'Buka kuis baru',
+    hasAnswered: 'Sudah menjawab',
+    connected: 'Terhubung',
+    away: 'Terputus',
+    remove: 'Keluarkan',
+    closeDialog: 'Tutup',
+    cancel: 'Batal',
+    removeTitle: (name: string) => `Keluarkan ${name}?`,
+    removeBody: 'Jawaban dan poinnya ikut terhapus.',
+    endTitle: 'Akhiri kuis sekarang?',
+    endBody: 'Hasil akhir langsung tampil. Soal yang belum dibahas tidak dihitung.',
+  },
+};

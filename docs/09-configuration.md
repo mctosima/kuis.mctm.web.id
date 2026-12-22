@@ -1,0 +1,140 @@
+# Quiz configuration
+
+**Principle:** anything about how a quiz is played is a setting the host can change. Do not hard-code it in the server
+or the UI. The numbers in the other documents are defaults, and this file is the source of truth for them.
+
+## How it works
+
+- All defaults live in one versioned file, `defaults.json`, embedded in the Go server. The API serves the schema (type, range, default,
+  Indonesian label, help text), and the UI builds its settings screens from it. The front end holds no copy of the defaults.
+- Values are resolved in this order; later ones win:
+  1. Geims defaults
+  2. The host's own defaults
+  3. A preset, if the host picks one
+  4. Quiz settings
+  5. Question overrides (marked **Q** below)
+  6. Changes made just before starting a game
+- The server validates and stores the final values with the game, so later edits never change a running game or an old report.
+- **Warn, do not block.** If a legal choice weakens the quiz, explain why and let the host continue.
+
+## Settings
+
+### Scoring
+
+| Key | Values | Default |
+|---|---|---|
+| `confidence.enabled` **Q** | on, off | on |
+| `confidence.levels` | 2 to 4 levels, each with label, points if correct, points if wrong | Ragu 400/0, Cukup yakin 700/−200, Yakin 1000/−800 |
+| `confidence.on_timeout` | lowest level, discard answer | lowest level |
+| `points.correct`, `points.wrong` **Q** | −5000 to 5000; used when confidence is off | 1000, 0 |
+| `points.multiplier` **Q** | 0 (unscored), 1, 2, 3 | 1 |
+| `speed_bonus.max` **Q** | 0 to 1000; falls linearly to 0 at the time limit; correct answers only | 0 |
+| `score.floor_at_zero` | on, off; affects only the displayed total | off |
+| `tie_break` | total answer time, number correct, shared rank | total answer time |
+
+Warn when a confidence level is never the best choice at any probability, or when guessing at the highest level pays
+off. Show the host the probability range in which each level is best.
+
+### Time and pacing
+
+| Key | Values | Default |
+|---|---|---|
+| `time_limit` **Q** | 5 to 600 seconds, or no limit | 30 seconds |
+| `add_time_step` | 5 to 120 seconds | 15 seconds |
+| `close_when_all_answered` | on, off | on |
+| `auto_advance` | off, or 3 to 60 seconds after each result | off |
+| `warmup.enabled` | on, off | on |
+| `warmup.question` | built-in, or one written by the host | built-in |
+
+### Discussion and revote
+
+| Key | Values | Default |
+|---|---|---|
+| `discussion.enabled` **Q** | on, off | on |
+| `discussion.suggest_min`, `suggest_max` | 0 to 100% correct | 30%, 70% |
+| `discussion.duration` **Q** | 15 to 600 seconds, or no limit | 120 seconds |
+| `discussion.prompt` | text | Kelas terbelah. Yakinkan teman di sebelahmu |
+| `discussion.show_distribution` | on, off; warn when on | off |
+| `revote.scoring` | `half_half`, `last`, `first`, `unscored` | `half_half` |
+| `revote.time_limit` | same as question, or 5 to 600 seconds | same as question |
+
+### Bluffs
+
+| Key | Values | Default |
+|---|---|---|
+| `bluff.write_time` **Q** | 15 to 300 seconds | 45 seconds |
+| `bluff.guess_time` **Q** | 5 to 300 seconds | 30 seconds |
+| `bluff.max_shown` **Q** | 2 to 7 | 4 |
+| `bluff.points_correct` | 0 to 5000 | 700 |
+| `bluff.points_per_fooled`, `bluff.max_fooled_points` | 0 to 5000 | 100, 500 |
+| `bluff.points_wrote_truth` | 0 to 5000 | 700 |
+| `bluff.show_author` | on, off | on |
+| `bluff.min_backup_distractors` | 0 to 5 | 3 |
+
+### Display
+
+| Key | Values | Default |
+|---|---|---|
+| `question_on_phone` | on, off | on |
+| `shuffle_questions` | on, off | off |
+| `shuffle_options` | off, same order for everyone, different per player | off |
+| `reveal.correct_answer` **Q** | after each question, at the end, never | after each question |
+| `reveal.explanation` | on, off | on |
+| `leaderboard.show` | after each question, at the end, never | after each question |
+| `leaderboard.size` | 3 to 20 | 5 |
+| `podium.enabled` | on, off | on |
+| `phone.show_rank` | on, off | on |
+| `sound.enabled` | on, off | on |
+
+With a different option order per player, the projector shows the options without letters.
+
+### Joining and privacy
+
+| Key | Values | Default |
+|---|---|---|
+| `join.identity` | nickname, generated nickname, real name | nickname |
+| `join.student_id` | off, optional, required | off |
+| `join.student_id_label` | text | NIM |
+| `join.login` | optional, required | optional |
+| `join.email_domains` | list of domains; needs required login | none |
+| `join.late` | allowed, blocked | allowed |
+| `join.max_players` | 1 to the server limit | server limit |
+| `filter.profanity` | on, off; warn when off | on |
+| `filter.extra_words` | list | none |
+| `guest_data_days` | 1 to 90 | 90 |
+
+### Reports
+
+| Key | Values | Default |
+|---|---|---|
+| `report.difficult_below` | 0 to 100% correct | 35% |
+| `report.sure_level` | which confidence levels count as "sure" | highest level |
+| `report.grade_round` | first, last, best round for the number correct | last |
+
+## Presets
+
+A preset only fills in settings; everything stays editable. Hosts can save their own.
+
+| Preset (UI label) | Differences from the defaults |
+|---|---|
+| Classroom (Kelas) | None |
+| Quick test (Ujian singkat) | Confidence, warm-up, discussion, leaderboard, podium, and sound off; options shuffled per player; student ID required; answers revealed at the end |
+| Relaxed (Santai) | No negative points; generated nicknames |
+| Race (Balapan) | Confidence and discussion off; speed bonus 500; leaderboard after each question |
+| Strict confidence (Keyakinan ketat) | Levels 300/0, 600/−600, 900/−1800, the ratio used by certainty-based marking |
+
+## Settings screen
+
+- Show presets and the few common settings first: confidence, revote scoring, time limit, student ID, leaderboard.
+- Put the rest under "Lanjutan", grouped as above, with a search box and a "Kembalikan ke bawaan" button.
+- Mark settings that differ from the default, and show a one-line summary before the game starts.
+
+## Not host settings
+
+These protect the server or the players, so only the server configuration (Martin) can change them:
+
+- The 120-player total, the R2 cap, upload sizes, rate limits, and session length.
+- Reconnect hold (5 minutes) and abandoned-game timeout (30 minutes), because they keep seats occupied.
+- Host approval.
+- The 90-day maximum for guest data. Hosts can only shorten it.
+- Hiding the correct answer until the reveal, and keeping student IDs off the projector.

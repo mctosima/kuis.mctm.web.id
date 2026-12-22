@@ -1,0 +1,44 @@
+{
+  "title": "Dasar Algoritma",
+  "settings": {},
+  "questions": [
+    {
+      "type": "multiple_choice",
+      "text": "Berapa kompleksitas waktu rata-rata quicksort?",
+      "options": ["O(n²)", "O(n log n)", "O(log n)", "O(n)"],
+      "correct": 2,
+      "explanation": "Pembagian rata-rata cukup seimbang, jadi ada sekitar log n tingkat dan tiap tingkat memeriksa n data."
+    },
+    {
+      "type": "true_false",
+      "text": "Binary search bisa dipakai pada larik yang belum terurut.",
+      "options": ["Benar", "Salah"],
+      "correct": 2,
+      "explanation": "Binary search membuang separuh data berdasarkan urutan. Tanpa urutan, jawabannya bisa berada di separuh yang dibuang.",
+      "settings": {"time_limit": 20}
+    },
+    {
+      "type": "multiple_choice",
+      "text": "Struktur data mana yang paling cocok untuk fitur batalkan (undo)?",
+      "options": ["Antrean (queue)", "Tumpukan (stack)", "Pohon biner", "Tabel hash"],
+      "correct": 2,
+      "explanation": "Tindakan terakhir harus dibatalkan lebih dulu. Itu pola masuk terakhir, keluar pertama."
+    },
+    {
+      "type": "multiple_choice",
+      "text": "Dua program punya kompleksitas O(n) dan O(n²). Untuk n = 10, mana yang pasti lebih cepat?",
+      "options": ["Program O(n)", "Program O(n²)", "Keduanya sama cepat", "Tidak bisa dipastikan"],
+      "correct": 4,
+      "explanation": "Big-O menjelaskan pertumbuhan saat n membesar, bukan waktu nyata. Untuk n kecil, konstanta bisa lebih menentukan.",
+      "settings": {"time_limit": 45}
+    },
+    {
+      "type": "multiple_choice",
+      "text": "Berapa jumlah perbandingan paling banyak saat binary search pada 1.000 data terurut?",
+      "options": ["10", "100", "500", "1.000"],
+      "correct": 1,
+      "explanation": "Setiap langkah membuang separuh data. Karena 2¹⁰ = 1.024, sepuluh langkah sudah cukup.",
+      "settings": {"points.multiplier": 2}
+    }
+  ]
+}

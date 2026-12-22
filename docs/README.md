@@ -1,0 +1,49 @@
+# Geims design
+
+A live classroom quiz that measures understanding, not speed.
+
+**Status (2026-12-22):** the phase 1 prototype runs on the Mac and waits for Martin's test. Nothing has been changed on the VM, Cloudflare, or R2.
+
+**Language rule:** docs, code, identifiers, and commits are in English. Everything the user sees in the app is in Indonesian. The exact Indonesian labels are in [02-screens.md](02-screens.md#indonesian-ui-labels).
+
+## Summary
+
+The teacher shows questions on a projector and students answer on their phones. Unlike Kahoot, Geims rewards
+players who **understand**, not the fastest ones, and tells the teacher what the class has misunderstood.
+
+| Topic | Decision |
+|---|---|
+| Product name | Geims (the repo folder is still `mcthoot`) |
+| Address | `geims.mctm.web.id` (proposed) |
+| Primary users | Lecturers and teachers in a classroom |
+| Hosts | Google login, then approved by Martin |
+| Players | Game code and nickname; login is optional and saves their history |
+| Game controls | All on the laptop that is shown on the projector; no phone remote |
+| Capacity | 120 concurrent players in total, across all games |
+| Quiz rules | Configurable by the host, with sensible defaults and presets |
+| UI language | Indonesian first, structured so English can be added |
+| AI question writing | Paste output from any AI; no API cost |
+| Look | Apple style (iOS on phones, macOS on laptops) |
+
+## Contents
+
+| Document | Covers |
+|---|---|
+| [01-gameplay.md](01-gameplay.md) | Game flow, confidence betting, discussion, bluffs, scoring |
+| [02-screens.md](02-screens.md) | Phone and laptop wireframes, visual rules, Indonesian labels |
+| [03-quizzes-and-questions.md](03-quizzes-and-questions.md) | Question types, AI paste format, quiz settings |
+| [04-reports.md](04-reports.md) | Misconception map, exports, student ID |
+| [05-player-and-host-rules.md](05-player-and-host-rules.md) | Disconnects, late joins, full server, host approval |
+| [06-technical.md](06-technical.md) | Architecture, data, security, privacy, free-tier limits, backups |
+| [07-phases.md](07-phases.md) | Five build phases and what is out of scope |
+| [08-risks.md](08-risks.md) | Risks and mitigations |
+| [09-configuration.md](09-configuration.md) | Every host setting, its range and default, presets |
+| [research/2026-12-22-kahoot-wayground.md](research/2026-12-22-kahoot-wayground.md) | Kahoot and Wayground (Quizizz) review, with sources |
+
+## Latest decisions (2026-12-22)
+
+- The product name is Geims.
+- The student ID (NIM) field is optional and turned on by the teacher.
+- Each game starts with an unscored warm-up question that the teacher can skip.
+- Revote scoring is a per-quiz setting.
+- Gameplay rules are never hard-coded. Hosts can configure them; see [09-configuration.md](09-configuration.md).

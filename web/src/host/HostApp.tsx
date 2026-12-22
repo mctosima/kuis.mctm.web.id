@@ -1,0 +1,63 @@
+import { useState } from 'react';
+import { LostBanner } from '../shared';
+import { id } from '../strings';
+import { saved, useGame } from '../useGame';
+import { ControlBar } from './ControlBar';
+import { Finish } from './Finish';
+import { HostButton } from './HostButton';
+import { Lobby } from './Lobby';
+import { Setup } from './Setup';
+import { Stage } from './Stage';
+
+const KEY = 'geims:host';
+export interface Room {
+  type: 'host';
+  code: string;
+  token: string;
+  joinUrl: string;
+}
+
+export default function HostApp() {
+  const [room, setRoom] = useState(() => saved.get<Room>(KEY));
+  const { state, deadline, lost, stopped, send } = useGame(room);
+
+  const enter = (next: Room | null) => {
+    saved.set(KEY, next);
+    setRoom(next);
+  };
+
+  if (stopped?.reason === 'replaced') {
+    return (
+      <main className="flex min-h-dvh flex-col items-start justify-center gap-6 px-[8vw]">
+        <h1 className="text-4xl font-bold text-balance">{id.errors.replaced}</h1>
+        <HostButton primary onClick={() => setRoom(saved.get<Room>(KEY))}>
+          {id.reopen}
+        </HostButton>
+      </main>
+    );
+  }
+  if (!room || (stopped && state?.phase !== 'finished')) return <Setup onOpen={enter} />;
+  if (!state?.host) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center text-2xl text-mute">
+        <LostBanner show={lost} />
+        <p role="status">{id.loading}</p>
+      </main>
+    );
+  }
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <LostBanner show={lost} />
+      <main className="flex flex-1 flex-col px-[4vw] pt-[3vh] pb-24">
+        {state.phase === 'lobby' ? (
+          <Lobby state={state} joinUrl={room.joinUrl} />
+        ) : state.phase === 'finished' ? (
+          <Finish state={state} />
+        ) : (
+          <Stage state={state} deadline={deadline} />
+        )}
+      </main>
+      <ControlBar state={state} send={send} onNew={() => enter(null)} />
+    </div>
+  );
+}

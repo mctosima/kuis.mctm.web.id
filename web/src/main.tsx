@@ -1,0 +1,22 @@
+import { App } from 'konsta/react';
+import { lazy, StrictMode, Suspense } from 'react';
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import { PlayerApp } from './player/PlayerApp';
+
+const HostApp = lazy(() => import('./host/HostApp'));
+const isHost = location.pathname === '/host';
+
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const applyTheme = () => document.documentElement.classList.toggle('dark', dark.matches);
+applyTheme();
+dark.addEventListener('change', applyTheme);
+document.documentElement.classList.toggle('projector', isHost);
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App theme="ios">
+      <Suspense>{isHost ? <HostApp /> : <PlayerApp />}</Suspense>
+    </App>
+  </StrictMode>,
+);

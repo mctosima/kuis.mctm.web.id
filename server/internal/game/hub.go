@@ -1,0 +1,296 @@
+package game
+
+import (
+	crand "crypto/rand"
+	"crypto/subtle"
+	"fmt"
+	"math/big"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+)
+
+// Limits protect the server. They are server configuration, not host settings.
+type Limits struct {
+	MaxPlayers     int           // across all games
+	SeatHold       time.Duration // how long a disconnected player keeps a seat
+	HostHold       time.Duration // how long a game waits for its teacher
+	KeepFinished   time.Duration
+	ReconnectGrace time.Duration
+	MaxNameLength  int
+}
+
+var DefaultLimits = Limits{
+	MaxPlayers: 120, SeatHold: 5 * time.Minute, HostHold: 30 * time.Minute,
+	KeepFinished: 30 * time.Minute, ReconnectGrace: 8 * time.Second, MaxNameLength: 20,
+}
+
+// Message is anything a browser sends.
+type Message struct {
+	Type     string `json:"type"`
+	Code     string `json:"code"`
+	Token    string `json:"token"`
+	Name     string `json:"name"`
+	PhaseID  int    `json:"phase_id"`
+	Option   int    `json:"option"`
+	Level    *int   `json:"level"`
+	Locked   bool   `json:"locked"`
+	PlayerID string `json:"player_id"`
+}
+
+// Error is sent to the browser as a code; the UI owns the wording.
+type Error string
+
+func (e Error) Error() string { return string(e) }
+
+const (
+	ErrNotFound    Error = "not_found"
+	ErrExpired     Error = "session_expired"
+	ErrLocked      Error = "locked"
+	ErrLate        Error = "late_blocked"
+	ErrFinished    Error = "finished"
+	ErrServerFull  Error = "server_full"
+	ErrGameFull    Error = "game_full"
+	ErrNameInvalid Error = "name_invalid"
+	ErrNameTaken   Error = "name_taken"
+)
+
+// Hub holds all running games. One mutex is enough for 120 players.
+type Hub struct {
+	mu     sync.Mutex
+	games  map[string]*Game
+	limits Limits
+	now    func() time.Time
+}
+
+func NewHub(l Limits) *Hub {
+	return &Hub{games: map[string]*Game{}, limits: l, now: time.Now}
+}
+
+// Session ties one connection to a game; player is nil for the teacher.
+type Session struct {
+	g      *Game
+	player *player
+	conn   Conn
+}
+
+func (h *Hub) Create(q Quiz) (code, token string, err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for code == "" || h.games[code] != nil {
+		n, err := crand.Int(crand.Reader, big.NewInt(900000))
+		if err != nil {
+			return "", "", err
+		}
+		code = fmt.Sprint(n.Int64() + 100000)
+	}
+	token = crand.Text()
+	g, err := newGame(q, code, token, h.now())
+	if err != nil {
+		return "", "", err
+	}
+	h.games[code] = g
+	return code, token, nil
+}
+
+// Host attaches the teacher's laptop, replacing an older window.
+func (h *Hub) Host(m Message, c Conn) (*Session, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	g := h.games[m.Code]
+	if g == nil || subtle.ConstantTimeCompare([]byte(g.hostToken), []byte(m.Token)) != 1 {
+		return nil, ErrExpired
+	}
+	if g.host != nil {
+		g.host.Close("replaced")
+	}
+	g.host = c
+	c.Send(g.hostState(h.now()))
+	return &Session{g: g, conn: c}, nil
+}
+
+// Join adds a player, or restores one when the token is known.
+func (h *Hub) Join(m Message, c Conn) (*Session, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.now()
+	g := h.games[m.Code]
+	if g == nil {
+		if m.Token != "" {
+			return nil, ErrExpired
+		}
+		return nil, ErrNotFound
+	}
+	var p *player
+	if m.Token != "" {
+		for _, q := range g.players {
+			if subtle.ConstantTimeCompare([]byte(q.token), []byte(m.Token)) == 1 {
+				p = q
+			}
+		}
+		if p == nil {
+			return nil, ErrExpired
+		}
+		if g.phase != finished && !h.holdsSeat(p, now) && h.seats(now) >= h.limits.MaxPlayers {
+			return nil, ErrServerFull
+		}
+		if p.conn != nil {
+			p.conn.Close("replaced")
+		}
+	} else {
+		name, err := h.admit(g, m.Name, now)
+		if err != nil {
+			return nil, err
+		}
+		p = &player{id: crand.Text()[:10], token: crand.Text(), name: name, orders: map[*item][]int{}}
+		g.players = append(g.players, p)
+	}
+	p.conn = c
+	c.Send(map[string]string{"type": "joined", "code": g.code, "token": p.token})
+	c.Send(g.playerState(p, now))
+	g.sendHost(now)
+	return &Session{g: g, player: p, conn: c}, nil
+}
+
+func (h *Hub) admit(g *Game, name string, now time.Time) (string, error) {
+	name = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if unicode.IsPrint(r) || unicode.IsSpace(r) {
+			return r
+		}
+		return -1
+	}, name)), " ")
+	switch {
+	case g.phase == finished:
+		return "", ErrFinished
+	case g.locked:
+		return "", ErrLocked
+	case g.phase != lobby && g.rules.JoinLate == "blocked":
+		return "", ErrLate
+	case name == "" || len([]rune(name)) > h.limits.MaxNameLength:
+		return "", ErrNameInvalid
+	case g.rules.JoinMaxPlayers != nil && len(g.players) >= *g.rules.JoinMaxPlayers:
+		return "", ErrGameFull
+	case h.seats(now) >= h.limits.MaxPlayers:
+		return "", ErrServerFull
+	}
+	for _, p := range g.players {
+		if strings.EqualFold(p.name, name) {
+			return "", ErrNameTaken
+		}
+	}
+	return name, nil
+}
+
+func (h *Hub) holdsSeat(p *player, now time.Time) bool {
+	return p.conn != nil || now.Sub(p.lastSeen) < h.limits.SeatHold
+}
+
+func (h *Hub) seats(now time.Time) int {
+	n := 0
+	for _, g := range h.games {
+		if g.phase == finished {
+			continue
+		}
+		for _, p := range g.players {
+			if h.holdsSeat(p, now) {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// Handle runs one message from an attached browser.
+func (h *Hub) Handle(s *Session, m Message) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.now()
+	if s.player == nil {
+		if s.g.host == s.conn && s.g.command(m, now) {
+			s.g.broadcast(now)
+		}
+		return
+	}
+	if m.Type != "answer" || s.player.conn != s.conn {
+		return
+	}
+	if s.g.answer(s.player, m, now) {
+		s.g.sendHost(now)
+	}
+	// Always answer, so a rejected click falls back to the server's state.
+	s.conn.Send(s.g.playerState(s.player, now))
+}
+
+// Leave is called when a connection is gone.
+func (h *Hub) Leave(s *Session) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.now()
+	if s.player == nil {
+		if s.g.host == s.conn {
+			s.g.host, s.g.hostLastSeen = nil, now
+		}
+		return
+	}
+	if s.player.conn == s.conn {
+		s.player.conn, s.player.lastSeen = nil, now
+		s.g.sendHost(now)
+	}
+}
+
+// Tick advances every game. Call it a few times per second.
+func (h *Hub) Tick() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.now()
+	for code, g := range h.games {
+		if g.tick(now, h.limits) {
+			g.broadcast(now)
+		}
+		if g.phase == finished && now.Sub(g.finishedAt) >= h.limits.KeepFinished {
+			for _, p := range g.players {
+				if p.conn != nil {
+					p.conn.Close("ended")
+				}
+			}
+			if g.host != nil {
+				g.host.Close("ended")
+			}
+			delete(h.games, code)
+		}
+	}
+}
+
+// Beat resends the clock, so browsers can correct drift and notice dead links.
+func (h *Hub) Beat() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.now()
+	for _, g := range h.games {
+		beat := map[string]any{"type": "beat", "phase_id": g.phaseID, "remaining_ms": g.remaining(now)}
+		for _, p := range g.players {
+			if p.conn != nil {
+				p.conn.Send(beat)
+			}
+		}
+		if g.host != nil {
+			g.host.Send(beat)
+		}
+	}
+}
+
+func (g *Game) sendHost(now time.Time) {
+	if g.host != nil {
+		g.host.Send(g.hostState(now))
+	}
+}
+
+func (g *Game) broadcast(now time.Time) {
+	g.sendHost(now)
+	for _, p := range g.players {
+		if p.conn != nil {
+			p.conn.Send(g.playerState(p, now))
+		}
+	}
+}

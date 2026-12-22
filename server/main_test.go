@@ -1,0 +1,91 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"geims/internal/game"
+)
+
+func testServer(t *testing.T) *httptest.Server {
+	s := &server{hub: game.NewHub(game.DefaultLimits), quizFile: "sample-quiz.json", port: "0"}
+	srv := httptest.NewServer(s.routes(t.TempDir()))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestOnlyTheTeacherPageOpensGames(t *testing.T) {
+	srv := testServer(t)
+	for origin, want := range map[string]int{"": 201, srv.URL: 201, "http://evil.example": 403} {
+		req, _ := http.NewRequest("POST", srv.URL+"/api/games", nil)
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Errorf("origin %q: %d, want %d", origin, res.StatusCode, want)
+		}
+	}
+	h := teacherOnly(func(w http.ResponseWriter, r *http.Request) {})
+	for _, c := range [][2]string{{"192.168.1.9:5000", "localhost:3109"}, {"127.0.0.1:5000", "evil.example:3109"}} {
+		req := httptest.NewRequest("POST", "/api/games", nil)
+		req.RemoteAddr, req.Host = c[0], c[1]
+		rec := httptest.NewRecorder()
+		if h(rec, req); rec.Code != 403 {
+			t.Errorf("%v was allowed", c)
+		}
+	}
+}
+
+func TestSocketRoundTrip(t *testing.T) {
+	srv := testServer(t)
+	res, err := http.Post(srv.URL+"/api/games", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var g struct{ Code, Token string }
+	if err := json.NewDecoder(res.Body).Decode(&g); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	dial := func(hello string) *websocket.Conn {
+		c, _, err := websocket.Dial(ctx, srv.URL+"/ws", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Write(ctx, websocket.MessageText, []byte(hello)); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	expect := func(c *websocket.Conn, part string) {
+		t.Helper()
+		_, raw, err := c.Read(ctx)
+		if err != nil || !strings.Contains(string(raw), part) {
+			t.Fatalf("want %s, got %s (%v)", part, raw, err)
+		}
+	}
+	host := dial(`{"type":"host","code":"` + g.Code + `","token":"` + g.Token + `"}`)
+	expect(host, `"phase":"lobby"`)
+	ani := dial(`{"type":"join","code":"` + g.Code + `","name":"Ani"}`)
+	expect(ani, `"type":"joined"`)
+	expect(ani, `"phase":"lobby"`)
+	expect(host, `"name":"Ani"`)
+	ani.CloseNow()
+	expect(host, `"connected":false`)
+	expect(dial(`{"type":"join","code":"000000","name":"X"}`), `"not_found"`)
+	expect(dial(`{"type":"host","code":"`+g.Code+`","token":"bad"}`), `"session_expired"`)
+}

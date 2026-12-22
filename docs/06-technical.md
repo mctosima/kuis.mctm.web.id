@@ -1,0 +1,102 @@
+# Technical design
+
+## Architecture
+
+```
+phone / laptop --> geims.mctm.web.id        Cloudflare, static files (React)
+               --> geims-api.mctm.web.id    Tunnel --> Go on Kiri --> SQLite
+               --> geims-media.mctm.web.id  R2, question images
+                                            private R2 bucket, daily backups
+```
+
+| Part | Choice |
+|---|---|
+| Front end | React 19, Vite, TypeScript, Tailwind 4, Konsta UI |
+| Math and code | KaTeX and Shiki, loaded only when a question needs them |
+| Hosting | Cloudflare Workers Static Assets, with no Worker script |
+| Back end | Go, one Kiri container, port `127.0.0.1:3109` (proposed; unused on 2026-12-22) |
+| Live game | WebSocket (`coder/websocket`) |
+| Database | SQLite on the VM |
+| Login | Google button; Go verifies the ID token, then sets a session cookie |
+| Email | Resend, only for host requests |
+
+Deployment must follow the `ifvm-deploy-kiri` skill in `~/Developer/mct_agent_config`: trial runs happen on the Mac,
+and any production change needs Martin's approval first.
+
+## Game states
+
+The server alone decides time, score, and state. Laptops and phones only display them.
+
+```
+lobby -> question -> closed -> result -> next question ... -> finished
+                     |    ^
+                     v    |
+              discussion -> revote
+
+bluff question: write_bluffs -> guess -> result
+```
+
+- The warm-up is the first question with a `warmup` flag, not a separate state. It is never scored.
+- After a revote, `closed` shows both distributions, still without the correct answer.
+- Every state has a `phase_id`. Clicks carry it, and the server ignores a click meant for an earlier state.
+- A question closes early only when every connected player has answered. A phone that just dropped is waited for (8 seconds).
+
+| Direction | Messages |
+|---|---|
+| Phone to server | `join`, `answer` (without `level` it is a draft that counts if time runs out), `bluff` |
+| Laptop to server | `start`, `close`, `add_time`, `discuss`, `revote`, `reveal`, `next`, `skip_warmup`, `hide_bluff`, `lock`, `kick`, `end` |
+| Server to clients | `joined` (reconnect token), `state` (full snapshot after every change), `beat` (clock, every 10 seconds), `error` |
+
+## Configuration
+
+Gameplay code reads every rule from the game's resolved settings, never from constants. Tests must include non-default
+settings. See [09-configuration.md](09-configuration.md) for the schema and precedence.
+
+## Data
+
+| Table | Content |
+|---|---|
+| `users` | Email, name, photo, role (player, host, admin) |
+| `host_requests` | Requester, institution, status |
+| `sessions` | Login sessions (only a hash of the token is stored) |
+| `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation, backup distractors |
+| `presets` | A host's own defaults and saved presets |
+| `images` | R2 key, size, owner |
+| `games` | Code, host, state, snapshot of questions and settings at play time |
+| `players` | Nickname, student ID if requested, account if logged in, score |
+| `answers` | Question, round, option, confidence, time, points |
+| `bluffs` | Author, text, number fooled, hidden or not |
+
+Questions are copied when a game starts, so editing a quiz never breaks old reports. Each answer is saved to SQLite
+before the phone is told it was saved.
+
+## Security
+
+- The correct answer is never sent to phones or the laptop before the reveal, so it cannot be read from the browser.
+- Only the owning host can control a game. The Admin page is for Martin's account only.
+- Rate-limit code attempts and connections per IP address, but loosely, because a whole class usually shares one Wi-Fi address.
+- The server checks image type and size. User text is always rendered as text, never as HTML or code.
+- WebSocket and API requests are accepted only from the Geims origin.
+- The container runs without extra privileges and with a memory limit, per the VM rules.
+
+## Privacy
+
+- Guests: nickname, student ID, and answers are deleted after 90 days, or sooner if the host chooses. Per-question summaries stay, without names.
+- Logged-in users: history is kept until they delete their account from the Profile page.
+- A short page explains what is stored. There are no ad trackers.
+
+## Staying in the Cloudflare free tier
+
+| Service | Free limit | Expected Geims usage |
+|---|---|---|
+| Static files | Unlimited | Safe, because there is no Worker script |
+| R2 storage | 10 GB | Capped at 2 GB, about 10,000 images of 200 KB |
+| R2 writes (Class A) | 1 million per month | One per image, plus daily backups |
+| R2 reads (Class B) | 10 million per month | A 120-player class with 20 images = 2,400 |
+
+The R2 limits are shared with Martin's other projects, so check account usage before release. Images are shrunk in
+the browser and uploaded through the Go API, which enforces the 2 GB cap and rejects uploads with a clear message.
+
+## Backups
+
+Every night the database is copied to a private R2 bucket and kept for 14 days. Test a restore once before release.

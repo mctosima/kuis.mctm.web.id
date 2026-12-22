@@ -1,0 +1,90 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import 'konsta/react/theme.css';
+
+@theme {
+  --color-brand-primary: #0062cc;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', sans-serif;
+  --font-ios: var(--font-sans);
+}
+
+/* One accent. Green and red only ever mean right and wrong. */
+@theme inline {
+  --color-surface: var(--surface);
+  --color-tile: var(--tile);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-bar: var(--bar);
+}
+
+:root {
+  color-scheme: light;
+  --surface: #f2f2f7;
+  --tile: #ffffff;
+  --ink: #1c1c1e;
+  --mute: #58585e;
+  --line: #d1d1d6;
+  --accent: #0062cc;
+  --good: #1a7533;
+  --bad: #c1221a;
+  --bar: #dcdce2;
+}
+
+.dark {
+  color-scheme: dark;
+  --surface: #000000;
+  --tile: #1c1c1e;
+  --ink: #ffffff;
+  --mute: #aeaeb4;
+  --line: #3a3a3e;
+  --accent: #5aa9ff;
+  --good: #45d468;
+  --bad: #ff7a70;
+  --bar: #3a3a3e;
+}
+
+html {
+  background: var(--surface);
+}
+
+/* The class reads this from the back row, so everything grows with the screen. */
+html.projector {
+  font-size: clamp(14px, min(1.25vw, 2.2vh), 34px);
+}
+
+body {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+button {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 3px;
+}
+
+/* Glass is for bars only; questions and answers stay on solid tiles. */
+.glass-bar {
+  background: color-mix(in srgb, var(--tile) 78%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-bar {
+    background: var(--tile);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
