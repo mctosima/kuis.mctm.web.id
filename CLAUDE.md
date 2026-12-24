@@ -20,12 +20,21 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - To add a setting: add it to `defaults.json` and to `Rules`; a test fails if they differ.
 - The colors named `good` and `bad` avoid a clash with Tailwind's `text-right`.
 
+## Working with Martin
+
+- Talk in Indonesian, in plain words. Martin is not a technical user: do the work yourself and hand over only what truly needs them.
+- Ask for every decision as a multiple-choice question (2 to 4 options, the recommended one first), when the app supports it.
+- Cloudflare must stay in the free tier, and nothing that costs money is turned on without asking.
+- Say plainly what was not tested.
+
 ## How to work here
 
 Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 
-- **Never commit to `main`.** One branch and one PR for each small feature.
-- **Never open or merge a PR yourself.** Push nothing first: give Martin one `!` command that pushes the branch and opens the PR, with the
+- **Start with `/mulai`** and leave with `/handover`. GitHub is the only source of truth between the tablet and the laptop, and one branch is
+  worked on in one place at a time.
+- **Never commit to `main`.** One branch and one PR for each small feature. GitHub refuses direct changes and PRs with failing checks.
+- **Never open or merge a PR yourself.** Push nothing first (except a work branch during `/handover`): give Martin one `!` command that pushes the branch and opens the PR, with the
   text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass.
 - **In the cloud** (Claude project or web), Martin presses **Create PR** instead of running a `!` command, and `CLAUDE.local.md` is not available:
   [differences](docs/10-development.md#working-in-the-cloud).
