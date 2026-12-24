@@ -85,7 +85,7 @@ before it is meant to be public.
 | Close question / Add 15 seconds | Tutup soal / +15 detik |
 | Discuss / Vote again / Show result | Diskusikan / Jawab ulang / Tampilkan hasil |
 | Players / Remove / Hide | Peserta / Keluarkan / Sembunyikan |
-| Join / Code / Nickname | Masuk / Kode / Nama panggilan |
+| Join / Code / Nickname / ID number | Masuk / Kode / Nama panggilan / Nomor ID |
 | Warm-up / Bluff / Lobby | Pemanasan / Jebakan / Ruang tunggu |
 | Class is split | Kelas terbelah. Yakinkan teman di sebelahmu |
 | Server full | Server sedang penuh |

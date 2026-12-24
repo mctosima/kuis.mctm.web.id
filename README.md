@@ -109,8 +109,8 @@ Run the tests with `go test ./...` in `server/`. `npm run build` in `web/` also 
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
 - [ ] **First private release:** database, Google login for hosts, and a site for the first tests
-- [ ] **Quizzes and accounts:** quiz editor, settings screen, paste questions from AI
-- [ ] **Bluffs:** players write false answers to fool each other
+- [ ] **Quizzes and accounts:** quiz editor, settings screen, paste questions from AI, images, math and code, ID numbers, betting with a balance
+- [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access
 

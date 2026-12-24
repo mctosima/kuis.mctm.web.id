@@ -53,7 +53,7 @@ site blocks automated reading, so the Kahoot facts come from **search excerpts**
 | Spreadsheet import | Kahoot | Useful for existing question banks |
 | Team mode | Both | Already postponed |
 | Extra time for specific students | Wayground | Accessibility |
-| Power-ups, memes, themed worlds | Wayground, Kahoot | Not recommended; they distract from understanding |
+| Power-ups, memes, themed worlds | Wayground, Kahoot | Not recommended; they distract from understanding. On 2026-12-24 power-ups [W5] were planned anyway, optional and off by default (K-027) |
 
 ## Sources
 
@@ -68,6 +68,7 @@ site blocks automated reading, so the Kahoot facts come from **search excerpts**
 - [W2] Wayground, Start or assign a session: https://help.wayground.com/support/solutions/articles/158000404066-assessment-start-a-live-session-or-assign-a-session-as-homework
 - [W3] Wayground, Session settings: https://help.wayground.com/support/solutions/articles/158000404930-navigate-session-settings
 - [W4] Wayground, Accuracy: https://help.wayground.com/support/solutions/articles/158000404051-understand-how-accuracy-is-measured-on-wayground
+- [W5] Wayground, Power-ups: https://help.wayground.com/support/solutions/articles/158000404941-power-ups-their-types
 - [C1] iClicker confidence ratings: https://community.macmillanlearning.com/t5/institutional-solutions-blog/gauge-your-students-confidence-in-iclicker-polling-responses/m-p/16312
 - [C2] QuizCon, Columbia: https://ctl.columbia.edu/resources-and-technology/teaching-with-technology/quizcon
 - [C3] Moodle, Certainty-based marking: https://docs.moodle.org/404/en/Using_certainty-based_marking

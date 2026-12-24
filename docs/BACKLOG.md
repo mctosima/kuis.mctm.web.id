@@ -39,12 +39,14 @@ IDs are never reused.
 | K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code | P1 | M | Waiting for K-014 |
 | K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Waiting for K-016 |
 | K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | Waiting for K-015 |
-| K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, and errors are clear | P2 | L | Waiting for K-015 |
-| K-020 | Math and code in questions | Both are readable on phones and the projector, and load only when used | P2 | M | Waiting for K-015 |
-| K-021 | Joining settings: generated or real names, student ID, required login, email domains | Each option works and is off or neutral by default | P2 | L | Waiting for K-016 |
+| K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Waiting for K-015 |
+| K-020 | Math (LaTeX) and code in questions, options, and explanations | Both are readable on phones and the projector, load only when used, show in the editor preview, and survive paste from AI: [format](03-quizzes-and-questions.md#math-and-code) | P1 | M | Waiting for K-015 |
+| K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default | P2 | L | Waiting for K-016 |
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Waiting for K-016 |
 | K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent | P3 | S | Waiting for K-016 |
 | K-024 | Share a quiz by link | Another host gets their own copy | P3 | S | Waiting for K-014 |
+| K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report, never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | Waiting for K-016 |
+| K-026 | Betting with a balance | A host can turn it on instead of confidence levels and set the starting balance, the bet amounts, and what is won or lost: [design](01-gameplay.md#betting-with-a-balance) | P2 | L | Waiting for K-016. Split it before work starts |
 
 ## Later
 
@@ -52,6 +54,7 @@ IDs are never reused.
 |---|---|---|---|---|
 | K-030 | Bluff questions: write, guess, and score | 3 | P1 | L |
 | K-031 | Hide a bluff and use backup distractors | 3 | P1 | M |
+| K-027 | Power-ups, off by default: [design](01-gameplay.md#power-ups) | 3 | P3 | L |
 | K-032 | Misconception map | 4 | P1 | M |
 | K-033 | Report per question and per player, with CSV export | 4 | P1 | M |
 | K-034 | Follow-up quiz from difficult questions | 4 | P2 | M |

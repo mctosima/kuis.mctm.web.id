@@ -5,8 +5,8 @@ The detailed work items are in the [backlog](BACKLOG.md).
 | Phase | Result | Where |
 |---|---|---|
 | 1. Prototype | One sample quiz: join, answer, confidence, discussion, revote, result; rules read from the settings file | Mac, tested from phones on the same Wi-Fi |
-| 2. Quizzes and accounts | Database and login, then a **first private release** for Martin only, then host requests, editor, settings screen, presets, paste from AI, images | Mac, then production **after Martin approves each release** |
-| 3. Bluffs | Complete bluff questions | Same |
+| 2. Quizzes and accounts | Database and login, then a **first private release** for Martin only, then host requests, editor, settings screen, presets, paste from AI, images, math and code, ID number, betting with a balance | Mac, then production **after Martin approves each release** |
+| 3. Bluffs | Complete bluff questions, then optional power-ups | Same |
 | 4. Reports | Misconception map, exports, follow-up quiz, profile | Same |
 | 5. Open to other hosts | Backups with a tested restore, trademark check, license | Production |
 
@@ -15,7 +15,7 @@ The detailed work items are in the [backlog](BACKLOG.md).
 - Games live in memory, so restarting the server ends them. Phase 2 saves them in the database; continuing one after a restart is K-011.
 - Instead of login, only the computer that runs the server can open the teacher page.
 - Settings can be changed only in `server/sample-quiz.json`. These keys are not in `defaults.json` yet: `bluff.*`, `filter.*`,
-  `report.*`, `sound.enabled`, `join.identity`, `join.student_id*`, `join.login`, `join.email_domains`, `guest_data_days`.
+  `report.*`, `sound.enabled`, `join.identity`, `join.student_id*`, `wager.*`, `power_ups.*`, `join.login`, `join.email_domains`, `guest_data_days`.
 
 The first release moved from phase 5 to right after login (Martin, 2026-12-24), so the app can be tried from the tablet and real phones.
 

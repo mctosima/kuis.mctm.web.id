@@ -24,7 +24,7 @@ Hosts teach in many settings, so nobody should have to use a feature that does n
 - Every optional feature has an on/off setting. Turning it off removes it from every screen, not only from the scoring.
 - The game must still make sense with any combination of features off. Test at least the default, and the new feature on its own and off.
 - Add the switch in the same PR as the feature: `defaults.json`, `Rules`, and the tables below.
-- Words that depend on the audience, such as NIM, are settings too (`join.student_id_label`).
+- Words that depend on the audience, such as the name of the ID number, are settings too (`join.student_id_label`).
 - What protects the server or the players is [not a host setting](#not-host-settings).
 
 ## Settings
@@ -44,6 +44,29 @@ Hosts teach in many settings, so nobody should have to use a feature that does n
 
 Warn when a confidence level is never the best choice at any probability, or when guessing at the highest level pays
 off. Show the host the probability range in which each level is best.
+
+### Betting with a balance
+
+Planned (K-026). The numbers are proposals until it is built. Turning it on replaces the confidence step.
+
+| Key | Values | Default |
+|---|---|---|
+| `wager.enabled` | on, off | off |
+| `wager.start_balance` | 0 to 100000 | 1000 |
+| `wager.amounts` | 2 to 4 amounts, 1 to 100000 | 100, 300, 500 |
+| `wager.win_percent` | 0 to 500% of the bet, added when correct | 100% |
+| `wager.lose_percent` | 0 to 100% of the bet, taken when wrong | 100% |
+| `wager.empty_balance` | free bet of the lowest amount, no points until the end | free bet |
+
+### Power-ups
+
+Planned (K-027). The numbers are proposals until it is built.
+
+| Key | Values | Default |
+|---|---|---|
+| `power_ups.enabled` | on, off | off |
+| `power_ups.types` | any of 50:50, double, shield | all three |
+| `power_ups.per_player` | 1 to 10 per game | 3 |
 
 ### Time and pacing
 
@@ -104,7 +127,8 @@ With a different option order per player, the projector shows the options withou
 |---|---|---|
 | `join.identity` | nickname, generated nickname, real name | nickname |
 | `join.student_id` | off, optional, required | off |
-| `join.student_id_label` | text | NIM |
+| `join.student_id_label` | text | Nomor ID |
+| `join.student_id_hint` | text, may be empty | Misalnya NIM atau nomor induk siswa |
 | `join.login` | optional, required | optional |
 | `join.email_domains` | list of domains; needs required login | none |
 | `join.late` | allowed, blocked | allowed |
