@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -52,7 +53,7 @@ func TestAccounts(t *testing.T) {
 	if _, err := db.Exec(ctx, `update kuis.users set role = 'host' where id = $1`, u.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.Session(ctx, second); err != nil || !got.MayHost() {
+	if got, err := s.SignIn(ctx, login.Profile{Sub: sub, Email: "b@example.com", Name: "Ani"}, []byte(sub+"4"), time.Hour); err != nil || !got.MayHost() {
 		t.Errorf("a host: %+v, %v", got, err)
 	}
 
@@ -66,5 +67,57 @@ func TestAccounts(t *testing.T) {
 	}
 	if host := one[int64](t, db, `select host_id from kuis.games where id = $1`, id); host != u.ID {
 		t.Errorf("host %d, want %d", host, u.ID)
+	}
+}
+
+// Session checks come from anyone on the internet, so they must not need the database.
+func TestSessionChecksDoNotUseTheDatabase(t *testing.T) {
+	s, db := testStore(t)
+	defer closeStore(t, s)
+	tx, err := db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
+	if _, err := tx.Exec(t.Context(), `lock table kuis.sessions, kuis.users`); err != nil {
+		t.Fatal(err)
+	}
+	quick, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	if _, err := s.Session(quick, []byte("made up")); !errors.Is(err, login.ErrNoSession) {
+		t.Errorf("made-up session: %v", err)
+	}
+	if err := s.SignOut(quick, []byte("made up")); err != nil || quick.Err() != nil {
+		t.Errorf("made-up session on logging out: %v", err)
+	}
+}
+
+func TestSessionsSurviveARestart(t *testing.T) {
+	s, _ := testStore(t)
+	name := t.Name() + time.Now().String()
+	stays, left := []byte(name+"1"), []byte(name+"2")
+	p := login.Profile{Sub: name, Email: "a@example.com", Name: "Ani"}
+	// A browser that leaves too early must not break the login.
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	u, err := s.SignIn(gone, p, stays, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SignIn(t.Context(), p, left, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SignOut(gone, left); err != nil {
+		t.Fatal(err)
+	}
+	closeStore(t, s)
+
+	s, _ = testStore(t)
+	defer closeStore(t, s)
+	if got, err := s.Session(t.Context(), stays); err != nil || got != u {
+		t.Errorf("after a restart: %+v, %v", got, err)
+	}
+	if _, err := s.Session(t.Context(), left); !errors.Is(err, login.ErrNoSession) {
+		t.Errorf("a closed session came back: %v", err)
 	}
 }

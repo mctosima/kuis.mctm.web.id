@@ -142,6 +142,8 @@ development, only the computer that runs the server can open the teacher page.
 - A new account is a `player` and cannot open games. The role `host` comes with host requests (K-013); the server's database role cannot give it yet.
 - **A session lasts 14 days** or until "Keluar". Only a hash of its token is stored. The cookie belongs to the API address and scripts cannot read it.
 - A game that is already open is controlled with its own token, so an expired session never stops a class.
+- The server keeps a copy of all open sessions in memory. Anyone can send a made-up session, so checking one never reaches the database. A row changed
+  by hand in `users` or `sessions` therefore counts after the next login or restart.
 - To try it on a computer: `GOOGLE_CLIENT_ID=… ADMIN_EMAIL=… go run .` in `server/`, then open `http://localhost:3109/host`.
 
 ## Configuration

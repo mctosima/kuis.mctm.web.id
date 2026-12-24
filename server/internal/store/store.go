@@ -54,6 +54,8 @@ type Store struct {
 	giveUp context.CancelFunc
 	busy   sync.WaitGroup
 
+	accounts *accounts
+
 	mu      sync.Mutex
 	changed *sync.Cond
 	lanes   map[string][]write       // a lane exists while it has work, queued or running
@@ -76,7 +78,7 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 	if err := checkTLS(cfg.ConnConfig); err != nil {
 		return nil, err
 	}
-	cfg.MaxConns = writers + 1 // one for opening games
+	cfg.MaxConns = writers + 1 // one for opening games and logging in
 	cfg.MinConns = 1
 	cfg.ConnConfig.ConnectTimeout = connectTimeout
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
@@ -84,8 +86,12 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 		return nil, err
 	}
 	var reason error
+	var known *accounts
 	for {
 		err := checkRole(ctx, pool)
+		if err == nil {
+			known, err = loadAccounts(ctx, pool)
+		}
 		if err == nil {
 			break
 		}
@@ -102,7 +108,7 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 		case <-ctx.Done():
 		}
 	}
-	s := &Store{pool: pool, lanes: map[string][]write{}, failed: map[string]time.Duration{}}
+	s := &Store{pool: pool, lanes: map[string][]write{}, failed: map[string]time.Duration{}, accounts: known}
 	s.ctx, s.giveUp = context.WithCancel(context.Background())
 	s.changed = sync.NewCond(&s.mu)
 	for range writers {
