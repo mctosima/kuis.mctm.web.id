@@ -6,7 +6,11 @@ Set by Martin on 2026-12-24. When two conflict, the higher one wins.
 
 1. **Easy to use.** A first-time player or teacher knows what to do without instructions.
 2. **Phones feel like an app.** The mobile design looks like a native app, not a web page, and is easy to use with one thumb.
-3. **Clean looks.** Remove anything that does not help the current step.
+3. **Fun and fancy, in a Texas cowboy desert style.** The theme never makes a screen harder to read, slower, or harder to navigate.
+   (Amended by Martin the same day; it was "clean looks".)
+
+The [visual rules](#visual-rules) below describe the prototype. The brand work (K-004 to K-006 in the [backlog](BACKLOG.md)) will replace its
+colors, type, and illustrations, but not the rules about accessibility, solid question backgrounds, or not imitating Kahoot.
 
 ## Player phone
 

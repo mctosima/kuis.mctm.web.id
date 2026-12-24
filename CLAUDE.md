@@ -7,7 +7,7 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 
 - **Phase 1, the prototype, is built** and waits for Martin's test with real phones. See [docs/07-phases.md](docs/07-phases.md)
   for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Nothing is deployed or changed on the VM, Cloudflare, or R2.
-- Next step after his approval: phase 2, quizzes and accounts.
+- Next step after his approval: phase 2, quizzes and accounts. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ## Code
 
@@ -18,6 +18,22 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - To add a setting: add it to `defaults.json` and to `Rules`; a test fails if they differ.
 - The colors named `good` and `bad` avoid a clash with Tailwind's `text-right`.
 
+## How to work here
+
+Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
+
+- **Never commit to `main`.** One branch and one PR for each small feature.
+- **Never open or merge a PR yourself.** Push nothing first: give Martin one `!` command that pushes the branch and opens the PR, with the
+  text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass.
+- **Run `/verify` before giving a PR command,** and say in the PR what was tried. Changes to docs only can skip it.
+- **Collect several merged PRs for each build and deploy,** except for urgent fixes.
+- **New ideas go to the backlog first,** not into the current PR. Update its statuses in the same PR as the work.
+- **Every bug fix gets a test.** User-visible changes go in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+- **One topic per session.** When the discussion drifts from the session's topic, suggest a new session, run `/handover`, and give Martin a
+  ready-to-paste opening message.
+- **Keep Kuis adjustable.** Hosts are teachers, lecturers, trainers, and instructors from many backgrounds, so an optional feature always gets an
+  on/off setting: [feature switches](docs/09-configuration.md#feature-switches).
+
 ## Rules for this project
 
 - Docs, code, identifiers, and commits in English. App text in Indonesian. Talk to Martin in Indonesian.
@@ -26,9 +42,11 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - Front end is static files only, with no Worker script, to stay in the Cloudflare free tier.
 - Back end is one Go container on Kiri with SQLite. Deployment notes are in `CLAUDE.local.md`.
 - Production changes need Martin's approval first. Do not run load tests; 120 concurrent players is simply the limit.
-- **UI priorities, in this order:** (1) easy to use, (2) on phones it looks and works like a native app, (3) clean looks.
+- **UI priorities, in this order:** (1) easy to use, (2) on phones it looks and works like a native app, (3) fun and fancy in a Texas cowboy desert style.
   When two conflict, the higher one wins. Details: [docs/02-screens.md](docs/02-screens.md#priorities).
-- Before building UI, follow the three UI steps in Martin's global CLAUDE.md. Style: Apple (Konsta UI on phones).
+- The product will be renamed **Khuizzz** ("The smartest draw in the West."); the domain stays `kuis.mctm.web.id`. See K-004 to K-006 in the backlog.
+- Before building UI: (1) read the installed UI skills and list the rules you will follow, (2) build with only those rules, (3) say where you
+  avoided a generic AI look. When they conflict, this project's own direction wins, then accessibility. Components: Konsta UI on phones.
   The `justinwetch/higagentskills` skill is a candidate; review its content before installing.
 - Hosts log in with Google. The admin is the account in `ADMIN_EMAIL`; its value and the Google project to reuse are in `CLAUDE.local.md`.
 - **The repo is public.** Never commit keys, `.env` files, email addresses, server addresses, or student data. Private notes go in

@@ -33,6 +33,8 @@ that you know it?*
   The points are balanced so that being honest is the best strategy.
 - **Discuss, then vote again.** When 30–70% of the class is right, Kuis suggests a discussion before showing the answer.
 - **See what was misunderstood.** Each player's recap starts with the answers they were sure about but got wrong.
+- **Fits your class.** Betting, the warm-up, discussions, the leaderboard, and more can be turned off or changed for each quiz.
+  For now you do this in the quiz file; a settings screen is planned.
 - **Speed earns nothing by default.** Time only breaks ties, unless the quiz turns on a speed bonus.
 
 ## How a round works
@@ -109,7 +111,8 @@ Run the tests with `go test ./...` in `server/`. `npm run build` in `web/` also 
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
 - [ ] **Release:** public site
 
-Details are in [docs/07-phases.md](docs/07-phases.md).
+See the [backlog](docs/BACKLOG.md) for details, the [changelog](docs/CHANGELOG.md) for what is new, and the
+[development rules](docs/10-development.md) for how changes are made.
 
 ## License
 
