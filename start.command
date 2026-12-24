@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Double-click to run the Kuis prototype on this Mac. Close the window to stop it.
+# Double-click to run the Khuizzz prototype on this Mac. Close the window to stop it.
 set -e
 cd "$(dirname "$0")"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"

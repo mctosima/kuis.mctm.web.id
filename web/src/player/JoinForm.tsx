@@ -1,5 +1,6 @@
 import { Button } from 'konsta/react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Logo } from '../Logo';
 import { id } from '../strings';
 import type { Hello } from '../useGame';
 
@@ -41,11 +42,9 @@ export function JoinForm({ error, last, onJoin }: Props) {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-10">
-      <p className="text-lg font-semibold text-accent" translate="no">
-        Kuis
-      </p>
-      <h1 className="mt-1 text-3xl font-bold text-balance">{id.join.intro}</h1>
-      <form ref={form} onSubmit={submit} noValidate className="mt-8 space-y-5">
+      <Logo className="w-52" />
+      <h1 className="mt-8 text-3xl font-bold text-balance">{id.join.intro}</h1>
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 space-y-5">
         <div className="space-y-2">
           <label htmlFor="code" className="block font-medium">
             {id.join.code}

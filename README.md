@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/images/hero.webp" alt="Kuis on a projector, with the class result before and after a discussion, next to two phones showing the confidence bet and a player's score" width="100%">
+<img src="docs/images/hero.webp" alt="Khuizzz on a projector, with the class result before and after a discussion, next to two phones showing the confidence bet and a player's score" width="100%">
 
-# Kuis
+# Khuizzz
 
 **A live classroom quiz that rewards understanding, not speed.**
 
@@ -21,17 +21,17 @@ Students answer on their phones, bet on how sure they are, talk it over when the
 </div>
 
 > [!NOTE]
-> **Kuis is an early prototype.** It runs on one laptop, with phones on the same Wi-Fi, and has one sample quiz.
+> **Khuizzz is an early prototype.** It runs on one laptop, with phones on the same Wi-Fi, and has one sample quiz.
 > There is no public site yet; `kuis.mctm.web.id` is the planned address. The app itself is in Indonesian.
 
 ## Why another quiz app?
 
-Many quiz games give the most points to the fastest thumb. Kuis asks a different question: *do you know it, and do you know
+Many quiz games give the most points to the fastest thumb. Khuizzz asks a different question: *do you know it, and do you know
 that you know it?*
 
 - **Bet on your confidence.** A sure answer earns the most when it is right and costs the most when it is wrong.
   The points are balanced so that being honest is the best strategy.
-- **Discuss, then vote again.** When 30–70% of the class is right, Kuis suggests a discussion before showing the answer.
+- **Discuss, then vote again.** When 30–70% of the class is right, Khuizzz suggests a discussion before showing the answer.
 - **See what was misunderstood.** Each player's recap starts with the answers they were sure about but got wrong.
 - **Fits your class.** Betting, the warm-up, discussions, the leaderboard, and more can be turned off or changed for each quiz.
   For now you do this in the quiz file; a settings screen is planned.

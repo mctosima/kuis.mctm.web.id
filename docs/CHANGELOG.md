@@ -4,7 +4,9 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- The product is now called Khuizzz, with a new logo, app icon, and tagline on the join page and the teacher's start page.
 
 ## 0.1.0 (prototype, not deployed)
 

@@ -1,4 +1,4 @@
-# Kuis design
+# Khuizzz design
 
 A live classroom quiz that measures understanding, not speed.
 
@@ -8,12 +8,12 @@ A live classroom quiz that measures understanding, not speed.
 
 ## Summary
 
-The teacher shows questions on a projector and students answer on their phones. Unlike Kahoot, Kuis rewards
+The teacher shows questions on a projector and students answer on their phones. Unlike Kahoot, Khuizzz rewards
 players who **understand**, not the fastest ones, and tells the teacher what the class has misunderstood.
 
 | Topic | Decision |
 |---|---|
-| Product name | **Khuizzz**, with the tagline "The smartest draw in the West." The app still says Kuis until K-005 |
+| Product name | **Khuizzz**, with the tagline "The smartest draw in the West." |
 | Address | `kuis.mctm.web.id` (proposed) |
 | Primary users | Teachers, lecturers, trainers, and instructors from many backgrounds |
 | Hosts | Google login, then approved by the admin (Martin) |
@@ -50,14 +50,14 @@ players who **understand**, not the fastest ones, and tells the teacher what the
 2026-12-24:
 
 - The product name is Kuis; it was Geims before. The GitHub repo is public.
-- The product will be called Khuizzz. The address and the repo keep `kuis.mctm.web.id`.
+- The product is called Khuizzz. The address, the repo, and internal names such as the database schema keep `kuis`.
 - UI priorities are ranked, and the look becomes a Texas cowboy desert: [02-screens.md](02-screens.md#priorities).
 - The Khuizzz logo, colors, type, and intro are chosen: [11-brand.md](11-brand.md).
 - Hosts log in with Google through the existing mctm.web.id setup. The admin is one account, set in `ADMIN_EMAIL`.
 - The database is Supabase Postgres instead of SQLite, with automatic migrations: [06-technical.md](06-technical.md#database).
 - The first private release comes right after login instead of at the end: [07-phases.md](07-phases.md).
 - Deployment will be automatic after Martin approves each release: [06-technical.md](06-technical.md#deployment).
-- Development rules, a backlog, and a changelog are in place. Kuis must stay adjustable: see [10-development.md](10-development.md).
+- Development rules, a backlog, and a changelog are in place. Khuizzz must stay adjustable: see [10-development.md](10-development.md).
 
 2026-12-22:
 

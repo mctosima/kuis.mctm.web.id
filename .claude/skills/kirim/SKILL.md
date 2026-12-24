@@ -1,9 +1,9 @@
 ---
 name: kirim
-description: Mengantar perubahan Kuis dari commit sampai benar-benar tayang, lalu menutup sesi tanpa sisa. Pakai saat Martin berkata "commit", "push", "PR", "merge", "deploy", "rilis", "tayangkan", "kirim", "ship", atau bertanya "sudah di-commit, merge, dan deploy?", "ada yang belum beres?", "saya mau tutup sesi".
+description: Mengantar perubahan Khuizzz dari commit sampai benar-benar tayang, lalu menutup sesi tanpa sisa. Pakai saat Martin berkata "commit", "push", "PR", "merge", "deploy", "rilis", "tayangkan", "kirim", "ship", atau bertanya "sudah di-commit, merge, dan deploy?", "ada yang belum beres?", "saya mau tutup sesi".
 ---
 
-# Kirim: Kuis
+# Kirim: Khuizzz
 
 ## 1. Izin mengikuti kata Martin
 

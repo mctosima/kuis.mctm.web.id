@@ -17,6 +17,8 @@ const revote: Record<RevoteScoring, string> = {
 };
 
 export const id = {
+  appName: 'Khuizzz',
+  tagline: 'The smartest draw in the West.',
   join: {
     intro: 'Masuk dengan kode',
     code: 'Kode',
@@ -93,10 +95,10 @@ export const id = {
   },
 
   host: {
-    notTeacher: 'Halaman pengajar hanya bisa dibuka di laptop yang menjalankan aplikasi Kuis.',
+    notTeacher: 'Halaman pengajar hanya bisa dibuka di laptop yang menjalankan aplikasi Khuizzz.',
     joinInstead: 'Masuk sebagai peserta',
     quizBroken: 'Berkas kuis belum bisa dibaca.',
-    offline: 'Server Kuis tidak menjawab. Pastikan jendela Terminal-nya masih terbuka, lalu coba lagi.',
+    offline: 'Server Khuizzz tidak menjawab. Pastikan jendela Terminal-nya masih terbuka, lalu coba lagi.',
     retry: 'Coba lagi',
     open: 'Buka ruang tunggu',
     questions: (n: number) => `${n} soal`,

@@ -1,9 +1,9 @@
 ---
 name: verify
-description: Membuktikan perubahan di Kuis benar-benar jalan sebelum Martin melihatnya, dengan menyalakan aplikasinya, mencoba alur yang berubah, dan memeriksa tampilan ponsel serta desktop. Pakai sebelum menyatakan pekerjaan selesai, sebelum commit perubahan kode atau tampilan, selalu sebelum memberi Martin perintah PR, dan saat Martin berkata "cek", "coba dulu", "pastikan jalan", "masih error", "masih berantakan", atau "tidak muncul".
+description: Membuktikan perubahan di Khuizzz benar-benar jalan sebelum Martin melihatnya, dengan menyalakan aplikasinya, mencoba alur yang berubah, dan memeriksa tampilan ponsel serta desktop. Pakai sebelum menyatakan pekerjaan selesai, sebelum commit perubahan kode atau tampilan, selalu sebelum memberi Martin perintah PR, dan saat Martin berkata "cek", "coba dulu", "pastikan jalan", "masih error", "masih berantakan", atau "tidak muncul".
 ---
 
-# Verify: Kuis
+# Verify: Khuizzz
 
 Martin tidak seharusnya menjadi penguji pertama. Tes yang hijau saja belum cukup: jalankan aplikasinya dan lihat hasilnya.
 

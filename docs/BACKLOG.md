@@ -18,12 +18,11 @@ IDs are never reused.
 | ID | Item | Priority | Size | Status |
 |---|---|---|---|---|
 | K-001 | Test the prototype with real phones on classroom Wi-Fi | P0 | S | Waiting for Martin |
-| K-004 | Khuizzz logo, icon, colors, type, and intro prototype: [11-brand.md](11-brand.md) | P1 | M | In review |
-| K-005 | Rename the app from Kuis to Khuizzz, with the tagline "The smartest draw in the West." | P1 | S | Waiting for K-004 |
+| K-005 | Rename the app from Kuis to Khuizzz, with the tagline "The smartest draw in the West." | P1 | S | In review |
 | K-007 | Play the intro when the address is opened directly, once a day on each device, and never from a QR code | P2 | S | Waiting for K-005 |
 | K-006 | Apply the brand to the phone and projector screens without making them harder to use | P1 | L | Waiting for K-005. Split it before work starts |
-| K-008 | Desert illustrations for the lobby, leaderboard, and final result | P2 | M | Waiting for K-004 |
-| K-009 | Voice: a short guide for friendly Indonesian app text with a light cowboy touch | P2 | S | Waiting for K-004 |
+| K-008 | Desert illustrations for the lobby, leaderboard, and final result | P2 | M | Ready |
+| K-009 | Voice: a short guide for friendly Indonesian app text with a light cowboy touch | P2 | S | Ready |
 
 ## Next: phase 2, quizzes and accounts
 

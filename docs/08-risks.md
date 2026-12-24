@@ -2,7 +2,7 @@
 
 | Risk | Mitigation |
 |---|---|
-| The VM or campus network goes down during class | Games can resume, and backups are off the VM. Kuis is unavailable until it is back |
+| The VM or campus network goes down during class | Games can resume, and backups are off the VM. Khuizzz is unavailable until it is back |
 | All 120 seats are taken at busy hours | Host approval limits demand. The limit is easy to raise |
 | Betting confuses new players | An unscored warm-up question at the start |
 | The teacher forgets to open a discussion | The button is highlighted when the class is split |
