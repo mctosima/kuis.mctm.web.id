@@ -138,14 +138,20 @@ if exists "$NAME"; then
   docker rename "$NAME" "$previous"
   docker stop -t 20 "$previous" >/dev/null
 fi
+# Each server gets its own copy of the certificate, so going back also brings the old one back.
 certificate=()
-[ ! -f "$conf/supabase-ca.crt" ] || certificate=(-v "$conf/supabase-ca.crt:/supabase-ca.crt:ro")
+if [ -f "$conf/supabase-ca.crt" ]; then
+  install -m 644 "$conf/supabase-ca.crt" "$state/ca-$settings.crt"
+  certificate=(-v "$state/ca-$settings.crt:/supabase-ca.crt:ro")
+fi
 docker run -d --name "$NAME" --label "kuis.commit=$commit" --label "kuis.settings=$settings" --restart unless-stopped \
   --env-file "$conf/server.env" "${certificate[@]}" -p "127.0.0.1:$PORT:3109" \
   --read-only --cap-drop ALL --security-opt no-new-privileges --memory "$MEMORY" --pids-limit 200 \
   --log-opt max-size=10m --log-opt max-file=3 "$IMAGE$digest" >/dev/null || true
 settle || fail "$commit was not kept."
 echo "$commit is running."
+
+find "$state" -name 'ca-*.crt' ! -name "ca-$settings.crt" -delete
 
 docker images --digests --format '{{.Repository}}@{{.Digest}}' "$IMAGE" | while read -r old; do
   [ "$old" = "$IMAGE$digest" ] || docker rmi "$old" >/dev/null 2>&1 || true

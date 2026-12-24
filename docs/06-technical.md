@@ -52,7 +52,7 @@ open these and compare `commit` with the newest commit of the release:
 ### Going back to an older release
 
 Open the older **Release** run on GitHub, which must have been green, choose **Re-run all jobs**, and approve it. Any other approval of an older
-version is refused. The database is not taken back, which is why migrations only add.
+version is refused. Cancel such a run when you change your mind, because newer releases wait for it. The database is not taken back, which is why migrations only add.
 A run can be repeated for 30 days; after that, revert the PR instead.
 
 ### Turning releases on

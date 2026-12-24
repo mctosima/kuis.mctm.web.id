@@ -65,7 +65,10 @@ expect() {
   echo "ok: $1"
 }
 
-serve="trap 'exit 0' TERM; httpd -f -p 3109 -h /www & wait"
+# Like the real server, it does not start with a wrong certificate.
+# shellcheck disable=SC2016
+serve='[ "$(cat /supabase-ca.crt 2>/dev/null)" != wrong ] || exit 1; '
+serve+="trap 'exit 0' TERM; httpd -f -p 3109 -h /www & wait"
 build 1 "$serve"; build 2 "$serve"; build 3 'echo broken; exit 1'; build 4 "$serve"
 
 now=$(date +%s)
@@ -127,6 +130,9 @@ echo new >"$t/conf/supabase-ca.crt"
 container=$(docker inspect -f '{{.Id}}' "$name")
 expect 'a new certificate also starts the server again' ok 4 --now
 [ "$container" != "$(docker inspect -f '{{.Id}}' "$name")" ] || { echo 'FAILED: it did not restart'; exit 1; }
+echo wrong >"$t/conf/supabase-ca.crt"
+expect 'a wrong certificate goes back to the old one' fail 4 --now
+echo new >"$t/conf/supabase-ca.crt"
 : >"$t/state/handled"
 release 2 $((now + 8))
 expect 'a state file that was cut off does not block releases' ok 2

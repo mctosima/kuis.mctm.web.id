@@ -40,7 +40,7 @@ jobs:
         run: |
           # A run that was started again by hand is kept: someone is going back on purpose.
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?status=waiting" \
-            --jq '.workflow_runs[] | select(.run_attempt == 1) | "\(.id) \(.display_title)"' > waiting.txt
+            --jq '.workflow_runs[] | select(.run_attempt == 1) | "\(.id) \(.display_title)"' > waiting.txt || true # only tidying up
           while read -r id _ commit; do
             order=$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...$COMMIT" --jq .status < /dev/null || true)
             [ "$order" != ahead ] || gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" < /dev/null || true
@@ -121,7 +121,11 @@ jobs:
           fi
           # The file is missing when an upload was cut off; this run then repairs it.
           if grep -qx release.txt <<< "$files"; then
-            approved=$(gh release download production -p release.txt -O - | sed -n 's/^commit=//p')
+            last=$(gh release download production -p release.txt -O -)
+            approved=$(sed -n 's/^commit=//p' <<< "$last")
+            # A run that was started before the last approval is forgotten, not on purpose.
+            started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.run_started_at | fromdate')
+            [ "$started" -gt "$(sed -n 's/^released_at=//p' <<< "$last")" ] || rollback=false
           fi
           deploy/check-order.sh "$approved" "$COMMIT" "$rollback"
       - name: Check that the database is ready
