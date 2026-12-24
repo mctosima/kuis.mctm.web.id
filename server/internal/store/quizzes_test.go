@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"kuis/internal/game"
+	"kuis/internal/library"
 	"kuis/internal/library/librarytest"
 	"kuis/internal/settings"
 )
@@ -25,7 +26,7 @@ func TestQuizLibrary(t *testing.T) {
 	librarytest.Run(t, s, 0, host) // 0 is the computer that runs the server, when login is off
 }
 
-// Deleting a quiz must not touch the games that were played with it.
+// Editing or deleting a quiz must not touch the games that were played with it.
 func TestGameOutlivesItsQuiz(t *testing.T) {
 	s, db := testStore(t)
 	defer closeStore(t, s)
@@ -44,6 +45,20 @@ func TestGameOutlivesItsQuiz(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	revision, err := library.Revision(q.Questions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := []settings.Question{q.Questions[0], {Type: "true_false", Text: "Uji", Options: []string{"a", "b"}, Correct: 99999}}
+	if _, err := s.SaveQuestions(t.Context(), 0, q.ID, revision, broken); err == nil {
+		t.Error("stored a number that does not fit")
+	}
+	if got, err := s.Quiz(t.Context(), 0, q.ID); err != nil || len(got.Questions) != 1 || got.Questions[0].Text != "Uji" {
+		t.Errorf("a save that failed halfway left %+v, %v", got.Questions, err)
+	}
+	if _, err := s.SaveQuestions(t.Context(), 0, q.ID, revision, nil); err != nil {
+		t.Error(err)
+	}
 	if n := one[int](t, db, `select count(*) from kuis.quizzes`); n != quizzes {
 		t.Errorf("opening a game changed the number of quizzes from %d to %d", quizzes, n)
 	}
@@ -54,7 +69,7 @@ func TestGameOutlivesItsQuiz(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !one[bool](t, db, `select quiz_id is null and title = 'Milik sendiri' and jsonb_array_length(items) = 1 from kuis.games where id = $1`, id) {
-		t.Error("the game changed when its quiz was deleted")
+		t.Error("the game changed when its quiz was edited and deleted")
 	}
 	if n := one[int](t, db, `select count(*) from kuis.questions where quiz_id = $1`, q.ID); n != 0 {
 		t.Errorf("%d questions left behind", n)

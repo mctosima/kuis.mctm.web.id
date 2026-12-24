@@ -149,6 +149,36 @@ development, only the computer that runs the server can open the teacher page.
 - Logging in and out, and "Kuis saya", share two database connections of their own, so they cannot hold up the answers of a class.
 - To try it on a computer: `GOOGLE_CLIENT_ID=… ADMIN_EMAIL=… go run .` in `server/`, then open `http://localhost:3109/host`.
 
+## Editing questions
+
+Only the owner of a quiz can use these two requests, because they contain the correct answers. For everyone else, and for the sample quiz, the answer
+is `quiz_not_found`.
+
+| Request | Sends | Answer |
+|---|---|---|
+| `GET /api/quizzes/{id}/questions` | | `title`, `questions` (in order, in the format of a [quiz file](03-quizzes-and-questions.md#paste-from-ai), plus `settings`), `revision`, `issues`, `limits`, and `types` with the number of options of each type |
+| `PUT /api/quizzes/{id}/questions` | `revision` and all `questions` | The new `revision`, and `issues` |
+
+- **A save replaces all questions in one transaction, or changes nothing.** The editor sends back every field it received, also those it does not show, such as
+  a question's own settings. An unknown field is refused, so it is never lost silently.
+- **`revision` stands for the content of the questions,** and needs no column in the database. When the stored questions are no longer the ones the window
+  started from, the save is refused. Repeating a save is safe. Renaming a quiz does not count as a change of its questions.
+- **`issues` lists what is wrong:** `{"question": 2, "code": "option_empty", "option": 3}`. Both numbers start at 1, like `correct`; `setting` names the key of a wrong setting.
+  With only the first group of codes the quiz is [saved as a draft](03-quizzes-and-questions.md#drafts-and-limits):
+
+| Codes | Result |
+|---|---|
+| `text_missing`, `options_too_few`, `option_empty`, `correct_missing` (`correct` is 0) | Saved, but no game can be opened |
+| `type_unknown`, `options_too_many`, `correct_invalid`, `setting_invalid`, `text_too_long`, `option_too_long`, `explanation_too_long` | Not saved |
+
+| Error | Status | Meaning |
+|---|---|---|
+| `questions_invalid`, with `issues` | 422 | At least one code of the second group |
+| `question_limit` | 422 | Too many questions |
+| `quiz_changed` | 409 | Saved from another window in the meantime |
+| `quiz_too_large` | 413 | The request is larger than a full quiz can be |
+| `bad_request` | 400 | Not the expected format, or no `questions` at all |
+
 ## Configuration
 
 Gameplay code reads every rule from the game's resolved settings, never from constants. Tests must include non-default
@@ -217,9 +247,10 @@ before the phone is told it was saved.
 
 ## Security
 
-- The correct answer is never sent to phones or the laptop before the reveal, so it cannot be read from the browser.
+- The correct answer is never sent to phones or the laptop before the reveal, so it cannot be read from the browser. The one exception is the
+  [question editor](#editing-questions), which sends it only to the owner of the quiz.
 - Only the owning host can control a game, and see, change, open, or delete a quiz. For anyone else that quiz does not exist.
-- A host can have 200 quizzes, to protect the free database. This is server configuration, not a host setting.
+- A host can have 200 quizzes, and the size of a quiz is limited, to protect the free database. This is server configuration, not a host setting.
 - The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Rate-limit code attempts and connections per IP address, but loosely, because a whole class usually shares one Wi-Fi address.
 - The server checks image type and size. User text is always rendered as text, never as HTML or code.

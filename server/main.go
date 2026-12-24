@@ -147,6 +147,8 @@ func (s *server) routes(web string) http.Handler {
 	api.HandleFunc("GET /api/quizzes/{id}", s.hostOnly(s.quizInfo))
 	api.HandleFunc("PATCH /api/quizzes/{id}", s.hostOnly(s.renameQuiz))
 	api.HandleFunc("DELETE /api/quizzes/{id}", s.hostOnly(s.deleteQuiz))
+	api.HandleFunc("GET /api/quizzes/{id}/questions", s.hostOnly(s.questions))
+	api.HandleFunc("PUT /api/quizzes/{id}/questions", s.hostOnly(s.saveQuestions))
 	api.HandleFunc("GET /api/quiz", s.hostOnly(s.quizInfo)) // for pages from before "My quizzes"; remove after its first release
 	api.HandleFunc("POST /api/games", s.hostOnly(s.createGame))
 	if s.login != nil {
@@ -154,7 +156,7 @@ func (s *server) routes(web string) http.Handler {
 		api.HandleFunc("POST /api/login", s.finishLogin)
 		api.HandleFunc("POST /api/logout", s.endLogin)
 	}
-	for _, method := range []string{"GET", "POST", "PATCH", "DELETE", "OPTIONS"} {
+	for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"} {
 		mux.Handle(method+" /api/", s.api(api))
 	}
 	mux.HandleFunc("GET /ws", s.socket)

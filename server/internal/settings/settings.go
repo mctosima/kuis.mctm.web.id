@@ -131,16 +131,6 @@ func Resolve(layers ...Values) (Rules, error) {
 	return r, nil
 }
 
-// CheckOverrides rejects settings that cannot be changed for one question.
-func CheckOverrides(v Values) error {
-	for key := range v {
-		if d, ok := definitions[key]; !ok || !d.PerQuestion {
-			return fmt.Errorf("%s cannot be set on a question", key)
-		}
-	}
-	return nil
-}
-
 func validate(key string, raw json.RawMessage) error {
 	d, ok := definitions[key]
 	if !ok {
@@ -204,32 +194,84 @@ func validate(key string, raw json.RawMessage) error {
 	return nil
 }
 
-// Check validates question content.
-func (q Question) Check() error {
-	switch q.Type {
-	case "multiple_choice":
-		if len(q.Options) < 2 || len(q.Options) > 6 {
-			return fmt.Errorf("needs 2 to 6 options")
-		}
-	case "true_false":
-		if len(q.Options) != 2 {
-			return fmt.Errorf("true_false needs exactly 2 options")
-		}
-	default:
-		return fmt.Errorf("unsupported question type %q", q.Type)
+// Size is how many options a question type needs.
+type Size struct {
+	Min int `json:"min"`
+	Max int `json:"max"`
+}
+
+// Types are the question types that a game can play.
+var Types = map[string]Size{
+	"multiple_choice": {Min: 2, Max: 6},
+	"true_false":      {Min: 2, Max: 2},
+}
+
+// Problem is one thing in a question that keeps it from being played.
+type Problem struct {
+	Code    string `json:"code"`
+	Option  int    `json:"option,omitempty"`  // 1 is the first, like Question.Correct
+	Setting string `json:"setting,omitempty"` // the key
+	// Unfinished means that something is still missing. Anything else is a value
+	// that is never right.
+	Unfinished bool `json:"-"`
+	detail     string
+}
+
+func (p Problem) Error() string { return p.detail }
+
+// Problems lists everything that is wrong with the content of a question.
+func (q Question) Problems() []Problem {
+	var list []Problem
+	missing := func(code string, option int, detail string) {
+		list = append(list, Problem{Code: code, Option: option, Unfinished: true, detail: detail})
+	}
+	wrong := func(code, setting, detail string) {
+		list = append(list, Problem{Code: code, Setting: setting, detail: detail})
+	}
+	size, known := Types[q.Type]
+	n := len(q.Options)
+	needs := fmt.Sprintf("%s needs %d to %d options", q.Type, size.Min, size.Max)
+	if size.Min == size.Max {
+		needs = fmt.Sprintf("%s needs exactly %d options", q.Type, size.Min)
+	}
+	switch {
+	case !known:
+		wrong("type_unknown", "", fmt.Sprintf("unsupported question type %q", q.Type))
+	case n < size.Min:
+		missing("options_too_few", 0, needs)
+	case n > size.Max:
+		wrong("options_too_many", "", needs)
 	}
 	if strings.TrimSpace(q.Text) == "" {
-		return fmt.Errorf("needs a text")
+		missing("text_missing", 0, "needs a text")
 	}
-	for _, o := range q.Options {
+	for i, o := range q.Options {
 		if strings.TrimSpace(o) == "" {
-			return fmt.Errorf("has an empty option")
+			missing("option_empty", i+1, "has an empty option")
 		}
 	}
-	if q.Correct < 1 || q.Correct > len(q.Options) {
-		return fmt.Errorf("correct must be between 1 and %d", len(q.Options))
+	switch between := fmt.Sprintf("correct must be between 1 and %d", n); {
+	case q.Correct == 0:
+		missing("correct_missing", 0, between)
+	case q.Correct < 0 || q.Correct > n:
+		wrong("correct_invalid", "", between)
 	}
-	return CheckOverrides(q.Settings)
+	for _, key := range slices.Sorted(maps.Keys(q.Settings)) {
+		if d, ok := definitions[key]; !ok || !d.PerQuestion {
+			wrong("setting_invalid", key, key+" cannot be set on a question")
+		} else if err := validate(key, q.Settings[key]); err != nil {
+			wrong("setting_invalid", key, err.Error())
+		}
+	}
+	return list
+}
+
+// Check reports the first problem.
+func (q Question) Check() error {
+	if list := q.Problems(); len(list) > 0 {
+		return list[0]
+	}
+	return nil
 }
 
 // Range is the chance of being right, in percent, for which a level pays best.

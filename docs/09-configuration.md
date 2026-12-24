@@ -167,6 +167,8 @@ A preset only fills in settings; everything stays editable. Hosts can save their
 
 These protect the server or the players, so only the server configuration (Martin) can change them:
 
+- 100 questions per quiz, and 2000 characters for a question, 300 for an option, and 2000 for an explanation. They are in
+  `server/internal/library`, and the server sends them to the editor.
 - The 120-player total, 200 quizzes per host, the R2 cap, upload sizes, rate limits, and session length.
 - Reconnect hold (5 minutes) and abandoned-game timeout (30 minutes), because they keep seats occupied.
 - Host approval.

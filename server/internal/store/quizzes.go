@@ -9,12 +9,34 @@ import (
 
 	"kuis/internal/game"
 	"kuis/internal/library"
+	"kuis/internal/settings"
 )
 
 var _ library.Library = (*Store)(nil)
 
 // owned limits a query to quizzes that the host $1 made in the app.
 const owned = `source is null and host_id is not distinct from nullif($1::bigint, 0)`
+
+// questionList is all questions of a row of kuis.quizzes, in order, as JSON.
+const questionList = `coalesce((
+	select jsonb_agg(jsonb_build_object('type', type, 'text', text, 'options', options, 'correct', correct,
+		'explanation', explanation, 'settings', settings) order by position)
+	from kuis.questions where quiz_id = quizzes.id), '[]')`
+
+// addQuestions stores the questions $2, made by jsonList, for the row of "quiz".
+const addQuestions = `
+	insert into kuis.questions (quiz_id, position, type, text, options, correct, explanation, settings)
+	select quiz.id, q.position, q.type, q.text, q.options, q.correct, q.explanation, coalesce(q.settings, '{}')
+	from quiz, rows from (jsonb_to_recordset($2::jsonb) as (type text, text text, options jsonb,
+		correct smallint, explanation text, settings jsonb)) with ordinality
+		as q (type, text, options, correct, explanation, settings, position)`
+
+func jsonList(questions []settings.Question) ([]byte, error) {
+	if len(questions) == 0 {
+		return []byte("[]"), nil // not null
+	}
+	return json.Marshal(questions)
+}
 
 func (s *Store) Quizzes(ctx context.Context, host int64) ([]library.Entry, error) {
 	ctx, cancel := context.WithTimeout(ctx, deskTimeout)
@@ -35,10 +57,7 @@ func (s *Store) Quiz(ctx context.Context, host, id int64) (game.Quiz, error) {
 	q := game.Quiz{ID: id}
 	var values, questions []byte
 	err := s.desk.QueryRow(ctx, `
-		select title, settings, coalesce((
-			select jsonb_agg(jsonb_build_object('type', type, 'text', text, 'options', options, 'correct', correct,
-				'explanation', explanation, 'settings', settings) order by position)
-			from kuis.questions where quiz_id = quizzes.id), '[]')
+		select title, settings, `+questionList+`
 		from kuis.quizzes where id = $2 and `+owned, host, id).Scan(&q.Title, &values, &questions)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return game.Quiz{}, library.ErrNotFound
@@ -55,28 +74,20 @@ func (s *Store) AddQuiz(ctx context.Context, host int64, q game.Quiz) (id int64,
 	if err != nil {
 		return 0, err
 	}
-	questions := []byte("[]")
-	if len(q.Questions) > 0 {
-		if questions, err = json.Marshal(q.Questions); err != nil {
-			return 0, err
-		}
+	questions, err := jsonList(q.Questions)
+	if err != nil {
+		return 0, err
 	}
 	ctx, cancel := patient(ctx)
 	defer cancel()
 	err = s.desk.QueryRow(ctx, `
 		with quiz as (
 			insert into kuis.quizzes (host_id, title, settings)
-			select nullif($1::bigint, 0), $2, $3
+			select nullif($1::bigint, 0), $3, $4
 			where (select count(*) from kuis.quizzes where `+owned+`) < $5
 			returning id
-		), content as (
-			insert into kuis.questions (quiz_id, position, type, text, options, correct, explanation, settings)
-			select quiz.id, q.position, q.type, q.text, q.options, q.correct, q.explanation, coalesce(q.settings, '{}')
-			from quiz, rows from (jsonb_to_recordset($4::jsonb) as (type text, text text, options jsonb,
-				correct smallint, explanation text, settings jsonb)) with ordinality
-				as q (type, text, options, correct, explanation, settings, position)
-		)
-		select id from quiz`, host, q.Title, own, questions, library.MaxQuizzes).Scan(&id)
+		), content as (`+addQuestions+`)
+		select id from quiz`, host, questions, q.Title, own, library.MaxQuizzes).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, library.ErrFull
 	}
@@ -85,6 +96,59 @@ func (s *Store) AddQuiz(ctx context.Context, host int64, q game.Quiz) (id int64,
 
 func (s *Store) RenameQuiz(ctx context.Context, host, id int64, title string) error {
 	return s.changeQuiz(ctx, `update kuis.quizzes set title = $3, updated_at = now() where id = $2 and `+owned, host, id, title)
+}
+
+// SaveQuestions locks the quiz first, so of two windows that save at the same time
+// the second one sees what the first one stored.
+func (s *Store) SaveQuestions(ctx context.Context, host, id int64, revision string, questions []settings.Question) (string, error) {
+	list, err := jsonList(questions)
+	if err != nil {
+		return "", err
+	}
+	sent, err := library.Revision(questions)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := patient(ctx)
+	defer cancel()
+	var now string
+	read := func(row pgx.Row) error {
+		var raw []byte
+		if err := row.Scan(&raw); err != nil {
+			return err
+		}
+		var stored []settings.Question
+		if err := json.Unmarshal(raw, &stored); err != nil {
+			return err
+		}
+		now, err = library.Revision(stored)
+		return err
+	}
+	err = pgx.BeginFunc(ctx, s.desk, func(tx pgx.Tx) error {
+		// The questions need a statement of their own: one that waited for the lock still sees the old ones.
+		batch := &pgx.Batch{}
+		batch.Queue(`select id from kuis.quizzes where id = $2 and `+owned+` for update`, host, id).
+			QueryRow(func(row pgx.Row) error { return row.Scan(new(int64)) })
+		batch.Queue(`select `+questionList+` from kuis.quizzes where id = $1`, id).QueryRow(read)
+		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+			return err
+		}
+		if err := library.MaySave(now, revision, sent); err != nil {
+			return err
+		}
+		batch = &pgx.Batch{}
+		batch.Queue(`delete from kuis.questions where quiz_id = $1`, id)
+		batch.Queue(`with quiz as (update kuis.quizzes set updated_at = now() where id = $1 returning id)`+addQuestions, id, list)
+		batch.Queue(`select `+questionList+` from kuis.quizzes where id = $1`, id).QueryRow(read)
+		return tx.SendBatch(ctx, batch).Close()
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", library.ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	return now, nil
 }
 
 // DeleteQuiz leaves the games that were played with it; they have their own copy.

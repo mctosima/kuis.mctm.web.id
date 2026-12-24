@@ -32,6 +32,14 @@ Khuizzz provides a prompt that asks any AI to answer in this fixed format:
 - Accept JSON wrapped in a Markdown code block. Mark invalid questions and let the teacher fix them.
 - The teacher always reviews the questions before saving, because AI output can be wrong.
 
+## Drafts and limits
+
+- **An unfinished question can be saved** as a draft: a missing text, an empty option, too few options, or no correct answer yet. A game cannot be
+  opened from a quiz until all its questions are finished.
+- **A value that is never right is refused,** and then nothing of that save is stored: an unknown type, too many options, a wrong setting, or a text
+  that is too long. The [limits](09-configuration.md#not-host-settings) protect the server.
+- Each problem names its question, so the editor can show it there.
+
 ## Quiz settings
 
 All settings, ranges, defaults, and presets are in [09-configuration.md](09-configuration.md). Some can also be overridden
