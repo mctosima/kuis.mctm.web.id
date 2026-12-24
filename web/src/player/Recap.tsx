@@ -1,6 +1,8 @@
 import { Button } from 'konsta/react';
 import { Check, X } from 'lucide-react';
-import { cn } from '../shared';
+import { Desert } from '../Desert';
+import { Hat } from '../Logo';
+import { cn, wearsHat } from '../shared';
 import { gain, id, score } from '../strings';
 import type { GameState, RecapEntry } from '../types';
 
@@ -11,31 +13,41 @@ export function Recap({ state, onLeave }: { state: GameState; onLeave: () => voi
   const recap = me.recap ?? [];
   const relearn = recap.filter((e) => e.right === false && e.sure);
   return (
-    <main className="mx-auto max-w-md px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
-      <p className="text-mute">{t.done}</p>
-      <h1 className="text-3xl font-bold break-words text-balance">{me.name}</h1>
-      <p className="mt-4 text-6xl font-bold tabular-nums">{score(me.total)}</p>
-      {me.rank !== null && (
-        <p className="mt-1 text-xl">
-          {t.rank} {t.rankOf(me.rank, me.of)}
-        </p>
-      )}
-      {relearn.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-2xl font-bold">{t.relearn}</h2>
-          <p className="mt-1 text-mute">{t.relearnNote}</p>
-          <Entries entries={relearn} />
-        </section>
-      )}
-      {recap.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-2xl font-bold">{t.allAnswers}</h2>
-          <Entries entries={recap} />
-        </section>
-      )}
-      <Button large rounded tonal colors={{ tonalTextIos: 'text-accent', tonalBgIos: 'bg-tile active:bg-line' }} className="mt-10" onClick={onLeave}>
-        {t.another}
-      </Button>
+    <main>
+      <div className="on-sky relative overflow-hidden bg-sky pt-[max(2rem,env(safe-area-inset-top))] pb-34 text-ink">
+        <Desert sun={80} className="absolute inset-x-0 bottom-0 h-40 w-full" />
+        <div className="relative mx-auto max-w-md px-5">
+          <p className="text-mute">{t.done}</p>
+          {wearsHat(me.rank, me.total) && <Hat className="mt-3 w-20" />}
+          <h1 className="text-3xl font-bold break-words text-balance">{me.name}</h1>
+          <p className="mt-4 text-6xl font-bold tabular-nums">{score(me.total)}</p>
+          {me.rank !== null && (
+            <p className="mt-1 text-xl">
+              {t.rank} {t.rankOf(me.rank, me.of)}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="relative -mt-6 rounded-t-3xl bg-surface">
+        <div className="mx-auto max-w-md space-y-10 px-5 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+          {relearn.length > 0 && (
+            <section>
+              <h2 className="text-2xl font-bold">{t.relearn}</h2>
+              <p className="mt-1 text-mute">{t.relearnNote}</p>
+              <Entries entries={relearn} />
+            </section>
+          )}
+          {recap.length > 0 && (
+            <section>
+              <h2 className="text-2xl font-bold">{t.allAnswers}</h2>
+              <Entries entries={recap} />
+            </section>
+          )}
+          <Button large rounded tonal colors={{ tonalTextIos: 'text-accent', tonalBgIos: 'bg-tile active:bg-line' }} onClick={onLeave}>
+            {t.another}
+          </Button>
+        </div>
+      </div>
     </main>
   );
 }

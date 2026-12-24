@@ -57,7 +57,7 @@ const main = (name) => host.getByRole('button', { name: new RegExp(`^${name}`) }
 const pick = (p, i) => p.locator('main ul button').nth(i).click();
 const sure = async (p, i) => { await p.getByText('Seberapa yakin?').waitFor(); await p.locator('main ul button').nth(i).click(); };
 const answer = async (p, i, l) => { await pick(p, i); await sure(p, l); };
-await shot(host, 'host-lobby');
+await shot(host, 'host-lobby'); await shot(players[0], 'phone-lobby');
 await main('Mulai');
 await host.getByRole('button', { name: 'Lewati pemanasan' }).click();
 await players[0].getByText('quicksort').waitFor();
@@ -95,7 +95,7 @@ for (let q = 0; q < 4; q++) {
 }
 await main('Lihat hasil akhir');
 await host.getByText('Kuis selesai').waitFor(); await players[2].getByText('Kuis selesai').waitFor();
-await shot(host, 'host-finish'); await shot(players[2], 'phone-recap');
+await shot(host, 'host-finish'); await shot(players[2], 'phone-recap'); await shot(players[0], 'phone-recap-winner');
 console.log('state messages checked', host.checked, players.map((p) => p.checked));
 ok(host.checked > 5 && players.every((p) => p.checked > 5), 'no answer sent before the reveal');
 await browser.close();

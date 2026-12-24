@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LostBanner } from '../shared';
+import { cn, LostBanner } from '../shared';
 import { id } from '../strings';
 import { saved, useGame } from '../useGame';
 import { ControlBar } from './ControlBar';
@@ -53,10 +53,11 @@ export default function HostApp() {
       </main>
     );
   }
+  const scene = state.phase === 'lobby' || state.phase === 'finished'; // these fill the screen up to its edges
   return (
     <div className="flex min-h-dvh flex-col">
       <LostBanner show={lost} />
-      <main className="flex flex-1 flex-col px-[4vw] pt-[3vh] pb-24">
+      <main className={cn('flex flex-1 flex-col', !scene && 'px-[4vw] pt-[3vh] pb-24')}>
         {state.phase === 'lobby' ? (
           <Lobby state={state} joinUrl={joinUrl ?? room.joinUrl} />
         ) : state.phase === 'finished' ? (

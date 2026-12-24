@@ -3,6 +3,9 @@ import { id, letter } from './strings';
 
 export const cn = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
 
+/** First place wears the hat, but only with points: before anyone scores, the whole class shares rank 1. */
+export const wearsHat = (rank: number | null, total: number) => rank === 1 && total > 0;
+
 /** Konsta's filled button is always white on one color; dark mode needs dark text on a light accent. */
 export const accentFill = { fillTextIos: 'text-on-accent', fillBgIos: 'bg-accent active:bg-accent/85' };
 

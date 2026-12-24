@@ -30,6 +30,8 @@
   --color-dune: #7a2a14;
   --color-ground: #4b1a0f;
   --color-cactus: #2d0f09;
+  --color-flame: #ffb84d;
+  --color-ember: #fff3df;
   --color-logo-bubble: var(--logo-bubble);
   --color-logo-name: var(--logo-name);
   --color-logo-hat: var(--logo-hat);
@@ -78,8 +80,9 @@
   --logo-band: #3b130a;
 }
 
-/* The logo and tagline on the desert sky. */
+/* The logo and text on the desert sky. */
 .on-sky {
+  --ink: #3b130a;
   --logo-bubble: #fff3df;
   --logo-name: #3b130a;
   --logo-hat: #3b130a;
@@ -88,6 +91,7 @@
 }
 
 .dark .on-sky {
+  --ink: #fff3df;
   --logo-hat: #e2701d;
   --logo-band: #3b130a;
   --mute: #fff3df;

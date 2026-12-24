@@ -1,5 +1,7 @@
 import { Check } from 'lucide-react';
-import { Clock, cn, Letter } from '../shared';
+import { Desert } from '../Desert';
+import { Hat } from '../Logo';
+import { Clock, cn, Letter, wearsHat } from '../shared';
 import { gain, id, score } from '../strings';
 import type { GameState, ScoreRow } from '../types';
 
@@ -152,12 +154,18 @@ function Bars({ rounds, option, correct }: { rounds: number[][]; option: number;
 
 function Leaderboard({ rows }: { rows: ScoreRow[] }) {
   return (
-    <section className="min-w-0">
-      <h2 className="text-2xl font-semibold">{t.leaderboard}</h2>
-      <ol className="mt-3 divide-y divide-line">
+    <section className="min-w-0 self-center overflow-hidden rounded-3xl bg-tile">
+      <div className="on-sky relative overflow-hidden bg-sky px-5 pt-4 pb-16 text-ink">
+        <Desert sun={260} className="absolute inset-x-0 bottom-0 h-18 w-full" />
+        <h2 className="relative text-2xl font-semibold">{t.leaderboard}</h2>
+      </div>
+      <ol className="divide-y divide-line px-5 pt-4">
         {rows.map((row) => (
           <li key={row.name} className="flex items-baseline gap-4 py-3 text-2xl">
-            <span className="w-[2ch] text-mute tabular-nums">{row.rank}</span>
+            <span className="relative w-[2ch] text-mute tabular-nums">
+              {row.rank}
+              {wearsHat(row.rank, row.total) && <Hat className="absolute bottom-[1.2em] left-[0.3em] w-[1.5em] -translate-x-1/2" />}
+            </span>
             <span className="min-w-0 flex-1 truncate font-semibold">{row.name}</span>
             <span className="text-right tabular-nums">
               {score(row.total)}
