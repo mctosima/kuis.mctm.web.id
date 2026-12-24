@@ -167,7 +167,7 @@ A preset only fills in settings; everything stays editable. Hosts can save their
 
 These protect the server or the players, so only the server configuration (Martin) can change them:
 
-- The 120-player total, the R2 cap, upload sizes, rate limits, and session length.
+- The 120-player total, 200 quizzes per host, the R2 cap, upload sizes, rate limits, and session length.
 - Reconnect hold (5 minutes) and abandoned-game timeout (30 minutes), because they keep seats occupied.
 - Host approval.
 - The 90-day maximum for guest data. Hosts can only shorten it.

@@ -146,7 +146,7 @@ development, only the computer that runs the server can open the teacher page.
 - A game that is already open is controlled with its own token, so an expired session never stops a class.
 - The server keeps a copy of all open sessions in memory. Anyone can send a made-up session, so checking one never reaches the database. A row changed
   by hand in `users` or `sessions` therefore counts after the next login or restart.
-- Logging in and out has two database connections of its own, so it cannot hold up the answers of a class.
+- Logging in and out, and "Kuis saya", share two database connections of their own, so they cannot hold up the answers of a class.
 - To try it on a computer: `GOOGLE_CLIENT_ID=… ADMIN_EMAIL=… go run .` in `server/`, then open `http://localhost:3109/host`.
 
 ## Configuration
@@ -202,7 +202,7 @@ Mac and from a Claude project, which needs no database password.
 | `users` | Google account number, email, name, role (player or host; the admin is only in `ADMIN_EMAIL`), last login |
 | `host_requests` | Requester, institution, status |
 | `sessions` | Login sessions (only a hash of the token is stored) and when they end |
-| `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation; backup distractors come with K-031. For now the quiz file is copied here each time a game opens |
+| `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation; backup distractors come with K-031. A quiz belongs to one host (`host_id`); without login, to the computer that runs the server. The sample quiz file is copied here each time it is opened, and belongs to nobody |
 | `presets` | A host's own defaults and saved presets |
 | `images` | R2 key, size, owner |
 | `games` | Code, state, progress, snapshot of questions and settings at play time, and the host when login is on |
@@ -218,7 +218,9 @@ before the phone is told it was saved.
 ## Security
 
 - The correct answer is never sent to phones or the laptop before the reveal, so it cannot be read from the browser.
-- Only the owning host can control a game. The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
+- Only the owning host can control a game, and see, change, open, or delete a quiz. For anyone else that quiz does not exist.
+- A host can have 200 quizzes, to protect the free database. This is server configuration, not a host setting.
+- The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Rate-limit code attempts and connections per IP address, but loosely, because a whole class usually shares one Wi-Fi address.
 - The server checks image type and size. User text is always rendered as text, never as HTML or code.
 - WebSocket and API requests are accepted only from the Khuizzz origin. The site and the server have different addresses, so the server allows

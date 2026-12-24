@@ -21,7 +21,8 @@ Students answer on their phones, bet on how sure they are, talk it over when the
 </div>
 
 > [!NOTE]
-> **Khuizzz is an early prototype.** It runs on one laptop, with phones on the same Wi-Fi, and has one sample quiz.
+> **Khuizzz is an early prototype.** It runs on one laptop, with phones on the same Wi-Fi, and has one sample quiz
+> that teachers can duplicate.
 > There is no public site yet; `kuis.mctm.web.id` is the planned address. The app itself is in Indonesian.
 
 ## Why another quiz app?
@@ -76,12 +77,12 @@ cd kuis.mctm.web.id/web && npm ci && npm run build
 cd ../server && go run .
 ```
 
-1. Open `http://localhost:3109/host` on the same computer and press **Buka ruang tunggu**.
+1. Open `http://localhost:3109/host` on the same computer, choose the sample quiz, and press **Buka ruang tunggu**.
 2. Scan the QR code with phones on the same Wi-Fi.
 3. Press **Mulai**.
 
 On a Mac, you can double-click `start.command` instead of using the terminal. To use your own questions, edit
-[`server/sample-quiz.json`](server/sample-quiz.json); changes apply to the next game.
+[`server/sample-quiz.json`](server/sample-quiz.json); changes apply to the next game. Duplicates in **Kuis saya** keep the questions they were copied with; without a database they are gone when the server stops.
 
 ## How it is built
 
@@ -112,7 +113,7 @@ Run the tests with `go test ./...` in `server/`. `npm run build` in `web/` also 
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
 - [ ] **First private release:** database, Google login for hosts, and a site for the first tests
-- [ ] **Quizzes and accounts:** quiz editor, settings screen, paste questions from AI, images, math and code, ID numbers, betting with a balance
+- [ ] **Quizzes and accounts:** own quizzes (done), question editor, settings screen, paste questions from AI, images, math and code, ID numbers, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access

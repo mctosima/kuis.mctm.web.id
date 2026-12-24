@@ -25,8 +25,9 @@ const (
 	paused     phase = "paused" // after a restart, until the teacher resumes
 )
 
-// Quiz is a quiz file: content plus the settings that differ from the defaults.
+// Quiz is content plus the settings that differ from the defaults.
 type Quiz struct {
+	ID        int64               `json:"-"` // of a quiz made in the app; 0 for a file
 	Source    string              `json:"-"` // the file it came from
 	Title     string              `json:"title"`
 	Settings  settings.Values     `json:"settings"`
@@ -39,21 +40,26 @@ func ParseQuiz(raw []byte) (Quiz, error) {
 	if err := json.Unmarshal(raw, &q); err != nil {
 		return q, err
 	}
+	return q, q.Check()
+}
+
+// Check reports what keeps a quiz from being played.
+func (q Quiz) Check() error {
 	if len(q.Questions) == 0 {
-		return q, fmt.Errorf("quiz has no questions")
+		return fmt.Errorf("quiz has no questions")
 	}
 	if _, err := settings.Resolve(q.Settings); err != nil {
-		return q, err
+		return err
 	}
 	for i, question := range q.Questions {
 		if err := question.Check(); err != nil {
-			return q, fmt.Errorf("question %d: %w", i+1, err)
+			return fmt.Errorf("question %d: %w", i+1, err)
 		}
 		if _, err := settings.Resolve(q.Settings, question.Settings); err != nil {
-			return q, fmt.Errorf("question %d: %w", i+1, err)
+			return fmt.Errorf("question %d: %w", i+1, err)
 		}
 	}
-	return q, nil
+	return nil
 }
 
 // Conn delivers messages to one browser. Neither method may block.

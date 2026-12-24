@@ -1,9 +1,10 @@
 import { Lock, LockOpen, Maximize, Users } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '../shared';
 import { id } from '../strings';
 import type { GameState, Seat } from '../types';
 import { HostButton } from './HostButton';
+import { Confirm, Modal } from './Modal';
 
 const t = id.host;
 
@@ -132,52 +133,6 @@ export function ControlBar({ state, send, onNew }: Props) {
         <Confirm title={t.endTitle} body={t.endBody} action={t.end} onClose={() => setDialog(null)} onConfirm={() => send({ type: 'end' })} />
       )}
     </>
-  );
-}
-
-/** Native modal: the browser traps focus, closes on Escape and restores focus. */
-function Modal({ label, alert, onClose, children }: { label: string; alert?: boolean; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      role={alert ? 'alertdialog' : undefined}
-      aria-label={label}
-      onCancel={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-      }}
-      className="m-auto w-[min(32rem,90vw)] overscroll-contain rounded-3xl bg-tile p-7 text-ink shadow-xl"
-    >
-      {children}
-    </dialog>
-  );
-}
-
-function Confirm({ title, body, action, onClose, onConfirm }: { title: string; body: string; action: string; onClose: () => void; onConfirm: () => void }) {
-  return (
-    <Modal label={title} alert onClose={onClose}>
-      <h2 className="text-2xl font-bold break-words text-balance">{title}</h2>
-      <p className="mt-2 text-lg text-pretty">{body}</p>
-      <div className="mt-6 flex justify-end gap-2">
-        <HostButton onClick={onClose}>{t.cancel}</HostButton>
-        <HostButton
-          danger
-          onClick={() => {
-            onConfirm();
-            onClose();
-          }}
-        >
-          {action}
-        </HostButton>
-      </div>
-    </Modal>
   );
 }
 

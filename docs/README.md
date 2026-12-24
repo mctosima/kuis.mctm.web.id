@@ -2,7 +2,7 @@
 
 A live classroom quiz that measures understanding, not speed.
 
-**Status (2026-12-24):** Martin tested and approved the phase 1 prototype. Phase 2, quizzes and accounts, has started: games can be saved in the database. Nothing is deployed yet; two empty R2 buckets are ready.
+**Status (2026-12-24):** Martin tested and approved the phase 1 prototype. Phase 2, quizzes and accounts, has started: games can be saved in the database, and teachers log in and have their own quizzes. Nothing is deployed yet; two empty R2 buckets are ready.
 
 **Language rule:** docs, code, identifiers, and commits are in English. Everything the user sees in the app is in Indonesian. The exact Indonesian labels are in [02-screens.md](02-screens.md#indonesian-ui-labels).
 

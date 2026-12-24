@@ -58,7 +58,7 @@ before it is meant to be public.
 
 | Screen (UI label) | Content |
 |---|---|
-| My quizzes (Kuis saya) | List, create, duplicate, share by link |
+| My quizzes (Kuis saya) | The teacher's start page: list, create, rename, duplicate, delete, and the sample quiz. Opening one shows its rules and "Buka ruang tunggu". Sharing by link comes with K-024 |
 | Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right |
 | Paste from AI (Tempel dari AI) | Prompt to copy, paste box, parsed questions with their errors |
 | Quiz settings (Pengaturan kuis) | Presets and common settings first, the rest under "Lanjutan" |

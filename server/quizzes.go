@@ -1,0 +1,218 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+
+	"kuis/internal/game"
+	"kuis/internal/library"
+	"kuis/internal/settings"
+)
+
+// sampleID stands for the quiz file of the server. Everyone who may host can open and copy it.
+const sampleID = 0
+
+const maxQuizBody = 16 << 10
+
+// sample reads the file each time, so edits apply to the next game.
+func (s *server) sample() (game.Quiz, error) {
+	raw, err := os.ReadFile(s.quizFile)
+	if err != nil {
+		return game.Quiz{}, err
+	}
+	q, err := game.ParseQuiz(raw)
+	q.Source = filepath.Base(s.quizFile)
+	return q, err
+}
+
+// quiz returns one of the host's own quizzes, or the sample.
+func (s *server) quiz(ctx context.Context, host, id int64) (game.Quiz, error) {
+	if id != sampleID {
+		return s.quizzes.Quiz(ctx, host, id)
+	}
+	q, err := s.sample()
+	if err != nil {
+		return q, broken{err}
+	}
+	return q, nil
+}
+
+// broken is a mistake in the quiz itself, which the host can read and fix.
+type broken struct{ error }
+
+// refuse answers a request about a quiz that did not work.
+func refuse(w http.ResponseWriter, what string, err error) {
+	var wrong broken
+	switch {
+	case errors.Is(err, library.ErrNotFound):
+		reply(w, http.StatusNotFound, map[string]string{"error": "quiz_not_found"})
+	case errors.Is(err, library.ErrFull):
+		reply(w, http.StatusConflict, map[string]string{"error": "quiz_limit"})
+	case errors.Is(err, library.ErrTitle):
+		reply(w, http.StatusBadRequest, map[string]string{"error": "title_invalid"})
+	case errors.As(err, &wrong):
+		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "quiz_invalid", "detail": wrong.Error()})
+	default:
+		unavailable(w, what, err)
+	}
+}
+
+// quizID reads the id from the address. A page from before "My quizzes" sends none and means the sample.
+func quizID(r *http.Request) (int64, error) {
+	text := r.PathValue("id")
+	if text == "" {
+		return sampleID, nil
+	}
+	id, err := strconv.ParseInt(text, 10, 64)
+	if err != nil {
+		return 0, library.ErrNotFound
+	}
+	return id, nil
+}
+
+// readBody accepts a missing body as an empty one.
+func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxQuizBody)).Decode(v)
+	if err == nil || errors.Is(err, io.EOF) {
+		return true
+	}
+	reply(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+	return false
+}
+
+func (s *server) listQuizzes(w http.ResponseWriter, r *http.Request, host int64) {
+	list, err := s.quizzes.Quizzes(r.Context(), host)
+	if err != nil {
+		refuse(w, "list quizzes", err)
+		return
+	}
+	answer := map[string]any{"quizzes": list, "title_max": library.MaxTitle}
+	if q, err := s.sample(); err != nil {
+		answer["sample_error"] = err.Error() // a mistake in the file must not hide the host's own quizzes
+	} else {
+		answer["sample"] = library.Entry{ID: sampleID, Title: q.Title, Questions: len(q.Questions)}
+	}
+	reply(w, http.StatusOK, answer)
+}
+
+// addQuiz makes an empty quiz, or a copy of the one in "from".
+func (s *server) addQuiz(w http.ResponseWriter, r *http.Request, host int64) {
+	var ask struct {
+		Title string `json:"title"`
+		From  *int64 `json:"from"`
+	}
+	if !readBody(w, r, &ask) {
+		return
+	}
+	title, err := library.CleanTitle(ask.Title)
+	var q game.Quiz
+	if err == nil && ask.From != nil {
+		q, err = s.quiz(r.Context(), host, *ask.From)
+	}
+	if err == nil {
+		q.Title = title
+		q.ID, err = s.quizzes.AddQuiz(r.Context(), host, q)
+	}
+	if err != nil {
+		refuse(w, "add a quiz", err)
+		return
+	}
+	reply(w, http.StatusCreated, library.Entry{ID: q.ID, Title: q.Title, Questions: len(q.Questions)})
+}
+
+func (s *server) renameQuiz(w http.ResponseWriter, r *http.Request, host int64) {
+	var ask struct {
+		Title string `json:"title"`
+	}
+	if !readBody(w, r, &ask) {
+		return
+	}
+	id, err := quizID(r)
+	var title string
+	if err == nil {
+		title, err = library.CleanTitle(ask.Title)
+	}
+	if err == nil {
+		err = s.quizzes.RenameQuiz(r.Context(), host, id, title)
+	}
+	if err != nil {
+		refuse(w, "rename a quiz", err)
+		return
+	}
+	reply(w, http.StatusOK, map[string]string{"title": title})
+}
+
+func (s *server) deleteQuiz(w http.ResponseWriter, r *http.Request, host int64) {
+	id, err := quizID(r)
+	if err == nil {
+		err = s.quizzes.DeleteQuiz(r.Context(), host, id)
+	}
+	if err != nil {
+		refuse(w, "delete a quiz", err)
+		return
+	}
+	reply(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *server) quizInfo(w http.ResponseWriter, r *http.Request, host int64) {
+	id, err := quizID(r)
+	var q game.Quiz
+	if err == nil {
+		q, err = s.quiz(r.Context(), host, id)
+	}
+	if err != nil {
+		refuse(w, "read a quiz", err)
+		return
+	}
+	rules, err := settings.Resolve(q.Settings)
+	if err != nil {
+		refuse(w, "read a quiz", broken{err})
+		return
+	}
+	levels := []game.LevelView{}
+	if rules.ConfidenceEnabled {
+		ranges := settings.BestRanges(rules.ConfidenceLevels)
+		for i, l := range rules.ConfidenceLevels {
+			levels = append(levels, game.LevelView{Level: l, Range: ranges[i]})
+		}
+	}
+	reply(w, http.StatusOK, map[string]any{
+		"title": q.Title, "questions": len(q.Questions), "levels": levels,
+		"warmup": rules.WarmupEnabled, "time_limit": rules.TimeLimit,
+		"discussion": rules.DiscussionEnabled, "revote_scoring": rules.RevoteScoring,
+		"speed_bonus": rules.SpeedBonusMax,
+	})
+}
+
+func (s *server) createGame(w http.ResponseWriter, r *http.Request, host int64) {
+	var ask struct {
+		Quiz int64 `json:"quiz"` // none means the sample
+	}
+	if !readBody(w, r, &ask) {
+		return
+	}
+	q, err := s.quiz(r.Context(), host, ask.Quiz)
+	if err == nil {
+		if wrong := q.Check(); wrong != nil {
+			err = broken{wrong}
+		}
+	}
+	if err != nil {
+		refuse(w, "read a quiz", err)
+		return
+	}
+	code, token, err := s.hub.Create(r.Context(), q, host)
+	if err != nil {
+		log.Printf("open a game: %v", err)
+		reply(w, http.StatusInternalServerError, map[string]string{"error": "failed"})
+		return
+	}
+	reply(w, http.StatusCreated, map[string]string{"code": code, "token": token, "join_url": s.joinURL()})
+}

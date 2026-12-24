@@ -2,7 +2,7 @@
 // Memainkan satu kuis contoh penuh: satu guru dan lima pemain, lewat layar aslinya. Server harus sudah menyala.
 //   npm i --prefix <folder sementara> playwright-core
 //   PW=<folder sementara> node main-kuis.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
-// Yang diperiksa: masuk, taruhan, diskusi, jawab ulang, nilai, muat ulang di tengah soal, hasil akhir, galat konsol, dan
+// Yang diperiksa: Kuis saya (duplikat, ganti nama, buat, hapus), masuk, taruhan, diskusi, jawab ulang, nilai, muat ulang di tengah soal, hasil akhir, galat konsol, dan
 // jawaban benar tidak terkirim sebelum dibuka. Angkanya mengikuti server/sample-quiz.json dan setelan bawaan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -37,8 +37,30 @@ const withoutText = (page) => page.routeWebSocket(/\/ws/, (ws) => {
 });
 const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, locale: 'id-ID' });
 const host = await hostCtx.newPage(); watch(host, 'host');
+const shot = async (p, name) => { await p.waitForTimeout(350); await p.screenshot({ path: join(out, `${name}.png`) }); };
+// Kuis saya: duplikat kuis contoh, ganti namanya, buat dan hapus kuis kosong, lalu buka duplikatnya.
+const title = `Uji ${Date.now()}`, dialog = host.getByRole('dialog').or(host.getByRole('alertdialog'));
+const fill = async (text) => { await dialog.getByLabel('Judul kuis').fill(text); await dialog.getByRole('button', { name: 'Simpan' }).click(); await dialog.waitFor({ state: 'detached' }); };
 await host.goto(base + '/host');
+await host.getByRole('button', { name: 'Duplikat Dasar Algoritma', exact: true }).click();
+ok((await dialog.getByLabel('Judul kuis').inputValue()) === 'Salinan Dasar Algoritma', 'a copy gets a new title');
+await fill(`${title} salinan`);
+await host.getByRole('button', { name: `Ganti nama ${title} salinan`, exact: true }).click(); await fill(title);
+await host.getByRole('button', { name: 'Buat kuis' }).click(); await fill(`${title} kosong`);
+await shot(host, 'host-quizzes');
+await host.getByRole('link', { name: `${title} kosong` }).click();
+await host.getByText('Kuis ini belum punya soal').waitFor();
+ok((await host.getByRole('button', { name: 'Buka ruang tunggu' }).count()) === 0, 'a quiz without questions cannot be opened');
+await host.getByRole('link', { name: 'Kuis saya' }).click();
+await host.getByRole('button', { name: `Hapus ${title} kosong`, exact: true }).click();
+await dialog.getByRole('button', { name: 'Hapus' }).click(); await dialog.waitFor({ state: 'detached' });
+ok((await host.getByRole('link', { name: title }).count()) === 1, 'the deleted quiz is gone and the renamed one is left');
+await host.getByRole('link', { name: title, exact: true }).click();
 await host.getByRole('button', { name: 'Buka ruang tunggu' }).click();
+// Tutup ruang, buka lagi, muat ulang: ruang yang baru harus tetap diingat.
+await host.getByRole('button', { name: 'Tutup ruang' }).click(); await dialog.getByRole('button', { name: 'Tutup ruang' }).click();
+await host.getByRole('button', { name: 'Buka ruang tunggu' }).click(); await host.locator('p.text-8xl').waitFor();
+await host.reload(); await host.locator('p.text-8xl').waitFor(); ok(true, 'a second room survives a reload');
 const code = (await host.locator('p.text-8xl').innerText()).replace(/\D/g, '');
 const names = ['Rani', 'Bima', 'Sari', 'Dimas', 'Putri'], players = [];
 for (const n of names) {
@@ -52,7 +74,6 @@ for (const n of names) {
   players.push(p);
 }
 await host.getByText('5 peserta').waitFor();
-const shot = async (p, name) => { await p.waitForTimeout(350); await p.screenshot({ path: join(out, `${name}.png`) }); };
 const main = (name) => host.getByRole('button', { name: new RegExp(`^${name}`) }).click();
 const pick = (p, i) => p.locator('main ul button').nth(i).click();
 const sure = async (p, i) => { await p.getByText('Seberapa yakin?').waitFor(); await p.locator('main ul button').nth(i).click(); };
@@ -96,6 +117,8 @@ for (let q = 0; q < 4; q++) {
 await main('Lihat hasil akhir');
 await host.getByText('Kuis selesai').waitFor(); await players[2].getByText('Kuis selesai').waitFor();
 await shot(host, 'host-finish'); await shot(players[2], 'phone-recap'); await shot(players[0], 'phone-recap-winner');
+await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click();
+await host.getByRole('link', { name: title, exact: true }).waitFor(); ok(true, 'after the game the teacher is back at the list');
 console.log('state messages checked', host.checked, players.map((p) => p.checked));
 ok(host.checked > 5 && players.every((p) => p.checked > 5), 'no answer sent before the reveal');
 await browser.close();

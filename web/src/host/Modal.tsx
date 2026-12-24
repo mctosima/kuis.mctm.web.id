@@ -1,0 +1,59 @@
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { id } from '../strings';
+import { HostButton } from './HostButton';
+
+const t = id.host;
+
+/** Native modal: the browser traps focus, closes on Escape and restores focus. */
+export function Modal({ label, alert, onClose, children }: { label: string; alert?: boolean; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  // Not useEffect: it cleans up when the dialog has left the page, too late to restore focus.
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      role={alert ? 'alertdialog' : undefined}
+      aria-label={label}
+      onCancel={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+      onClose={(event) => {
+        // The browser closes it on a second Escape without asking. Open it again and let the parent decide.
+        event.stopPropagation();
+        if (!ref.current || ref.current.open) return; // closed by the effect above
+        ref.current.showModal();
+        onClose();
+      }}
+      className="m-auto w-[min(32rem,90vw)] overscroll-contain rounded-3xl bg-tile p-7 text-ink shadow-xl"
+    >
+      {children}
+    </dialog>
+  );
+}
+
+export function Confirm({ title, body, action, onClose, onConfirm }: { title: string; body: string; action: string; onClose: () => void; onConfirm: () => void }) {
+  return (
+    <Modal label={title} alert onClose={onClose}>
+      <h2 className="text-2xl font-bold break-words text-balance">{title}</h2>
+      <p className="mt-2 text-lg text-pretty">{body}</p>
+      <div className="mt-6 flex justify-end gap-2">
+        <HostButton onClick={onClose}>{t.cancel}</HostButton>
+        <HostButton
+          danger
+          onClick={() => {
+            onConfirm();
+            onClose();
+          }}
+        >
+          {action}
+        </HostButton>
+      </div>
+    </Modal>
+  );
+}

@@ -13,7 +13,7 @@ import (
 
 var _ login.Accounts = (*Store)(nil)
 
-const accountTimeout = 8 * time.Second
+const deskTimeout = 8 * time.Second
 
 // accounts is a copy of all sessions that have not ended. Anyone on the internet can
 // send a made-up session, so checking one must never reach the database, where it
@@ -109,8 +109,8 @@ func (s *Store) SignOut(ctx context.Context, tokenHash []byte) error {
 }
 
 // patient finishes a query even when the browser leaves: a logout must not get lost.
-// Account queries have their own connections (desk), so whatever happens to them
-// leaves the answers of a class alone.
+// Queries for accounts and "My quizzes" have their own connections (desk), so whatever
+// happens to them leaves the answers of a class alone.
 func patient(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), accountTimeout)
+	return context.WithTimeout(context.WithoutCancel(ctx), deskTimeout)
 }

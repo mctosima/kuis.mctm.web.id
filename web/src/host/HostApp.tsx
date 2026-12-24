@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cn, LostBanner } from '../shared';
 import { id } from '../strings';
 import { saved, useGame } from '../useGame';
@@ -8,10 +8,14 @@ import { HostButton } from './HostButton';
 import { Lobby } from './Lobby';
 import { Login } from './Login';
 import { Paused } from './Paused';
+import { QuizList } from './QuizList';
 import { Setup } from './Setup';
 import { Stage } from './Stage';
 
 const KEY = 'kuis:host';
+/** The quiz in the address, /host?kuis=12. Without one, the page shows the list. Links load the page again, so it never changes. */
+const quiz = new URLSearchParams(location.search).get('kuis');
+
 export interface Room {
   type: 'host';
   code: string;
@@ -21,11 +25,23 @@ export interface Room {
 
 export default function HostApp() {
   const [room, setRoom] = useState(() => saved.get<Room>(KEY));
-  const { state, deadline, joinUrl, lost, stopped, send } = useGame(room);
+  const { state, deadline, joinUrl, lost, stopped: last, send } = useGame(room);
+  const stopped = last?.hello === room ? last : null; // not the end of the room before this one
 
-  const enter = (next: Room | null) => {
+  const gone = stopped !== null && stopped.reason !== 'replaced' && state?.phase !== 'finished';
+
+  useEffect(() => {
+    // Another window may have opened a newer room.
+    if (gone && saved.get<Room>(KEY)?.code === room?.code) saved.set(KEY, null);
+  }, [gone, room]);
+
+  const enter = (next: Room) => {
     saved.set(KEY, next);
     setRoom(next);
+  };
+  const leave = () => {
+    saved.set(KEY, null);
+    location.assign('/host');
   };
 
   if (stopped?.reason === 'replaced') {
@@ -38,12 +54,8 @@ export default function HostApp() {
       </main>
     );
   }
-  if (!room || (stopped && state?.phase !== 'finished')) {
-    return (
-      <Login>
-        <Setup onOpen={enter} />
-      </Login>
-    );
+  if (!room || gone) {
+    return <Login>{quiz === null ? <QuizList /> : <Setup quiz={quiz} onOpen={enter} />}</Login>;
   }
   if (!state?.host) {
     return (
@@ -68,7 +80,7 @@ export default function HostApp() {
           <Stage state={state} deadline={deadline} />
         )}
       </main>
-      <ControlBar state={state} send={send} onNew={() => enter(null)} />
+      <ControlBar state={state} send={send} onNew={leave} />
     </div>
   );
 }

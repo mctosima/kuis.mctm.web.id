@@ -19,8 +19,8 @@ import (
 	"time"
 
 	"kuis/internal/game"
+	"kuis/internal/library"
 	"kuis/internal/login"
-	"kuis/internal/settings"
 	"kuis/internal/store"
 )
 
@@ -34,6 +34,7 @@ type server struct {
 	quizFile  string
 	publicURL string
 	port      string
+	quizzes   library.Library
 	login     *login.Login // nil when Google login is off
 }
 
@@ -53,8 +54,9 @@ func main() {
 		log.Fatalf("database: %v", err)
 	}
 	var rec game.Recorder // stays nil without a database
+	var quizzes library.Library = library.NewMemory()
 	if db != nil {
-		rec = db
+		rec, quizzes = db, db
 	}
 	hub := game.NewHub(game.DefaultLimits, rec)
 	if err := restore(hub); err != nil {
@@ -64,8 +66,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("login: %v", err)
 	}
-	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port, login: accounts}
-	if _, err := s.loadQuiz(); err != nil {
+	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port, quizzes: quizzes, login: accounts}
+	if _, err := s.sample(); err != nil {
 		log.Fatalf("%s: %v", *quiz, err)
 	}
 	go func() {
@@ -105,7 +107,7 @@ func httpServer(h http.Handler, limit time.Duration) *http.Server {
 func openStore() (*store.Store, error) {
 	address := os.Getenv("KUIS_DB_URL")
 	if address == "" {
-		log.Print("KUIS_DB_URL is empty: games are kept in memory only")
+		log.Print("KUIS_DB_URL is empty: games and quizzes are kept in memory only")
 		return nil, nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -140,14 +142,19 @@ func (s *server) routes(web string) http.Handler {
 	mux := http.NewServeMux()
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/me", s.me)
-	api.HandleFunc("GET /api/quiz", s.hostOnly(s.quizInfo))
+	api.HandleFunc("GET /api/quizzes", s.hostOnly(s.listQuizzes))
+	api.HandleFunc("POST /api/quizzes", s.hostOnly(s.addQuiz))
+	api.HandleFunc("GET /api/quizzes/{id}", s.hostOnly(s.quizInfo))
+	api.HandleFunc("PATCH /api/quizzes/{id}", s.hostOnly(s.renameQuiz))
+	api.HandleFunc("DELETE /api/quizzes/{id}", s.hostOnly(s.deleteQuiz))
+	api.HandleFunc("GET /api/quiz", s.hostOnly(s.quizInfo)) // for pages from before "My quizzes"; remove after its first release
 	api.HandleFunc("POST /api/games", s.hostOnly(s.createGame))
 	if s.login != nil {
 		api.HandleFunc("POST /api/login/start", s.startLogin)
 		api.HandleFunc("POST /api/login", s.finishLogin)
 		api.HandleFunc("POST /api/logout", s.endLogin)
 	}
-	for _, method := range []string{"GET", "POST", "OPTIONS"} {
+	for _, method := range []string{"GET", "POST", "PATCH", "DELETE", "OPTIONS"} {
 		mux.Handle(method+" /api/", s.api(api))
 	}
 	mux.HandleFunc("GET /ws", s.socket)
@@ -194,60 +201,6 @@ func reply(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
-}
-
-// loadQuiz reads the file each time, so edits apply to the next game.
-func (s *server) loadQuiz() (game.Quiz, error) {
-	raw, err := os.ReadFile(s.quizFile)
-	if err != nil {
-		return game.Quiz{}, err
-	}
-	q, err := game.ParseQuiz(raw)
-	q.Source = filepath.Base(s.quizFile)
-	return q, err
-}
-
-func (s *server) quizInfo(w http.ResponseWriter, r *http.Request, _ int64) {
-	q, err := s.loadQuiz()
-	if err != nil {
-		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "quiz_invalid", "detail": err.Error()})
-		return
-	}
-	rules, err := settings.Resolve(q.Settings)
-	if err != nil {
-		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "quiz_invalid", "detail": err.Error()})
-		return
-	}
-	levels := []game.LevelView{}
-	if rules.ConfidenceEnabled {
-		ranges := settings.BestRanges(rules.ConfidenceLevels)
-		for i, l := range rules.ConfidenceLevels {
-			levels = append(levels, game.LevelView{Level: l, Range: ranges[i]})
-		}
-	}
-	reply(w, http.StatusOK, map[string]any{
-		"title": q.Title, "questions": len(q.Questions), "levels": levels,
-		"warmup": rules.WarmupEnabled, "time_limit": rules.TimeLimit,
-		"discussion": rules.DiscussionEnabled, "revote_scoring": rules.RevoteScoring,
-		"speed_bonus": rules.SpeedBonusMax,
-	})
-}
-
-func (s *server) createGame(w http.ResponseWriter, r *http.Request, host int64) {
-	q, err := s.loadQuiz()
-	if err != nil {
-		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "quiz_invalid", "detail": err.Error()})
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-	code, token, err := s.hub.Create(ctx, q, host)
-	if err != nil {
-		log.Printf("open a game: %v", err)
-		reply(w, http.StatusInternalServerError, map[string]string{"error": "failed"})
-		return
-	}
-	reply(w, http.StatusCreated, map[string]string{"code": code, "token": token, "join_url": s.joinURL()})
 }
 
 func (s *server) joinURL() string {

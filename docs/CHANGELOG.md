@@ -12,11 +12,13 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 - Teachers log in with Google and can log out (K-012). For now only the admin can open a quiz. Without the Google settings, the teacher page still
   opens only on the computer that runs the server. Google's page is in Indonesian.
 - A page explains which data is stored, who can see it, and how to have it deleted (K-042). It is linked from the join page and the login page.
+- "Kuis saya": teachers create, rename, duplicate, and delete their own quizzes, and open a game from any of them (K-014). The sample quiz can be
+  opened and duplicated. A new quiz stays empty until the question editor (K-015) is built.
 - A waiting room can be closed with "Tutup ruang".
 
 ### Changed
 
-- The product is now called Khuizzz, with a new logo, app icon, and tagline on the join page and the teacher's start page.
+- The product is now called Khuizzz, with a new logo, app icon, and tagline on the join page and the login page.
 - The app has the Khuizzz colors, warm brown and orange instead of blue and gray, in light and dark mode (K-070).
 - The join page opens with a desert at dusk, and the whole form fits on small phones (K-071).
 - Answer letters are filled badges, the same on phones and the projector. The last five seconds of a countdown are highlighted in the accent
@@ -27,6 +29,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 ### Fixed
 
 - In a release, the waiting room no longer asks for the same Wi-Fi, and a lost connection no longer mentions the Terminal window (K-040).
+- Closing a dialog returns keyboard focus to the button that opened it (K-014).
 - When the question is hidden on phones, the answer letters are large again (K-072).
 
 ## 0.1.0 (prototype, not deployed)
