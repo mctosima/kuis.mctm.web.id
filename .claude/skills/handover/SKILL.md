@@ -1,9 +1,9 @@
 ---
 name: handover
-description: Menutup bahasan saat ini di Kuis dengan rapi, menyimpan pekerjaannya ke GitHub, dan menyiapkan pesan untuk melanjutkannya di sesi atau perangkat lain. Pakai saat Martin berkata "handover", "sesi baru", "lanjut di sesi lain", "pindah sesi", "pindah ke tablet", "pindah ke laptop", dan saat bahasan sudah menyimpang dari tujuan awal sesi lalu Martin setuju pindah.
+description: Menutup bahasan saat ini di Khuizzz dengan rapi, menyimpan pekerjaannya ke GitHub, dan menyiapkan pesan untuk melanjutkannya di sesi atau perangkat lain. Pakai saat Martin berkata "handover", "sesi baru", "lanjut di sesi lain", "pindah sesi", "pindah ke tablet", "pindah ke laptop", dan saat bahasan sudah menyimpang dari tujuan awal sesi lalu Martin setuju pindah.
 ---
 
-# Handover: Kuis
+# Handover: Khuizzz
 
 Sesi baru tidak tahu apa pun tentang percakapan ini. Semua yang penting harus ada di berkas atau di pesan pembukanya.
 

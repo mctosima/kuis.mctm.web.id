@@ -19,6 +19,10 @@
   --color-good: var(--good);
   --color-bad: var(--bad);
   --color-bar: var(--bar);
+  --color-logo-bubble: var(--logo-bubble);
+  --color-logo-name: var(--logo-name);
+  --color-logo-hat: var(--logo-hat);
+  --color-logo-band: var(--logo-band);
 }
 
 :root {
@@ -32,6 +36,10 @@
   --good: #1a7533;
   --bad: #c1221a;
   --bar: #dcdce2;
+  --logo-bubble: #3b130a;
+  --logo-name: #fff3df;
+  --logo-hat: #8a3f00;
+  --logo-band: #ffb84d;
 }
 
 .dark {
@@ -45,6 +53,10 @@
   --good: #45d468;
   --bad: #ff7a70;
   --bar: #3a3a3e;
+  --logo-bubble: #fff3df;
+  --logo-name: #3b130a;
+  --logo-hat: #e2701d;
+  --logo-band: #3b130a;
 }
 
 html {

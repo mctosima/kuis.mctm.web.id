@@ -1,4 +1,4 @@
-// Command server runs Kuis: the live game over WebSocket, plus the static
+// Command server runs Khuizzz: the live game over WebSocket, plus the static
 // front end while the prototype runs on one laptop.
 package main
 
@@ -52,7 +52,7 @@ func main() {
 		}
 	}()
 	srv := &http.Server{Addr: *addr, Handler: s.routes(*web), ReadHeaderTimeout: 5 * time.Second}
-	log.Printf("Kuis: teacher http://localhost:%s/host, players %s", port, s.joinURL())
+	log.Printf("Khuizzz: teacher http://localhost:%s/host, players %s", port, s.joinURL())
 	log.Fatal(srv.ListenAndServe())
 }
 
@@ -78,7 +78,7 @@ func (s *server) routes(web string) http.Handler {
 }
 
 // teacherOnly stands in for host login until phase 2: games can be opened only
-// from the computer that runs the server, and only by the Kuis page itself.
+// from the computer that runs the server, and only by the Khuizzz page itself.
 func teacherOnly(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ip, _, _ := net.SplitHostPort(r.RemoteAddr)

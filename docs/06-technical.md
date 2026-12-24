@@ -41,7 +41,7 @@ merge PRs --> GitHub Actions: test, build --> Martin presses Approve --+--> Clou
 | Cloudflare token, limited to deploying this site | GitHub environment `production` | K-045 |
 | `GOOGLE_CLIENT_ID`, `ADMIN_EMAIL` | Settings file on the VM, readable only by root | K-012 |
 | `RESEND_API_KEY` | Same file | K-013 |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, limited to the two Kuis buckets | Same file | K-019 |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, limited to the two Khuizzz buckets | Same file | K-019 |
 | `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | GitHub environment `production` for migrations (set on 2026-12-24); the settings file on the VM for the server | K-010 |
 
 Never put any of these in the repo, in a Claude project, or in a cloud environment's variables. Development and tests must work without them.
@@ -120,7 +120,7 @@ before the phone is told it was saved.
 - Only the owning host can control a game. The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Rate-limit code attempts and connections per IP address, but loosely, because a whole class usually shares one Wi-Fi address.
 - The server checks image type and size. User text is always rendered as text, never as HTML or code.
-- WebSocket and API requests are accepted only from the Kuis origin.
+- WebSocket and API requests are accepted only from the Khuizzz origin.
 - The container runs without extra privileges and with a memory limit, per the VM rules.
 
 ## Privacy
@@ -131,7 +131,7 @@ before the phone is told it was saved.
 
 ## Staying in the Cloudflare free tier
 
-| Service | Free limit | Expected Kuis usage |
+| Service | Free limit | Expected Khuizzz usage |
 |---|---|---|
 | Static files | Unlimited | Safe, because there is no Worker script |
 | R2 storage | 10 GB | Capped at 2 GB, about 10,000 images of 200 KB |

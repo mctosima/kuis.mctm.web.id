@@ -8,7 +8,7 @@ or the UI. The numbers in the other documents are defaults, and this file is the
 - All defaults live in one versioned file, `defaults.json`, embedded in the Go server. The API serves the schema (type, range, default,
   Indonesian label, help text), and the UI builds its settings screens from it. The front end holds no copy of the defaults.
 - Values are resolved in this order; later ones win:
-  1. Kuis defaults
+  1. Khuizzz defaults
   2. The host's own defaults
   3. A preset, if the host picks one
   4. Quiz settings

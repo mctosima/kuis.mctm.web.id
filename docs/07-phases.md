@@ -22,7 +22,7 @@ The first release moved from phase 5 to right after login (Martin, 2026-12-24), 
 - Every phase ends with a version Martin can try.
 - Game rules and scoring have automated tests. Do not run load tests; Martin asked to skip them.
 
-**Needs Martin:** adding the Kuis address to the existing Google login (phase 2) and approval of each release.
+**Needs Martin:** adding the Khuizzz address to the existing Google login (phase 2) and approval of each release.
 
 **Not in version 1:** team mode, public quiz catalog, spaced review in the profile, open-ended questions, English UI,
 phone as a remote, homework with a deadline, polls, multiple correct answers. See the

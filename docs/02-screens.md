@@ -17,7 +17,7 @@ colors, logo, and illustrations (K-005 and K-006 in the [backlog](BACKLOG.md)), 
 ```
  JOIN                   ANSWER                 CONFIDENCE
 +------------------+   +------------------+   +------------------+
-|       Kuis       |   | Soal 3/10    0:12|   | Jawabanmu: B     |
+|     Khuizzz      |   | Soal 3/10    0:12|   | Jawabanmu: B     |
 |                  |   |                  |   | O(n log n)       |
 |  Kode            |   | Rata-rata waktu  |   |                  |
 |  [ 482 915     ] |   | quicksort?       |   | Seberapa yakin?  |

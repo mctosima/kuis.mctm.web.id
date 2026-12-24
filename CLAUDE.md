@@ -1,4 +1,4 @@
-# Kuis (local folder: mcthoot)
+# Khuizzz (local folder: mcthoot)
 
 Live classroom quiz with confidence betting, discuss-and-revote, and player-written bluffs.
 Read [docs/README.md](docs/README.md) first; it links to every design document.
@@ -48,7 +48,7 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 - **Every bug fix gets a test.** User-visible changes go in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 - **One topic per session.** When the discussion drifts from the session's topic, suggest a new session, run `/handover`, and give Martin a
   ready-to-paste opening message.
-- **Keep Kuis adjustable.** Hosts are teachers, lecturers, trainers, and instructors from many backgrounds, so an optional feature always gets an
+- **Keep Khuizzz adjustable.** Hosts are teachers, lecturers, trainers, and instructors from many backgrounds, so an optional feature always gets an
   on/off setting: [feature switches](docs/09-configuration.md#feature-switches).
 
 ## Rules for this project
@@ -62,8 +62,8 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 - Production changes need Martin's approval first. Do not run load tests; 120 concurrent players is simply the limit.
 - **UI priorities, in this order:** (1) easy to use, (2) on phones it looks and works like a native app, (3) fun and fancy in a Texas cowboy desert style.
   When two conflict, the higher one wins. Details: [docs/02-screens.md](docs/02-screens.md#priorities).
-- The product will be renamed **Khuizzz** ("The smartest draw in the West."); the domain stays `kuis.mctm.web.id`. Logo, colors, and rules:
-  [docs/11-brand.md](docs/11-brand.md). Applying them is K-005 to K-009 in the backlog.
+- The product is **Khuizzz** ("The smartest draw in the West."); the domain and internal names keep `kuis`. Logo, colors, and rules:
+  [docs/11-brand.md](docs/11-brand.md). Applying them is K-006 to K-009 in the backlog.
 - Before building UI: (1) read the installed UI skills and list the rules you will follow, (2) build with only those rules, (3) say where you
   avoided a generic AI look. When they conflict, this project's own direction wins, then accessibility. Components: Konsta UI on phones.
   The `justinwetch/higagentskills` skill is a candidate; review its content before installing.

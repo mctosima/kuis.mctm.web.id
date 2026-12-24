@@ -4,7 +4,7 @@ Approved by Martin on 2026-12-24. They apply to everyone who changes this repo, 
 
 ## Principles
 
-1. **Adjustable by default.** Kuis is for teachers, lecturers, trainers, and instructors from many backgrounds. Do not assume one
+1. **Adjustable by default.** Khuizzz is for teachers, lecturers, trainers, and instructors from many backgrounds. Do not assume one
    way of teaching, one school level, or one subject.
 2. **Never hard-code a choice.** If someone may want a feature on or off, it gets a setting. See
    [Feature switches](09-configuration.md#feature-switches).

@@ -1,9 +1,9 @@
 ---
 name: mulai
-description: Memulai atau melanjutkan pekerjaan Kuis di perangkat mana pun, dengan membaca keadaan terakhir dari GitHub lalu melaporkan apa yang berjalan, apa yang menunggu Martin, dan langkah berikutnya. Pakai di awal sesi, sesudah pindah antara tablet dan laptop, dan saat Martin berkata "mulai", "lanjut", "lanjutkan yang kemarin", "sampai mana", atau "apa berikutnya".
+description: Memulai atau melanjutkan pekerjaan Khuizzz di perangkat mana pun, dengan membaca keadaan terakhir dari GitHub lalu melaporkan apa yang berjalan, apa yang menunggu Martin, dan langkah berikutnya. Pakai di awal sesi, sesudah pindah antara tablet dan laptop, dan saat Martin berkata "mulai", "lanjut", "lanjutkan yang kemarin", "sampai mana", atau "apa berikutnya".
 ---
 
-# Mulai: Kuis
+# Mulai: Khuizzz
 
 GitHub adalah satu-satunya acuan. Jangan mengandalkan ingatan sesi lain. Skill ini hanya membaca dan menyegarkan; belum mengerjakan apa pun.
 

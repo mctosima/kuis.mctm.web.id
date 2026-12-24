@@ -1,7 +1,7 @@
 # Khuizzz brand
 
-Chosen by Martin on 2026-12-24 from three directions, four typefaces, and four layouts. The app still looks like the prototype until K-005 and
-K-006 in the [backlog](BACKLOG.md).
+Chosen by Martin on 2026-12-24 from three directions, four typefaces, and four layouts. The app has the name, logo, and icon.
+Its colors and scenes are still the prototype's until K-006 in the [backlog](BACKLOG.md).
 
 **Idea:** a speech bubble wearing a cowboy hat, at dusk in the desert. The bubble stands for the class discussion, which is what makes this quiz different.
 No guns, alcohol, or gambling images, because schools use it.
@@ -12,14 +12,18 @@ No guns, alcohol, or gambling images, because schools use it.
 |---|---|
 | [`logo.svg`](../design/brand/logo.svg) | Main logo, on the orange sky or another mid-tone color |
 | [`logo-on-light.svg`](../design/brand/logo-on-light.svg) | On white or another light background |
+| [`logo-on-dark.svg`](../design/brand/logo-on-dark.svg) | On black or another dark background |
 | [`icon.svg`](../design/brand/icon.svg) | App icon and browser tab, readable down to 16 px |
 | [`intro.html`](../design/brand/intro.html) | Working prototype of the intro. Open it through a local server; `?t=3` freezes it at 3 seconds |
+
+In the app, `web/src/Logo.tsx` draws the logo for light and dark mode, and `web/public/` holds the icons. Change them together with the files above.
 
 ## Rules
 
 - **Name:** Alfa Slab One (SIL Open Font License), only for the name Khuizzz. In the logo files it is already outlines, so no font has to load.
 - **All other text:** the system font, with Inter elsewhere, so phones still feel like an app.
 - **Placement:** the name always sits inside the bubble, with the hat centered on top. The tagline goes below, outside the bubble.
+- **Name or word:** Khuizzz is the product. "Kuis" in the app text means the activity, such as "Kuis selesai".
 - **Tagline:** "The smartest draw in the West.", always in English.
 - **Where the theme appears:** the desert scene is for joining, the lobby, the leaderboard, and the final result. Question, answer, confidence, and
   discussion screens use only the colors and stay plain.
