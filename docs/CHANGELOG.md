@@ -11,6 +11,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 - A saved game continues after a server restart (K-011). It is paused, everyone returns by themselves with their score, and the teacher presses Lanjutkan.
 - Teachers log in with Google and can log out (K-012). For now only the admin can open a quiz. Without the Google settings, the teacher page still
   opens only on the computer that runs the server. Google's page is in Indonesian.
+- A page explains which data is stored, who can see it, and how to have it deleted (K-042). It is linked from the join page and the login page.
 - A waiting room can be closed with "Tutup ruang".
 
 ### Changed

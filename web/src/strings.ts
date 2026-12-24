@@ -98,6 +98,52 @@ export const id = {
     another: 'Masuk ke kuis lain',
   },
 
+  privacy: {
+    link: 'Data yang disimpan',
+    title: 'Data yang disimpan Khuizzz',
+    summary:
+      'Khuizzz menyimpan nama panggilan dan jawaban peserta, serta nama dan email pengajar. Tidak ada iklan atau pelacak, dan data ini tidak dijual.',
+    sections: [
+      {
+        title: 'Kalau kamu peserta',
+        intro: 'Kamu tidak perlu akun, dan nama panggilanmu tidak harus nama asli.',
+        points: [
+          'Nama panggilan yang kamu ketik dan waktu kamu masuk ke kuis.',
+          'Jawabanmu di setiap soal beserta waktunya, tingkat keyakinanmu, lama menjawab, dan poinmu.',
+        ],
+      },
+      {
+        title: 'Kalau kamu masuk dengan Google',
+        points: [
+          'Nama, alamat email, dan nomor akun Google-mu. Kata sandimu tidak pernah kami terima.',
+          'Waktu pertama dan terakhir kamu masuk.',
+          'Kuis yang kamu buka, beserta soal dan hasilnya.',
+        ],
+      },
+      {
+        title: 'Yang tersimpan di perangkatmu',
+        points: [
+          'Peserta: kode ruang dan kunci acak, supaya kamu bisa kembali ke kuis yang sama.',
+          'Pengajar: kode, alamat, dan kunci acak kuis yang sedang dibuka. Selama proses masuk ada cookie sementara 10 menit, lalu cookie masuk yang berlaku 14 hari atau sampai kamu keluar.',
+        ],
+      },
+      {
+        title: 'Siapa yang bisa melihatnya',
+        points: [
+          'Seisi kelas: nama panggilan di layar depan, serta total poin dan poin setiap soal di papan peringkat. Dari poin itu, orang lain bisa menebak apakah kamu benar dan seberapa yakin. Diagram jawaban hanya menampilkan jumlah, tanpa nama.',
+          'Pengelola Khuizzz: semua data di atas, untuk menjalankan dan memperbaiki aplikasi.',
+          'Layanan yang kami pakai: Google untuk masuk, Cloudflare untuk mengantar situs, dan Supabase untuk menyimpan data di Seoul, Korea Selatan. Seperti situs lain, layanan ini juga menerima alamat internet (IP) perangkatmu atau server kami.',
+        ],
+      },
+    ],
+    deletion: 'Berapa lama disimpan',
+    keeping: 'Untuk sekarang, data belum dihapus otomatis. Kami sedang menyiapkan penghapusan otomatis data peserta setelah 90 hari.',
+    request: 'Kamu bisa minta datamu dihapus kapan saja. Sebutkan nama panggilan, tanggal, dan judul kuisnya, atau email akun Google-mu.',
+    contact: 'Hubungi pengelola Khuizzz',
+    updated: 'Terakhir diperbarui 24 Desember 2026.',
+    back: 'Kembali',
+  },
+
   login: {
     title: 'Masuk sebagai pengajar',
     intro: 'Pakai akun Google untuk membuka kuis. Peserta tidak perlu masuk di sini.',

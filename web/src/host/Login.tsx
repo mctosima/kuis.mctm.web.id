@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { call, offlineText, type Problem } from '../api';
 import { Logo } from '../Logo';
+import { PrivacyLink } from '../PrivacyLink';
 import { id } from '../strings';
 import { HostButton } from './HostButton';
 
@@ -86,6 +87,7 @@ export function Login({ children }: { children: ReactNode }) {
           {busy ? t.opening : t.withGoogle}
         </HostButton>
         <JoinLink />
+        <PrivacyLink className="text-xl" />
       </Page>
     );
   }

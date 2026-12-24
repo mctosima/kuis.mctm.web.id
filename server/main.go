@@ -159,6 +159,7 @@ func (s *server) routes(web string) http.Handler {
 	mux.HandleFunc("GET /{$}", page)
 	mux.HandleFunc("GET /host", page)
 	mux.HandleFunc("GET /masuk", page) // Google sends the teacher back here
+	mux.HandleFunc("GET /privasi", page)
 	mux.Handle("GET /", http.FileServer(http.Dir(web)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()

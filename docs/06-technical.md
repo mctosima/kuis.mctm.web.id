@@ -229,7 +229,9 @@ before the phone is told it was saved.
 
 - Guests: nickname, student ID, and answers are deleted after 90 days, or sooner if the host chooses. Per-question summaries stay, without names.
 - Logged-in users: history is kept until they delete their account from the Profile page.
-- A short page explains what is stored. There are no ad trackers.
+- **Neither deletion above exists yet** (K-036, K-035). Until then, people ask through the contact link on the data page.
+- The page `/privasi` explains what is stored, for players and teachers, and is linked from the join and login pages. There are no ad trackers.
+  Its text is `privacy` in `web/src/strings.ts`: change it in the same PR as anything that is stored, shared, or deleted.
 
 ## Staying in the Cloudflare free tier
 
