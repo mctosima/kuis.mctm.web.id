@@ -5,6 +5,8 @@ import './index.css';
 import { PlayerApp } from './player/PlayerApp';
 
 const HostApp = lazy(() => import('./host/HostApp'));
+const Privacy = lazy(() => import('./Privacy'));
+const isPrivacy = location.pathname === '/privasi';
 const isHost = ['/host', '/masuk'].includes(location.pathname);
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -16,7 +18,7 @@ document.documentElement.classList.toggle('projector', isHost);
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App theme="ios">
-      <Suspense>{isHost ? <HostApp /> : <PlayerApp />}</Suspense>
+      <Suspense>{isPrivacy ? <Privacy /> : isHost ? <HostApp /> : <PlayerApp />}</Suspense>
     </App>
   </StrictMode>,
 );

@@ -2,6 +2,7 @@ import { Button } from 'konsta/react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Desert } from '../Desert';
 import { Logo } from '../Logo';
+import { PrivacyLink } from '../PrivacyLink';
 import { accentFill } from '../shared';
 import { id } from '../strings';
 import type { Hello } from '../useGame';
@@ -96,6 +97,7 @@ export function JoinForm({ error, last, onJoin }: Props) {
               {id.join.submit}
             </Button>
           </form>
+          <PrivacyLink className="mt-2 w-full justify-center" />
         </div>
       </div>
     </main>
