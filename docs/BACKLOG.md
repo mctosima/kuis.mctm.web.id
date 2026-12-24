@@ -17,10 +17,8 @@ IDs are never reused.
 
 | ID | Item | Priority | Size | Status |
 |---|---|---|---|---|
-| K-001 | Test the prototype with real phones on classroom Wi-Fi | P0 | S | Waiting for Martin |
-| K-005 | Rename the app from Kuis to Khuizzz, with the tagline "The smartest draw in the West." | P1 | S | In review |
-| K-007 | Play the intro when the address is opened directly, once a day on each device, and never from a QR code | P2 | S | Waiting for K-005 |
-| K-006 | Apply the brand to the phone and projector screens without making them harder to use | P1 | L | Waiting for K-005. Split it before work starts |
+| K-007 | Play the intro when the address is opened directly, once a day on each device, and never from a QR code | P2 | S | Ready |
+| K-006 | Apply the brand to the phone and projector screens without making them harder to use | P1 | L | Ready. Split it before work starts |
 | K-008 | Desert illustrations for the lobby, leaderboard, and final result | P2 | M | Ready |
 | K-009 | Voice: a short guide for friendly Indonesian app text with a light cowboy touch | P2 | S | Ready |
 
@@ -28,7 +26,7 @@ IDs are never reused.
 
 | ID | Item | Done when | Priority | Size | Status |
 |---|---|---|---|---|---|
-| K-010 | Store quizzes and games in Supabase Postgres | An answer is saved before the phone says so, data survives a restart, one slow query does not delay other players, and the server uses its own limited database role | P1 | M | Waiting for K-001 |
+| K-010 | Store quizzes and games in Supabase Postgres | An answer is saved before the phone says so, data survives a restart, one slow query does not delay other players, and the server uses its own limited database role | P1 | M | Ready |
 | K-011 | Resume a game after a restart | The game is paused at the last question until the teacher presses Lanjutkan | P1 | M | Waiting for K-010 |
 | K-012 | Google login for hosts | A host signs in and out; an unverified email is refused; the `ADMIN_EMAIL` account is the admin | P1 | M | Waiting for K-010 |
 | K-045 | Release workflow | GitHub builds once, waits for Martin's approval, and deploys the static files to Cloudflare | P1 | M | Waiting for K-012 |
@@ -70,6 +68,7 @@ IDs are never reused.
 | ID | Issue | Priority | Size | Status |
 |---|---|---|---|---|
 | K-050 | On a phone-sized screen, the columns of the points table on the teacher's start page touch each other | P3 | S | Ready |
+| K-051 | In the prototype test, a phone on the same Wi-Fi kept loading at first and connected later. The cause is unknown, and classroom Wi-Fi may block phones from reaching the laptop | P2 | S | Waiting for K-040. Check it again on the internet address |
 
 ## Ideas, not approved
 
