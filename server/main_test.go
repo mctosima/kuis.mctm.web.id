@@ -15,7 +15,7 @@ import (
 )
 
 func testServer(t *testing.T) *httptest.Server {
-	s := &server{hub: game.NewHub(game.DefaultLimits), quizFile: "sample-quiz.json", port: "0"}
+	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", port: "0"}
 	srv := httptest.NewServer(s.routes(t.TempDir()))
 	t.Cleanup(srv.Close)
 	return srv

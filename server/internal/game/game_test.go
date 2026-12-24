@@ -42,6 +42,11 @@ const secret = "PEMBAHASAN-RAHASIA"
 // play starts a game with two questions (correct option B) and the given settings.
 func play(t *testing.T, overrides string, names ...string) *table {
 	t.Helper()
+	return playWith(t, nil, overrides, names...)
+}
+
+func playWith(t *testing.T, rec Recorder, overrides string, names ...string) *table {
+	t.Helper()
 	quiz := fmt.Sprintf(`{"title":"Uji","settings":%s,"questions":[
 		{"type":"multiple_choice","text":"Satu","options":["a1","b1","c1","d1"],"correct":2,"explanation":"%s"},
 		{"type":"multiple_choice","text":"Dua","options":["a2","b2","c2"],"correct":2,"explanation":"%s"}]}`, overrides, secret, secret)
@@ -51,9 +56,9 @@ func play(t *testing.T, overrides string, names ...string) *table {
 	}
 	limits := DefaultLimits
 	limits.MaxPlayers = 5
-	tb := &table{t: t, hub: NewHub(limits), clock: time.Unix(1000, 0), host: &fakeConn{}, conns: map[string]*fakeConn{}, ses: map[string]*Session{}}
+	tb := &table{t: t, hub: NewHub(limits, rec), clock: time.Unix(1000, 0), host: &fakeConn{}, conns: map[string]*fakeConn{}, ses: map[string]*Session{}}
 	tb.hub.now = func() time.Time { return tb.clock }
-	tb.code, tb.token, err = tb.hub.Create(q)
+	tb.code, tb.token, err = tb.hub.Create(t.Context(), q)
 	if err != nil {
 		t.Fatal(err)
 	}

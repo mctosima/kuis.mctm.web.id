@@ -26,6 +26,7 @@ const (
 
 // Quiz is a quiz file: content plus the settings that differ from the defaults.
 type Quiz struct {
+	Source    string              `json:"-"` // the file it came from
 	Title     string              `json:"title"`
 	Settings  settings.Values     `json:"settings"`
 	Questions []settings.Question `json:"questions"`
@@ -86,6 +87,10 @@ type Game struct {
 
 	host         Conn
 	hostLastSeen time.Time
+
+	rec     Recorder // nil keeps the game in memory only
+	id      int64    // the recorder's id
+	onSaved func(*player, *answer)
 }
 
 func newGame(quiz Quiz, code, token string, now time.Time) (*Game, error) {
@@ -190,6 +195,7 @@ func (g *Game) closeRound(now time.Time) {
 			continue
 		}
 		a.level, a.locked, a.took = 0, true, r.elapsed
+		g.recordAnswer(p, a)
 	}
 	g.enter(closed, now, nil)
 }
@@ -197,6 +203,7 @@ func (g *Game) closeRound(now time.Time) {
 func (g *Game) finish(now time.Time) {
 	g.enter(finished, now, nil)
 	g.finishedAt = now
+	g.recordScores()
 }
 
 func (g *Game) next(now time.Time) {
@@ -238,6 +245,9 @@ func (g *Game) command(m Message, now time.Time) bool {
 			for _, r := range it.rounds {
 				delete(r.answers, p)
 			}
+		}
+		if g.rec != nil {
+			g.rec.RemovePlayer(g.id, p.id)
 		}
 		if p.conn != nil {
 			p.conn.Close("kicked")
@@ -306,6 +316,9 @@ func (g *Game) answer(p *player, m Message, now time.Time) bool {
 		a.level, a.locked = *m.Level, true
 	}
 	r.answers[p] = a
+	if a.locked {
+		g.recordAnswer(p, a)
+	}
 	return true
 }
 

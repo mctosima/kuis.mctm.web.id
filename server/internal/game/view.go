@@ -51,6 +51,7 @@ type AnswerView struct {
 	Option int  `json:"option"`
 	Level  int  `json:"level"`
 	Locked bool `json:"locked"`
+	Saved  bool `json:"saved"` // the phone says so only when this is true
 }
 
 type PlayerView struct {
@@ -195,7 +196,7 @@ func (g *Game) playerState(p *player, now time.Time) State {
 	default:
 		it := g.current()
 		if a := it.lastAnswer(p); a != nil {
-			me.Answer = &AnswerView{Option: slices.Index(g.orderFor(it, p), a.option), Level: a.level, Locked: a.locked}
+			me.Answer = &AnswerView{Option: slices.Index(g.orderFor(it, p), a.option), Level: a.level, Locked: a.locked, Saved: a.saved}
 		}
 		if s.Reveal != nil && s.Reveal.Correct != nil {
 			points, right := it.points(p), it.correct(it.lastAnswer(p))

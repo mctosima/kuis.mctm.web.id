@@ -6,7 +6,7 @@ import type { Room } from './HostApp';
 import { HostButton } from './HostButton';
 
 const t = id.host;
-type Problem = { kind: 'not_teacher' | 'quiz_invalid' | 'offline'; detail?: string };
+type Problem = { kind: 'not_teacher' | 'quiz_invalid' | 'failed' | 'offline'; detail?: string };
 
 async function call<T>(path: string, method = 'GET'): Promise<T> {
   let res: Response;
@@ -24,6 +24,8 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
   const [quiz, setQuiz] = useState<QuizInfo | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
 
+  const [opening, setOpening] = useState(false);
+
   const load = useCallback(() => {
     setProblem(null);
     call<QuizInfo>('/api/quiz').then(setQuiz, setProblem);
@@ -31,18 +33,24 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
   useEffect(load, [load]);
 
   const open = () => {
+    if (opening) return; // a second click would open a second room
+    setOpening(true);
     call<{ code: string; token: string; join_url: string }>('/api/games', 'POST').then(
       (g) => onOpen({ type: 'host', code: g.code, token: g.token, joinUrl: g.join_url }),
-      setProblem,
+      (p: Problem) => {
+        setOpening(false);
+        setProblem(p);
+      },
     );
   };
 
   if (problem) {
     const notTeacher = problem.kind === 'not_teacher';
+    const title = { not_teacher: t.notTeacher, quiz_invalid: t.quizBroken, failed: t.failed, offline: t.offline }[problem.kind];
     return (
       <main className="flex min-h-dvh flex-col items-start justify-center gap-6 px-[8vw]">
         <h1 role="alert" className="max-w-[30ch] text-4xl font-bold text-balance">
-          {notTeacher ? t.notTeacher : problem.kind === 'quiz_invalid' ? t.quizBroken : t.offline}
+          {title ?? t.offline}
         </h1>
         {problem.detail && <p className="font-mono text-lg">{problem.detail}</p>}
         {notTeacher ? (
@@ -95,8 +103,8 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
           </tbody>
         </table>
       )}
-      <HostButton primary onClick={open} className="mt-10 min-h-14 self-start px-8 text-xl">
-        {t.open}
+      <HostButton primary aria-disabled={opening} onClick={open} className="mt-10 min-h-14 self-start px-8 text-xl">
+        {opening ? t.opening : t.open}
       </HostButton>
     </main>
   );

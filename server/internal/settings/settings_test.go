@@ -46,6 +46,10 @@ func TestRejectsBadValues(t *testing.T) {
 			t.Errorf("%s=%s was accepted", key, raw)
 		}
 	}
+	huge := `[{"label":"Ragu","correct":1,"wrong":0},{"label":"Yakin","correct":3000000000,"wrong":0}]`
+	if _, err := Resolve(Values{"confidence.levels": json.RawMessage(huge)}); err == nil {
+		t.Error("points that do not fit in the database were accepted")
+	}
 	if CheckOverrides(Values{"leaderboard.size": json.RawMessage("5")}) == nil {
 		t.Error("a quiz-wide setting was accepted on a question")
 	}

@@ -13,7 +13,7 @@ description: Mengantar perubahan Khuizzz dari commit sampai benar-benar tayang, 
 | "commit push" | Commit dan push cabang itu. Belum ada yang tayang di tahap ini |
 | "deploy", "tayangkan" | Lihat bagian 3: belum ada tempat tayangnya |
 | "PR" | Satu cabang per fitur kecil, jalankan `verify`, tulis teks PR di `.git/pr/<cabang>.md`, lalu beri Martin satu perintah `!` untuk push dan membuka PR. **Jangan menjalankan `gh pr create` atau `gh pr merge` sendiri** |
-| "merge" | Pastikan CI lolos, lalu beri Martin perintah `!` untuk merge, dengan `--merge` |
+| "merge" | Pastikan CI lolos dan pemeriksaan kode selesai (bagian 2a), lalu beri Martin perintah `!` untuk merge, dengan `--merge` |
 
 Ada beberapa PR yang siap: gabungkan langkahnya dalam satu skrip di `.git/pr/` supaya Martin cukup menjalankan satu perintah `!`. Skrip itu
 hanya boleh menggabungkan PR yang CI-nya lolos, dan berhenti bila ada yang gagal. GitHub menghapus cabangnya sendiri sesudah merge.
@@ -28,6 +28,15 @@ Kata "lanjut", "oke", "bagus", atau CI yang hijau bukan perintah merge atau depl
 2. `git status` dan `git diff`: stage hanya berkas milik tugas ini. Perubahan sesi lain dibiarkan dan disebut di laporan.
 3. Pastikan tidak ada kunci, `.env`, atau data mahasiswa.
 4. Pesan commit berbahasa Inggris. Perbarui `docs/` bila keputusan berubah.
+
+## 2a. Pemeriksaan kode sebelum merge
+
+Wajib untuk setiap PR yang mengubah kode. Aturan lengkap: `docs/10-development.md`, bagian "Code review".
+
+1. Baca ulasan dan komentar di PR. Codex atau Copilot selesai memeriksa: tangani temuannya.
+2. Keduanya gagal, kena limit, atau tidak menjawab dalam 15 menit: jalankan skill `code-review` dengan argumen `high origin/main...HEAD`.
+3. Buktikan tiap temuan, perbaiki yang benar di PR yang sama, jalankan `verify` lagi, dan periksa ulang perbaikan yang mengubah cara kerja.
+4. Lapor ke Martin: siapa yang memeriksa, temuannya, dan yang sengaja tidak diperbaiki. Baru sesudah itu katakan PR boleh di-merge.
 
 ## 3. Kirim
 

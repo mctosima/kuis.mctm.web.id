@@ -4,6 +4,11 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 ## Unreleased
 
+### Added
+
+- Quizzes, games, players, and answers are saved in a database when one is connected (K-010). A phone says "Jawaban terkunci" only after the answer
+  is saved, and "Menyimpan…" until then.
+
 ### Changed
 
 - The product is now called Khuizzz, with a new logo, app icon, and tagline on the join page and the teacher's start page.

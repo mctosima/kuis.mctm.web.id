@@ -21,10 +21,22 @@ Approved by Martin on 2026-12-24. They apply to everyone who changes this repo, 
 | 4. Verify | Run `/verify`: automated tests, a full game with one teacher and several players, and a look at phone and laptop screens |
 | 5. PR | Only Martin opens and merges PRs. The agent gives the exact command, and Martin runs it with `!` |
 | 6. Checks | GitHub Actions must pass before a merge. The `main` branch is protected, so GitHub enforces this |
-| 7. Release | Collect several merged PRs into one build and deploy. Release a single PR only for an urgent fix |
+| 7. Review | A reviewer other than the author checks the code before the merge. See [Code review](#code-review) |
+| 8. Release | Collect several merged PRs into one build and deploy. Release a single PR only for an urgent fix |
 
 **One topic per working session.** When a discussion with an AI agent drifts to another topic, the agent suggests a new session, records
 decisions in `docs/`, and writes an opening message for it (`/handover`).
+
+## Code review
+
+Martin's rule since 2026-12-24: no code is merged without a completed review. Changes to docs only can skip it.
+
+1. After the PR is opened, read its reviews and comments. Codex or Copilot on GitHub is the first choice.
+2. **When neither completes a review** (limit reached, failed, or no answer after 15 minutes), run a separate reviewer: `/code-review high` on the whole
+   PR. It runs apart from the session that wrote the code and reads the diff without the author's explanation.
+3. Check whether each finding is real. Fix the real ones in the same PR, with a test where possible, and run `/verify` again. When a fix changes
+   how something works, review that fix too.
+4. Tell Martin which reviewer was used, what was found, and what was not fixed. Only then say that the PR can be merged. Martin still merges.
 
 ## Definition of done
 
@@ -32,6 +44,7 @@ A PR is ready when:
 
 - [ ] It does one thing, and its backlog item is linked.
 - [ ] `/verify` passed after the last code change, and the PR says what was tried and what was not. Changes to docs only can skip it.
+- [ ] A code review was completed, and its real findings are fixed.
 - [ ] A bug fix has an automated test that fails without the fix.
 - [ ] New behavior that someone may want to change is a setting, tested with a non-default value.
 - [ ] `docs/`, [`README.md`](../README.md), [`BACKLOG.md`](BACKLOG.md), and [`CHANGELOG.md`](CHANGELOG.md) match the change.

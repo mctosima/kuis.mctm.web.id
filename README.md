@@ -93,13 +93,14 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 
 - **The server decides everything.** Time, score, and state live in Go; browsers only display them.
 - **No peeking.** The correct answer is not sent to any browser before the reveal, so it cannot be found in the developer tools.
+- **Saved means saved.** With a database connected, a phone confirms an answer only after it is stored. Without one, games stay in memory.
 - **Reconnects are safe.** A phone that drops or reloads returns to the same question with the same score.
 
 | Folder | What is inside |
 |---|---|
-| [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket |
+| [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket, saving to Postgres |
 | [`web/`](web) | React front end: `src/player` for phones, `src/host` for the projector |
-| [`supabase/`](supabase) | Database migrations, ready for the next phase |
+| [`supabase/`](supabase) | Database migrations |
 | [`docs/`](docs/README.md) | Design documents, from gameplay to every setting |
 
 Run the tests with `go test ./...` in `server/`. `npm run build` in `web/` also checks the types.

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -12,11 +13,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"kuis/internal/game"
 	"kuis/internal/settings"
+	"kuis/internal/store"
 )
 
 type server struct {
@@ -37,7 +41,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	s := &server{hub: game.NewHub(game.DefaultLimits), quizFile: *quiz, publicURL: *public, port: port}
+	db, err := openStore()
+	if err != nil {
+		log.Fatalf("database: %v", err)
+	}
+	var rec game.Recorder // stays nil without a database
+	if db != nil {
+		rec = db
+	}
+	s := &server{hub: game.NewHub(game.DefaultLimits, rec), quizFile: *quiz, publicURL: *public, port: port}
 	if _, err := s.loadQuiz(); err != nil {
 		log.Fatalf("%s: %v", *quiz, err)
 	}
@@ -53,7 +65,34 @@ func main() {
 	}()
 	srv := &http.Server{Addr: *addr, Handler: s.routes(*web), ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("Khuizzz: teacher http://localhost:%s/host, players %s", port, s.joinURL())
-	log.Fatal(srv.ListenAndServe())
+	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // closing the Terminal window sends SIGHUP
+	defer cancel()
+	go func() { log.Fatal(srv.ListenAndServe()) }()
+	<-stop.Done()
+	if db != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		if left := db.Close(ctx); left > 0 {
+			log.Printf("stopped with %d writes not saved", left)
+		}
+	}
+}
+
+// openStore connects to the database named in the environment. Without one,
+// for development and tests, games live in memory only.
+func openStore() (*store.Store, error) {
+	address := os.Getenv("KUIS_DB_URL")
+	if address == "" {
+		log.Print("KUIS_DB_URL is empty: games are kept in memory only")
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	db, err := store.Open(ctx, address, os.Getenv("KUIS_DB_PASSWORD"))
+	if err == nil {
+		log.Print("games are saved to the database")
+	}
+	return db, err
 }
 
 func (s *server) routes(web string) http.Handler {
@@ -109,7 +148,9 @@ func (s *server) loadQuiz() (game.Quiz, error) {
 	if err != nil {
 		return game.Quiz{}, err
 	}
-	return game.ParseQuiz(raw)
+	q, err := game.ParseQuiz(raw)
+	q.Source = filepath.Base(s.quizFile)
+	return q, err
 }
 
 func (s *server) quizInfo(w http.ResponseWriter, r *http.Request) {
@@ -144,8 +185,11 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "quiz_invalid", "detail": err.Error()})
 		return
 	}
-	code, token, err := s.hub.Create(q)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	code, token, err := s.hub.Create(ctx, q)
 	if err != nil {
+		log.Printf("open a game: %v", err)
 		reply(w, http.StatusInternalServerError, map[string]string{"error": "failed"})
 		return
 	}

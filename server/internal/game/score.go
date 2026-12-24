@@ -12,6 +12,7 @@ type answer struct {
 	option int // index in the question's own order
 	level  int // index into confidence.levels
 	locked bool
+	saved  bool // stored, so the phone may say so
 	took   time.Duration
 }
 

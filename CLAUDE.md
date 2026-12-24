@@ -8,15 +8,16 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - **Phase 1, the prototype, is done:** Martin tested and approved it on 2026-12-24. See [docs/07-phases.md](docs/07-phases.md)
   for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Nothing is deployed. Two empty, private R2 buckets exist:
   `kuis-media` and `kuis-backup`.
-- Next step: phase 2, quizzes and accounts, starting with K-010. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
+- Phase 2, quizzes and accounts, has started: games can be saved in the database (K-010). Next: K-011 and K-012. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ## Code
 
-- `server/`: Go. `internal/settings` (`defaults.json`, validation), `internal/game` (state machine, scoring, views), `main.go`, `socket.go`.
+- `server/`: Go. `internal/settings` (`defaults.json`, validation), `internal/game` (state machine, scoring, views, `record.go`: what is saved),
+  `internal/store` (Postgres queue; used only when `KUIS_DB_URL` is set), `main.go`, `socket.go`.
 - `supabase/`: database migrations, applied automatically after a merge and Martin's approval.
 - `web/`: React. `src/player`, `src/host`, `src/strings.ts` (all UI text), `src/useGame.ts` (connection).
 - Run: double-click `start.command`, or `npm run build` in `web/`, then `go run .` in `server/`. Teacher page: `http://localhost:3109/host`.
-- Test: `go test ./...` in `server/`; `npm run build` in `web/` also type-checks.
+- Test: `go test ./...` in `server/` (database tests are skipped without `TEST_DB_URL`; GitHub always runs them); `npm run build` in `web/` also type-checks.
 - To add a setting: add it to `defaults.json` and to `Rules`; a test fails if they differ.
 - The colors named `good` and `bad` avoid a clash with Tailwind's `text-right`.
 
@@ -43,6 +44,8 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 - **Never publish online artifacts** (claude.ai pages, docs, or designs). On the Mac, show mockups and pages on `localhost`. In the cloud, show
   them as images (screenshot, PNG, JPEG) or a PDF.
 - **Run `/verify` before giving a PR command,** and say in the PR what was tried. Changes to docs only can skip it.
+- **No merge without a completed review.** When Codex or Copilot on GitHub cannot review the PR, run `/code-review high` as a separate reviewer, fix
+  the real findings, and only then tell Martin it can be merged: [code review](docs/10-development.md#code-review).
 - **Collect several merged PRs for each build and deploy,** except for urgent fixes.
 - **New ideas go to the backlog first,** not into the current PR. Update its statuses in the same PR as the work.
 - **Every bug fix gets a test.** User-visible changes go in [docs/CHANGELOG.md](docs/CHANGELOG.md).
