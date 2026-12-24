@@ -80,9 +80,9 @@ Needed once, from the laptop, after K-012. Until step 5 every **Release** run is
 5. Set the repository variable `RELEASE_ENABLED` to `true`, and re-run the newest CI run on `main`. After its build, check that the package `kuis-server` is
    public, because the VM fetches it without a password. Then `systemctl enable --now kuis-update.timer`, and approve.
 
-On the VM, `journalctl -u kuis-update` shows what happened. After changing `server.env`, or on a rebuilt VM, run `kuis-update --now`: it
-starts the release that was approved last and shows the result. The script does not update itself: when `deploy/kuis-update` changes, copy
-it again.
+On the VM, `journalctl -u kuis-update` shows what happened. After changing `server.env`, run
+`kuis-update --now`: it starts the running version again with the new settings, and shows the result. On a rebuilt VM the same command starts the
+version that was approved last. The script does not update itself: when `deploy/kuis-update` changes, copy it again.
 
 ### Where secrets live
 

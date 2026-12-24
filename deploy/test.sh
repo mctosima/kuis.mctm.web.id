@@ -49,7 +49,8 @@ release() {
   rm -f "$t/release/release.txt.sig"
   ssh-keygen -q -Y sign -f "${3:-$t/key}" -n kuis-release "$t/release/release.txt" 2>/dev/null
 }
-update() { ./kuis-update "$@" >"$t/log" 2>&1; }
+script=./kuis-update
+update() { "$script" "$@" >"$t/log" 2>&1; }
 # expect <what> <ok|fail> <digit that must be running> [--now]
 expect() {
   local result=ok answer
@@ -110,11 +111,15 @@ docker stop -t 1 "$name-previous" >/dev/null
 expect 'an update that stopped halfway is undone' ok 2
 release 4 $((now + 5))
 expect 'and the next release works' ok 4
+# A broken release was approved last, and an old file was put back: --now must keep to what runs.
+release 3 $((now + 6))
+expect 'another broken release goes back' fail 4
 container=$(docker inspect -f '{{.Id}}' "$name")
-release 4 $((now + 6))
+release 4 $((now + 7))
 expect 'the same release again does not interrupt the server' ok 4
 [ "$container" = "$(docker inspect -f '{{.Id}}' "$name")" ] || { echo 'FAILED: it restarted'; exit 1; }
 echo 'NEW_SETTING=1' >>"$t/conf/server.env"
+release 1 $((now + 2))
 expect 'unless the settings changed, and someone asks for it' ok 4 --now
 grep -q NEW_SETTING=1 <<<"$(docker inspect -f '{{.Config.Env}}' "$name")" || { echo 'FAILED: old settings'; exit 1; }
 
@@ -123,8 +128,11 @@ rm -r "$t/state"
 release 4 $((now - 1000))
 expect 'a new VM does not start an old release by itself' fail none
 expect 'but it does when someone asks' ok 4 --now
+# The defaults are for the real VM, so this tries a copy with the test's values in their place.
+script=$t/kuis-update
+cp kuis-update "$script"
+while IFS='=' read -r key value; do sed -i "s#^$key=.*#$key=$value#" "$script"; done <"$t/conf/deploy.conf"
 rm "$t/conf/deploy.conf"
-release 2 $((now + 8))
-export RELEASE_URL=file://$t/release IMAGE=$image NAME=$name PORT=3199 HEALTH_SECONDS=8
+release 2 $((now + 9))
 expect 'it works without deploy.conf' ok 2
 echo 'All passed.'

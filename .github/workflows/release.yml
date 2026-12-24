@@ -30,6 +30,7 @@ jobs:
       actions: write
     outputs:
       image: ${{ steps.image.outputs.image }}
+      attempt: ${{ github.run_attempt }}
     steps:
       - name: Cancel older releases that still wait for approval
         env:
@@ -94,21 +95,27 @@ jobs:
         with:
           name: web
           path: web/dist
-      # Going back is on purpose only when a run that was green before is run again.
+      # Going back is on purpose only when all jobs of a run that was green before are run again.
+      # "Re-run failed jobs" does not build again, so the build then has an older attempt number.
       - name: Check that this is not older than the last release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          BUILD_ATTEMPT: ${{ needs.build.outputs.attempt }}
         shell: bash # with pipefail, so an error at GitHub never looks like "nothing was released yet"
         run: |
           rollback=false
           for ((n = 1; n < GITHUB_RUN_ATTEMPT; n++)); do
             result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$n" --jq .conclusion)
-            [ "$result" != success ] || rollback=true
+            [ "$result" != success ] || [ "$BUILD_ATTEMPT" != "$GITHUB_RUN_ATTEMPT" ] || rollback=true
           done
-          approved=
+          approved= files=
           releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
           if grep -qx production <<< "$releases"; then
+            files=$(gh release view production --json assets --jq '.assets[].name')
+          fi
+          # The file is missing when an upload was cut off; this run then repairs it.
+          if grep -qx release.txt <<< "$files"; then
             approved=$(gh release download production -p release.txt -O - | sed -n 's/^commit=//p')
           fi
           deploy/check-order.sh "$approved" "$COMMIT" "$rollback"
