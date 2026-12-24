@@ -109,7 +109,7 @@ export const id = {
         intro: 'Kamu tidak perlu akun, dan nama panggilanmu tidak harus nama asli.',
         points: [
           'Nama panggilan yang kamu ketik dan waktu kamu masuk ke kuis.',
-          'Jawabanmu di setiap soal, tingkat keyakinanmu, lama menjawab, dan poinmu.',
+          'Jawabanmu di setiap soal beserta waktunya, tingkat keyakinanmu, lama menjawab, dan poinmu.',
         ],
       },
       {
@@ -123,14 +123,14 @@ export const id = {
       {
         title: 'Yang tersimpan di perangkatmu',
         points: [
-          'Peserta: kode ruang, nama panggilan, dan kunci acak, supaya kamu bisa kembali ke kuis yang sama.',
-          'Pengajar: kunci acak untuk mengendalikan kuis yang sedang dibuka, dan cookie masuk yang berlaku 14 hari atau sampai kamu keluar.',
+          'Peserta: kode ruang dan kunci acak, supaya kamu bisa kembali ke kuis yang sama.',
+          'Pengajar: kode, alamat, dan kunci acak kuis yang sedang dibuka. Selama proses masuk ada cookie sementara 10 menit, lalu cookie masuk yang berlaku 14 hari atau sampai kamu keluar.',
         ],
       },
       {
         title: 'Siapa yang bisa melihatnya',
         points: [
-          'Seisi kelas: nama panggilan di layar depan, dan poin peserta di papan peringkat. Layar hanya menampilkan jumlah jawaban, bukan siapa memilih apa.',
+          'Seisi kelas: nama panggilan di layar depan, serta total poin dan poin setiap soal di papan peringkat. Dari poin itu, orang lain bisa menebak apakah kamu benar dan seberapa yakin. Diagram jawaban hanya menampilkan jumlah, tanpa nama.',
           'Pengelola Khuizzz: semua data di atas, untuk menjalankan dan memperbaiki aplikasi.',
           'Layanan yang kami pakai: Google untuk masuk, Cloudflare untuk mengantar situs, dan Supabase untuk menyimpan data di Seoul, Korea Selatan. Seperti situs lain, layanan ini juga menerima alamat internet (IP) perangkatmu atau server kami.',
         ],
@@ -141,7 +141,7 @@ export const id = {
     request: 'Kamu bisa minta datamu dihapus kapan saja. Sebutkan nama panggilan, tanggal, dan judul kuisnya, atau email akun Google-mu.',
     contact: 'Hubungi pengelola Khuizzz',
     updated: 'Terakhir diperbarui 24 Desember 2026.',
-    home: 'Kembali ke halaman masuk',
+    back: 'Kembali',
   },
 
   login: {

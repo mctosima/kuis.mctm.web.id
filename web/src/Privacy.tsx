@@ -1,8 +1,15 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Logo } from './Logo';
 import { id } from './strings';
 
 const t = id.privacy;
+
+/** Returns to the join page with its code, or to the login page. Only a page opened by itself uses the link. */
+function goBack(event: MouseEvent) {
+  if (history.length < 2 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  event.preventDefault();
+  history.back();
+}
 
 /** What Khuizzz stores. Keep it true: change it together with whatever is stored, shared, or deleted. */
 export default function Privacy() {
@@ -31,8 +38,8 @@ export default function Privacy() {
         </a>
       </Section>
       <p className="mt-10 text-mute">{t.updated}</p>
-      <a href="/" className="mt-2 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">
-        {t.home}
+      <a href="/" onClick={goBack} className="mt-2 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">
+        {t.back}
       </a>
     </main>
   );
