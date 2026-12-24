@@ -13,6 +13,7 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 ## Code
 
 - `server/`: Go. `internal/settings` (`defaults.json`, validation), `internal/game` (state machine, scoring, views), `main.go`, `socket.go`.
+- `supabase/`: database migrations, applied automatically after a merge and Martin's approval.
 - `web/`: React. `src/player`, `src/host`, `src/strings.ts` (all UI text), `src/useGame.ts` (connection).
 - Run: double-click `start.command`, or `npm run build` in `web/`, then `go run .` in `server/`. Teacher page: `http://localhost:3109/host`.
 - Test: `go test ./...` in `server/`; `npm run build` in `web/` also type-checks.
@@ -47,7 +48,8 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 - Never hard-code gameplay rules. Read them from the resolved settings: [docs/09-configuration.md](docs/09-configuration.md).
 - The server decides time, score, and state. Never send the correct answer to any client before the reveal (not even when the question closes, because a discussion may follow).
 - Front end is static files only, with no Worker script, to stay in the Cloudflare free tier.
-- Back end is one Go container on Kiri with SQLite. Deployment notes are in `CLAUDE.local.md`.
+- Back end is one Go container on Kiri with Supabase Postgres. Only the server connects to it, all tables go in the schema `kuis`, and every
+  change is a migration: [docs/06-technical.md](docs/06-technical.md#database). Deployment notes are in `CLAUDE.local.md`.
 - Production changes need Martin's approval first. Do not run load tests; 120 concurrent players is simply the limit.
 - **UI priorities, in this order:** (1) easy to use, (2) on phones it looks and works like a native app, (3) fun and fancy in a Texas cowboy desert style.
   When two conflict, the higher one wins. Details: [docs/02-screens.md](docs/02-screens.md#priorities).

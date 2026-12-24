@@ -4,7 +4,7 @@
 
 ```
 phone / laptop --> kuis.mctm.web.id         Cloudflare, static files (React)
-               --> kuis-api.mctm.web.id     Tunnel --> Go on Kiri --> SQLite
+               --> kuis-api.mctm.web.id     Tunnel --> Go on Kiri --> Supabase Postgres
                --> kuis-media.mctm.web.id   R2 (kuis-media), question images
                                             private R2 bucket (kuis-backup), daily backups
 ```
@@ -16,7 +16,7 @@ phone / laptop --> kuis.mctm.web.id         Cloudflare, static files (React)
 | Hosting | Cloudflare Workers Static Assets, with no Worker script |
 | Back end | Go, one Kiri container, on a free local port chosen at release |
 | Live game | WebSocket (`coder/websocket`) |
-| Database | SQLite on the VM |
+| Database | Supabase Postgres 17 (Seoul, free plan), used only by the Go server |
 | Login | Redirect to Google and back to `/masuk` with state and nonce; Go verifies the ID token and `email_verified`, then sets a session cookie. Reuses the existing Google setup of mctm.web.id |
 | Email | Resend, only for host requests |
 
@@ -42,7 +42,7 @@ merge PRs --> GitHub Actions: test, build --> Martin presses Approve --+--> Clou
 | `GOOGLE_CLIENT_ID`, `ADMIN_EMAIL` | Settings file on the VM, readable only by root | K-012 |
 | `RESEND_API_KEY` | Same file | K-013 |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, limited to the two Kuis buckets | Same file | K-019 |
-| Database password | None. SQLite is a file on the VM without a network port | |
+| `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | GitHub environment `production` for migrations (set on 2026-12-24); the settings file on the VM for the server | K-010 |
 
 Never put any of these in the repo, in a Claude project, or in a cloud environment's variables. Development and tests must work without them.
 
@@ -75,6 +75,27 @@ bluff question: write_bluffs -> guess -> result
 Gameplay code reads every rule from the game's resolved settings, never from constants. Tests must include non-default
 settings. See [09-configuration.md](09-configuration.md) for the schema and precedence.
 
+## Database
+
+Martin chose Supabase instead of SQLite on 2026-12-24. The database is still empty; the prototype keeps games in memory until K-010.
+
+- **Only the Go server connects.** Browsers never use Supabase directly, so the publishable key is not needed. Otherwise a player could read
+  the correct answers.
+- **Every table goes in the schema `kuis`, never in `public`,** because Supabase serves `public` to browsers. A check fails if this is broken.
+- **Expect about 0.1 second per query** from Indonesia. Write answers without blocking the game for other players, and group writes when possible.
+- Connect through the session pooler. The direct address is IPv6 only, which GitHub Actions cannot reach.
+- **Free plan:** 500 MB, no automatic backups, and a project is paused after about a week with little activity. The nightly backup (K-041)
+  therefore matters more, and also keeps the project active.
+
+### Migrations
+
+1. Add a file with `supabase migration new <name>` in `supabase/migrations/`. Never edit one that has been merged; add a new one.
+2. Every PR applies all migrations to an empty test database and runs `supabase/check.sql`.
+3. After the merge, the **Migrate database** workflow waits for Martin's approval on GitHub and then updates Supabase.
+
+A migration must also work with the server version that is still running: add first, remove in a later release. This works the same from the
+Mac and from a Claude project, which needs no database password.
+
 ## Data
 
 | Table | Content |
@@ -90,7 +111,7 @@ settings. See [09-configuration.md](09-configuration.md) for the schema and prec
 | `answers` | Question, round, option, confidence, time, points |
 | `bluffs` | Author, text, number fooled, hidden or not |
 
-Questions are copied when a game starts, so editing a quiz never breaks old reports. Each answer is saved to SQLite
+Questions are copied when a game starts, so editing a quiz never breaks old reports. Each answer is saved to the database
 before the phone is told it was saved.
 
 ## Security

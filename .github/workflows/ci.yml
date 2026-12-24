@@ -46,3 +46,30 @@ jobs:
       - run: npm ci
       - name: Type-check and build
         run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      DB_URL: postgresql://postgres@localhost:5432/postgres?sslmode=disable
+      PGPASSWORD: test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.8.0
+      - name: Create the roles that Supabase has
+        run: psql "$DB_URL" -c 'create role anon' -c 'create role authenticated'
+      - name: Apply all migrations to an empty database
+        run: supabase db push --remote="$DB_URL" --yes
+      - name: Check that browsers cannot reach the tables
+        run: |
+          problems=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -At -f supabase/check.sql)
+          [ -z "$problems" ] || { echo "$problems"; exit 1; }
