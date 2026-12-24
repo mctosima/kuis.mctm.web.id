@@ -85,6 +85,8 @@ type Login struct {
 	accounts Accounts
 	verifier *oidc.IDTokenVerifier
 
+	started time.Time // answers from before this are refused: they may have been used
+
 	mu   sync.Mutex
 	used map[string]time.Time // attempts that count no more, until their token is too old
 }
@@ -95,7 +97,8 @@ func New(cfg Config, accounts Accounts) *Login {
 		ctx := oidc.ClientContext(context.Background(), &http.Client{Timeout: keysTimeout})
 		cfg.Keys = oidc.NewRemoteKeySet(ctx, keysURL)
 	}
-	return &Login{cfg: cfg, accounts: accounts, verifier: oidc.NewVerifier(issuer, cfg.Keys, &oidc.Config{ClientID: cfg.ClientID}), used: map[string]time.Time{}}
+	started := time.Now().Truncate(time.Second) // as exact as the time in a token
+	return &Login{started: started, cfg: cfg, accounts: accounts, verifier: oidc.NewVerifier(issuer, cfg.Keys, &oidc.Config{ClientID: cfg.ClientID}), used: map[string]time.Time{}}
 }
 
 // cookie names a cookie for this server only. Over HTTPS, the __Host- prefix keeps
@@ -200,7 +203,7 @@ func (l *Login) use(token *oidc.IDToken) bool {
 	now := time.Now()
 	maps.DeleteFunc(l.used, func(_ string, until time.Time) bool { return !now.Before(until) })
 	until := token.IssuedAt.Add(attemptFor)
-	if _, again := l.used[token.Nonce]; again || !now.Before(until) {
+	if _, again := l.used[token.Nonce]; again || !now.Before(until) || token.IssuedAt.Before(l.started) {
 		return false
 	}
 	l.used[token.Nonce] = until

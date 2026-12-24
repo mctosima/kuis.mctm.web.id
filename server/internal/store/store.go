@@ -50,6 +50,7 @@ type write struct {
 // the rest, and whatever is waiting goes out together in one round trip.
 type Store struct {
 	pool   *pgxpool.Pool
+	desk   *pgxpool.Pool   // logging in and out, see accounts.go
 	ctx    context.Context // ends when Close gives up
 	giveUp context.CancelFunc
 	busy   sync.WaitGroup
@@ -78,7 +79,7 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 	if err := checkTLS(cfg.ConnConfig); err != nil {
 		return nil, err
 	}
-	cfg.MaxConns = writers + 2 // one for opening games, one for accounts
+	cfg.MaxConns = writers + 1 // one for opening games
 	cfg.MinConns = 1
 	cfg.ConnConfig.ConnectTimeout = connectTimeout
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
@@ -108,7 +109,14 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 		case <-ctx.Done():
 		}
 	}
-	s := &Store{pool: pool, lanes: map[string][]write{}, failed: map[string]time.Duration{}, accounts: known}
+	cfg = cfg.Copy()
+	cfg.MaxConns, cfg.MinConns = 2, 0
+	desk, err := pgxpool.NewWithConfig(context.WithoutCancel(ctx), cfg)
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+	s := &Store{pool: pool, lanes: map[string][]write{}, failed: map[string]time.Duration{}, accounts: known, desk: desk}
 	s.ctx, s.giveUp = context.WithCancel(context.Background())
 	s.changed = sync.NewCond(&s.mu)
 	for range writers {
@@ -182,6 +190,7 @@ func (s *Store) Close(ctx context.Context) int {
 	stop()
 	s.giveUp()
 	s.pool.Close()
+	s.desk.Close()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	left := 0

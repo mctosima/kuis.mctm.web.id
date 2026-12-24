@@ -9,15 +9,12 @@ import (
 	"net/url"
 	"os"
 	"strings"
-	"time"
 
 	"kuis/internal/login"
 	"kuis/internal/store"
 )
 
 const maxLoginBody = 16 << 10
-
-var accountTimeout = 10 * time.Second // tests use a shorter one
 
 // openLogin turns on Google login. Without its settings, only the computer that
 // runs the server is the teacher; half of the settings is a mistake.
@@ -83,9 +80,7 @@ func (s *server) api(next http.Handler) http.Handler {
 				return
 			}
 		}
-		// The context does not end a body that arrives very slowly; the deadline does.
-		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(accountTimeout))
-		ctx, cancel := context.WithTimeout(r.Context(), accountTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
 		defer cancel()
 		guarded.ServeHTTP(w, r.WithContext(ctx))
 	})

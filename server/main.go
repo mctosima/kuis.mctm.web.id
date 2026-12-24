@@ -27,6 +27,8 @@ import (
 // commit is the version that this server was built from; the release build sets it.
 var commit = "dev"
 
+const requestTimeout = 10 * time.Second
+
 type server struct {
 	hub       *game.Hub
 	quizFile  string
@@ -76,7 +78,8 @@ func main() {
 			s.hub.Beat(s.address())
 		}
 	}()
-	srv := &http.Server{Addr: *addr, Handler: s.routes(*web), ReadHeaderTimeout: 5 * time.Second}
+	srv := httpServer(s.routes(*web), requestTimeout)
+	srv.Addr = *addr
 	log.Printf("Khuizzz: teacher http://localhost:%s/host, players %s", port, s.joinURL())
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // closing the Terminal window sends SIGHUP
 	defer cancel()
@@ -89,6 +92,12 @@ func main() {
 			log.Printf("stopped with %d writes not saved", left)
 		}
 	}
+}
+
+// httpServer cuts off browsers that send slower than the limit. Sockets have no
+// limit once they are open; they are pinged instead.
+func httpServer(h http.Handler, limit time.Duration) *http.Server {
+	return &http.Server{Handler: h, ReadHeaderTimeout: limit / 2, ReadTimeout: limit, IdleTimeout: 12 * limit}
 }
 
 // openStore connects to the database named in the environment. Without one,

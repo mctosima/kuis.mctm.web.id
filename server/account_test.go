@@ -6,12 +6,12 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/coreos/go-oidc/v3/oidc"
 
 	"kuis/internal/game"
@@ -178,6 +179,7 @@ func TestLoginRefusesWrongTokens(t *testing.T) {
 		"from another issuer":     {change: map[string]any{"iss": "https://evil.example"}, want: "login_failed"},
 		"too old":                 {change: map[string]any{"exp": time.Now().Add(-time.Hour).Unix()}, want: "login_failed"},
 		"signed long ago":         {change: map[string]any{"iat": time.Now().Add(-11 * time.Minute).Unix()}, want: "login_expired"},
+		"from before a restart":   {change: map[string]any{"iat": time.Now().Add(-5 * time.Second).Unix()}, want: "login_expired"},
 		"no time of signing":      {change: map[string]any{"iat": 0}, want: "login_expired"},
 		"not signed by Google":    {signer: newFakeGoogle(t), want: "login_failed"},
 		"another nonce":           {change: map[string]any{"nonce": "x"}, want: "login_expired"},
@@ -298,20 +300,38 @@ func TestLoginSettings(t *testing.T) {
 	}
 }
 
-// Anyone may send a login, so a body that never ends must not keep its connection.
-func TestSlowBodyIsCutOff(t *testing.T) {
-	normal := accountTimeout
-	accountTimeout = 200 * time.Millisecond
-	srv, _ := loginServer(t)
-	t.Cleanup(func() { srv.Close(); accountTimeout = normal })
-	c, err := tls.Dial("tcp", srv.Listener.Addr().String(), &tls.Config{InsecureSkipVerify: true})
+// Anyone may connect, so a request that never ends must not keep its connection.
+// An open game must.
+func TestSlowRequestsAreCutOff(t *testing.T) {
+	const limit = 200 * time.Millisecond
+	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", port: "0"}
+	srv := httptest.NewUnstartedServer(nil)
+	srv.Config = httpServer(s.routes(t.TempDir()), limit)
+	srv.Start()
+	t.Cleanup(srv.Close)
+
+	ws, _, err := websocket.Dial(t.Context(), srv.URL+"/ws", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
-	fmt.Fprint(c, "POST /api/login HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\n{")
-	_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
-	if _, err := io.ReadAll(c); err != nil {
-		t.Errorf("still open: %v", err)
+	defer ws.CloseNow()
+	for _, line := range []string{"POST /api/games", "OPTIONS /api/games", "GET /version"} {
+		c, err := net.Dial("tcp", srv.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		fmt.Fprintf(c, "%s HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\n{", line)
+		_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
+		if _, err := io.ReadAll(c); err != nil {
+			t.Errorf("%s is still open: %v", line, err)
+		}
+	}
+	time.Sleep(2 * limit)
+	if err := ws.Write(t.Context(), websocket.MessageText, []byte(`{"type":"join","code":"000000","name":"X"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, raw, err := ws.Read(t.Context()); err != nil || !strings.Contains(string(raw), "not_found") {
+		t.Errorf("the socket was cut off too: %s, %v", raw, err)
 	}
 }

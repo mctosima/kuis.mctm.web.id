@@ -98,14 +98,17 @@ func TestSessionsSurviveARestart(t *testing.T) {
 	name := t.Name() + time.Now().String()
 	stays, left := []byte(name+"1"), []byte(name+"2")
 	p := login.Profile{Sub: name, Email: "a@example.com", Name: "Ani"}
-	u, err := s.SignIn(t.Context(), p, stays, time.Hour)
+	// A browser that leaves too early must not break logging in or out.
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	u, err := s.SignIn(gone, p, stays, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.SignIn(t.Context(), p, left, time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SignOut(t.Context(), left); err != nil {
+	if err := s.SignOut(gone, left); err != nil {
 		t.Fatal(err)
 	}
 	closeStore(t, s)
@@ -135,14 +138,11 @@ func TestLoginsDoNotHoldUpAnswers(t *testing.T) {
 	var logins sync.WaitGroup
 	defer logins.Wait()
 	for i := range 20 {
-		// Browsers that leave must not free their place while the query still runs.
-		gone, cancel := context.WithTimeout(t.Context(), time.Duration(i)*20*time.Millisecond)
 		logins.Go(func() {
-			defer cancel()
-			_, _ = s.SignIn(gone, login.Profile{Sub: "busy", Email: "a@example.com", Name: "Ani"}, []byte{byte(i)}, time.Second)
+			_, _ = s.SignIn(t.Context(), login.Profile{Sub: "busy", Email: "a@example.com", Name: "Ani"}, []byte{byte(i)}, time.Second)
 		})
 	}
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(200 * time.Millisecond) // let them take what they can get
 	s.AddPlayer(id, game.PlayerRecord{ID: "a", TokenHash: []byte("t"), Name: "Ani"})
 	saved, done := signal()
 	s.AddAnswer(id, game.AnswerRecord{PlayerID: "a"}, done)
