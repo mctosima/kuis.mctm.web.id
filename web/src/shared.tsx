@@ -3,6 +3,9 @@ import { id } from './strings';
 
 export const cn = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
 
+/** Konsta's filled button is always white on one color; dark mode needs dark text on a light accent. */
+export const accentFill = { fillTextIos: 'text-on-accent', fillBgIos: 'bg-accent active:bg-accent/85' };
+
 export function Clock({ deadline, className, done }: { deadline: number | null; className?: string; done?: string }) {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {

@@ -16,6 +16,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 ### Changed
 
 - The product is now called Khuizzz, with a new logo, app icon, and tagline on the join page and the teacher's start page.
+- The app has the Khuizzz colors, warm brown and orange instead of blue and gray, in light and dark mode (K-070).
 
 ## 0.1.0 (prototype, not deployed)
 

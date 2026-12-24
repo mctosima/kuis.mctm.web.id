@@ -1,6 +1,7 @@
 import { Button } from 'konsta/react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Logo } from '../Logo';
+import { accentFill } from '../shared';
 import { id } from '../strings';
 import type { Hello } from '../useGame';
 
@@ -85,7 +86,7 @@ export function JoinForm({ error, last, onJoin }: Props) {
           />
           {onName && message}
         </div>
-        <Button large rounded type="submit">
+        <Button large rounded colors={accentFill} type="submit">
           {id.join.submit}
         </Button>
       </form>

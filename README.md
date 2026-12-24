@@ -8,13 +8,13 @@
 
 Students answer on their phones, bet on how sure they are, talk it over when the class is split,<br>and vote again. The teacher runs everything from the projector.
 
-![Status](https://img.shields.io/badge/status-prototype-0062cc?style=for-the-badge)
+![Status](https://img.shields.io/badge/status-prototype-8a3f00?style=for-the-badge)
 
-![React](https://img.shields.io/badge/React-19-1c1c1e?logo=react&logoColor=5aa9ff)
-![TypeScript](https://img.shields.io/badge/TypeScript-7-1c1c1e?logo=typescript&logoColor=5aa9ff)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-1c1c1e?logo=tailwindcss&logoColor=5aa9ff)
-![Go](https://img.shields.io/badge/Go-1.26-1c1c1e?logo=go&logoColor=5aa9ff)
-![WebSocket](https://img.shields.io/badge/live-WebSocket-1c1c1e)
+![React](https://img.shields.io/badge/React-19-2c1710?logo=react&logoColor=ffb35c)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-2c1710?logo=typescript&logoColor=ffb35c)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-2c1710?logo=tailwindcss&logoColor=ffb35c)
+![Go](https://img.shields.io/badge/Go-1.26-2c1710?logo=go&logoColor=ffb35c)
+![WebSocket](https://img.shields.io/badge/live-WebSocket-2c1710)
 
 [How a round works](#how-a-round-works) · [Try it](#try-it) · [Roadmap](#roadmap) · [Design docs](docs/README.md)
 

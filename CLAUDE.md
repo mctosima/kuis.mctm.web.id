@@ -67,7 +67,7 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 - **UI priorities, in this order:** (1) easy to use, (2) on phones it looks and works like a native app, (3) fun and fancy in a Texas cowboy desert style.
   When two conflict, the higher one wins. Details: [docs/02-screens.md](docs/02-screens.md#priorities).
 - The product is **Khuizzz** ("The smartest draw in the West."); the domain and internal names keep `kuis`. Logo, colors, and rules:
-  [docs/11-brand.md](docs/11-brand.md). Applying them is K-006 to K-009 in the backlog.
+  [docs/11-brand.md](docs/11-brand.md). The colors are applied; the rest is K-071, K-072, and K-007 to K-009 in the backlog.
 - Before building UI: (1) read the installed UI skills and list the rules you will follow, (2) build with only those rules, (3) say where you
   avoided a generic AI look. When they conflict, this project's own direction wins, then accessibility. Components: Konsta UI on phones.
   The `justinwetch/higagentskills` skill is a candidate; review its content before installing.

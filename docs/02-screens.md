@@ -9,8 +9,8 @@ Set by Martin on 2026-12-24. When two conflict, the higher one wins.
 3. **Fun and fancy, in a Texas cowboy desert style.** The theme never makes a screen harder to read, slower, or harder to navigate.
    (Amended by Martin the same day; it was "clean looks".)
 
-The [visual rules](#visual-rules) below describe the prototype. The [Khuizzz brand](11-brand.md) will replace its
-colors, logo, and illustrations (K-006 in the [backlog](BACKLOG.md)), but not the rules about accessibility, solid question backgrounds, or not imitating Kahoot.
+The colors and logo come from the [Khuizzz brand](11-brand.md), and its desert scenes follow (K-071 and K-008 in the [backlog](BACKLOG.md)).
+They never replace the [visual rules](#visual-rules) about accessibility, solid question backgrounds, or not imitating Kahoot.
 
 ## Player phone
 
@@ -48,7 +48,7 @@ The question also appears on the phone, so students at the back can still read i
 +----------------------------------------------------------------+
 ```
 
-Keyboard shortcuts: Space presses the main (blue) button, D starts a discussion, F toggles full screen. When the class is split,
+Keyboard shortcuts: Space presses the main (filled) button, D starts a discussion, F toggles full screen. When the class is split,
 the main button is **Diskusikan**.
 
 The class sees everything on this screen. Never show the correct answer, the distribution, or a student ID here

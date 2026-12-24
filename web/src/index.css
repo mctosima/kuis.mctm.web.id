@@ -3,12 +3,12 @@
 @import 'konsta/react/theme.css';
 
 @theme {
-  --color-brand-primary: #0062cc;
+  --color-brand-primary: #8a3f00;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', sans-serif;
   --font-ios: var(--font-sans);
 }
 
-/* One accent. Green and red only ever mean right and wrong. */
+/* Colors from docs/11-brand.md. One accent. Green and red only ever mean right and wrong. */
 @theme inline {
   --color-surface: var(--surface);
   --color-tile: var(--tile);
@@ -16,6 +16,7 @@
   --color-mute: var(--mute);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-good: var(--good);
   --color-bad: var(--bad);
   --color-bar: var(--bar);
@@ -27,15 +28,16 @@
 
 :root {
   color-scheme: light;
-  --surface: #f2f2f7;
+  --surface: #f5eeea;
   --tile: #ffffff;
-  --ink: #1c1c1e;
-  --mute: #58585e;
-  --line: #d1d1d6;
-  --accent: #0062cc;
+  --ink: #2c1710;
+  --mute: #6a5148;
+  --line: #dccbc2;
+  --accent: #8a3f00;
+  --on-accent: #ffffff;
   --good: #1a7533;
   --bad: #c1221a;
-  --bar: #dcdce2;
+  --bar: #eadfd8;
   --logo-bubble: #3b130a;
   --logo-name: #fff3df;
   --logo-hat: #8a3f00;
@@ -44,15 +46,16 @@
 
 .dark {
   color-scheme: dark;
-  --surface: #000000;
-  --tile: #1c1c1e;
+  --surface: #1a0f0b;
+  --tile: #2f1d16;
   --ink: #ffffff;
-  --mute: #aeaeb4;
-  --line: #3a3a3e;
-  --accent: #5aa9ff;
+  --mute: #c9b3a9;
+  --line: #543a2f;
+  --accent: #ffb35c;
+  --on-accent: #1a0f0b;
   --good: #45d468;
   --bad: #ff7a70;
-  --bar: #3a3a3e;
+  --bar: #4a332a;
   --logo-bubble: #fff3df;
   --logo-name: #3b130a;
   --logo-hat: #e2701d;

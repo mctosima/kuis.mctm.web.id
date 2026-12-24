@@ -1,7 +1,7 @@
 # Khuizzz brand
 
-Chosen by Martin on 2026-12-24 from three directions, four typefaces, and four layouts. The app has the name, logo, and icon.
-Its colors and scenes are still the prototype's until K-006 in the [backlog](BACKLOG.md).
+Chosen by Martin on 2026-12-24 from three directions, four typefaces, and four layouts. The app has the name, logo, icon, and
+colors. The scenes follow in K-071 and K-008 in the [backlog](BACKLOG.md).
 
 **Idea:** a speech bubble wearing a cowboy hat, at dusk in the desert. The bubble stands for the class discussion, which is what makes this quiz different.
 No guns, alcohol, or gambling images, because schools use it.
@@ -38,12 +38,13 @@ Scene and logo:
 
 Interface, using the names in `web/src/index.css`:
 
-| | `surface` | `tile` | `ink` | `mute` | `line` | `accent` | `good` | `bad` | Text on accent |
-|---|---|---|---|---|---|---|---|---|---|
-| Light | `#f5eeea` | `#ffffff` | `#2c1710` | `#6a5148` | `#dccbc2` | `#8a3f00` | `#1a7533` | `#c1221a` | `#ffffff` |
-| Dark | `#1a0f0b` | `#2f1d16` | `#ffffff` | `#c9b3a9` | `#543a2f` | `#ffb35c` | `#45d468` | `#ff7a70` | `#1a0f0b` |
+| | `surface` | `tile` | `ink` | `mute` | `line` | `accent` | `good` | `bad` | `on-accent` | `bar` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Light | `#f5eeea` | `#ffffff` | `#2c1710` | `#6a5148` | `#dccbc2` | `#8a3f00` | `#1a7533` | `#c1221a` | `#ffffff` | `#eadfd8` |
+| Dark | `#1a0f0b` | `#2f1d16` | `#ffffff` | `#c9b3a9` | `#543a2f` | `#ffb35c` | `#45d468` | `#ff7a70` | `#1a0f0b` | `#4a332a` |
 
-- Text has a contrast of at least 4.5:1 on `surface` and `tile`, and so does the text on `accent` buttons.
+- Text has a contrast of at least 4.5:1 on `surface` and `tile`, and so does the text on `accent` buttons
+  (`on-accent`). `bar` is the background of a button in the control bar while the mouse is over it.
 - Green and red mean only right and wrong. The accent is close to red, so a wrong answer always has an icon and a word too.
   The red pixel heart in the intro is the one exception.
 

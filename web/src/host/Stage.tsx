@@ -135,7 +135,7 @@ function Bars({ rounds, option, correct }: { rounds: number[][]; option: number;
             {rounds.length > 1 && <span className="w-[5.5em] text-base text-mute">{r === 0 ? t.before : t.after}</span>}
             <div aria-hidden className="h-4 min-w-0 flex-1">
               <div
-                className={cn('h-full rounded-r-md', latest ? (correct ? 'bg-good' : 'bg-mute') : 'bg-bar')}
+                className={cn('h-full rounded-r-md', latest ? (correct ? 'bg-good' : 'bg-mute') : 'bg-mute/45')}
                 style={{ width: `${(100 * counts[option]) / most}%`, minWidth: 3 }}
               />
             </div>

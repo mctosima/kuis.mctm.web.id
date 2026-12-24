@@ -1,6 +1,6 @@
 import { Button } from 'konsta/react';
 import { useCallback, useState } from 'react';
-import { LostBanner } from '../shared';
+import { accentFill, LostBanner } from '../shared';
 import { id } from '../strings';
 import { type Hello, saved, useGame } from '../useGame';
 import { JoinForm } from './JoinForm';
@@ -25,7 +25,7 @@ export function PlayerApp() {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">
         <h1 className="text-2xl font-bold text-balance">{id.errors.replaced}</h1>
-        <Button large rounded onClick={() => setHello(resume())}>
+        <Button large rounded colors={accentFill} onClick={() => setHello(resume())}>
           {id.reopen}
         </Button>
       </main>
