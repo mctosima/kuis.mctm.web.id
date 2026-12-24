@@ -13,6 +13,7 @@ NAME=kuis
 PORT=3109
 MEMORY=256m
 HEALTH_SECONDS=60
+MAX_AGE_SECONDS=420
 # shellcheck disable=SC1091
 [ ! -f "$conf/deploy.conf" ] || . "$conf/deploy.conf"
 previous=$NAME-previous
@@ -35,6 +36,19 @@ healthy() {
     sleep 2
   done
   return 1
+}
+
+# handle records this release, so it is not tried again.
+handle() {
+  echo "$released_at" >"$state/handled.new"
+  mv "$state/handled.new" "$state/handled"
+}
+
+# fresh refuses a release that GitHub no longer waits for: its run is red, and the site was not updated.
+fresh() {
+  [ $(($(date +%s) - released_at)) -le "$MAX_AGE_SECONDS" ] && return 0
+  handle
+  fail "$commit was approved too long ago. Approve it again. If it was just approved, check this machine's clock."
 }
 
 # settle ends an update: it keeps the new server, or puts the previous one back.
@@ -81,13 +95,23 @@ released_at=${BASH_REMATCH[1]} commit=${BASH_REMATCH[2]} digest=${BASH_REMATCH[4
 # Each release is tried once, and an older one never replaces a newer one.
 handled=$(cat "$state/handled" 2>/dev/null || echo 0)
 [ "$released_at" -gt "$handled" ] || exit 0
+fresh
 
 grep -q '^KUIS_DB_URL=.' "$conf/server.env" || fail "KUIS_DB_URL is missing: games would not be saved."
 docker pull -q "$IMAGE$digest" >/dev/null || fail "Cannot fetch the image."
+fresh
+
+# Do not interrupt running games when only the front end has to be released again.
+settings=$(cat "$conf/server.env" "$conf/deploy.conf" 2>/dev/null | sha256sum | cut -d' ' -f1)
+running=$(docker container inspect -f '{{.Config.Image}} {{index .Config.Labels "kuis.settings"}}' "$NAME" 2>/dev/null || true)
+if [ "$running" = "$IMAGE$digest $settings" ] && healthy; then
+  handle
+  echo "$commit is already running."
+  exit 0
+fi
 
 echo "Starting $commit."
-echo "$released_at" >"$state/handled.new"
-mv "$state/handled.new" "$state/handled"
+handle
 
 # Two servers would continue the same games, so the old one stops first. It needs 8 seconds to save.
 if exists "$NAME"; then
@@ -96,7 +120,7 @@ if exists "$NAME"; then
 fi
 certificate=()
 [ ! -f "$conf/supabase-ca.crt" ] || certificate=(-v "$conf/supabase-ca.crt:/supabase-ca.crt:ro")
-docker run -d --name "$NAME" --label "kuis.commit=$commit" --restart unless-stopped \
+docker run -d --name "$NAME" --label "kuis.commit=$commit" --label "kuis.settings=$settings" --restart unless-stopped \
   --env-file "$conf/server.env" "${certificate[@]}" -p "127.0.0.1:$PORT:3109" \
   --read-only --cap-drop ALL --security-opt no-new-privileges --memory "$MEMORY" --pids-limit 200 \
   --log-opt max-size=10m --log-opt max-file=3 "$IMAGE$digest" >/dev/null || true

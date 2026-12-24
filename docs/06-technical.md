@@ -35,7 +35,8 @@ merge PRs --> CI --> Release: build once --> Martin presses Approve --> signed r
 - **The VM fetches releases; GitHub never logs in to the VM.** The VM is on a private network, and its password must not leave Martin's devices.
   `deploy/kuis-update` looks every minute for the release file, which is attached to the GitHub release named `production`.
 - **The VM runs only the exact image that was approved.** The file names the image by its digest and is signed with a key that only the approved
-  job can read. A release is tried once, and an older file never replaces a newer one.
+  job can read. A release is tried once, and an older file never replaces a newer one. If the VM cannot start it within 7 minutes, it never does,
+  so a red run stays not deployed until it is approved again.
 - The old server stops before the new one starts, so running games pause for some seconds. If the new server is not healthy within a minute, the previous one starts again.
 - The front end is released only after the server runs the new version, so both must work with the version before them for a few minutes.
 - A release stops if the database lacks a migration of that version: approve **Migrate database** first.
@@ -50,7 +51,7 @@ open these and compare `commit` with the newest commit of the release:
 
 ### Going back to an older release
 
-Open the older **Release** run on GitHub, choose **Re-run all jobs**, and approve it. The database is not taken back, which is why migrations only add.
+Open the older **Release** run on GitHub, choose **Re-run all jobs**, and approve it. Any other approval of an older version is refused. The database is not taken back, which is why migrations only add.
 A run can be repeated for 30 days; after that, revert the PR instead.
 
 ### Turning releases on
@@ -78,7 +79,8 @@ Needed once, from the laptop, after K-012. Until step 5 every **Release** run is
 5. Set the repository variable `RELEASE_ENABLED` to `true`, and re-run the newest CI run on `main`. After its build, check that the package `kuis-server` is
    public, because the VM fetches it without a password. Then `systemctl enable --now kuis-update.timer`, and approve.
 
-On the VM, `journalctl -u kuis-update` shows what happened. The script does not update itself: when `deploy/kuis-update` changes, copy it again.
+On the VM, `journalctl -u kuis-update` shows what happened. After changing `server.env`, re-run all jobs of
+the newest **Release** run to start the server with it; otherwise an unchanged server is not restarted. The script does not update itself: when `deploy/kuis-update` changes, copy it again.
 
 ### Where secrets live
 

@@ -30,6 +30,7 @@ jobs:
       actions: write
     outputs:
       image: ${{ steps.image.outputs.image }}
+      attempt: ${{ github.run_attempt }}
     steps:
       - name: Cancel older releases that still wait for approval
         env:
@@ -93,6 +94,18 @@ jobs:
         with:
           name: web
           path: web/dist
+      # "Re-run all jobs" builds again, so the build has this attempt's number. "Re-run failed jobs" keeps the old one.
+      - name: Check that this is not older than the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ROLLBACK: ${{ github.run_attempt > 1 && needs.build.outputs.attempt == github.run_attempt }}
+        run: |
+          approved=
+          if gh release view production > /dev/null 2>&1; then
+            approved=$(gh release download production -p release.txt -O - | sed -n 's/^commit=//p')
+          fi
+          deploy/check-order.sh "$approved" "$COMMIT" "$ROLLBACK"
       - name: Check that the database is ready
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -114,6 +127,7 @@ jobs:
             gh release create production --latest=false --title 'Approved server' \
               --notes 'The VM reads these files to learn which server image was approved. Do not edit them.'
           gh release upload production release.txt release.txt.sig --clobber
+      # Longer than MAX_AGE_SECONDS in kuis-update plus one update, so the VM never starts a release after this gives up.
       - name: Wait until the server runs this version
         run: deploy/wait-for-version.sh "$API/version" "$COMMIT" 600
       - name: Release the front end

@@ -52,12 +52,12 @@ release() {
 update() { ./kuis-update >"$t/log" 2>&1; }
 # expect <what> <ok|fail> <digit that must be running>
 expect() {
-  local result=ok now
+  local result=ok answer
   update || result=fail
-  now=$(curl -fsS --max-time 3 http://127.0.0.1:3199/version 2>/dev/null | grep -o '[0-9a-f]\{40\}' || echo none)
-  if [ "$result" != "$2" ] || [ "$now" != "$( [ "$3" = none ] && echo none || commit "$3")" ] ||
+  answer=$(curl -fsS --max-time 3 http://127.0.0.1:3199/version 2>/dev/null | grep -o '[0-9a-f]\{40\}' || echo none)
+  if [ "$result" != "$2" ] || [ "$answer" != "$( [ "$3" = none ] && echo none || commit "$3")" ] ||
     docker container inspect "$name-previous" >/dev/null 2>&1; then
-    echo "FAILED: $1 ($result, running $now)"
+    echo "FAILED: $1 ($result, running $answer)"
     cat "$t/log"
     exit 1
   fi
@@ -67,27 +67,30 @@ expect() {
 serve="trap 'exit 0' TERM; httpd -f -p 3109 -h /www & wait"
 build 1 "$serve"; build 2 "$serve"; build 3 'echo broken; exit 1'; build 4 "$serve"
 
+now=$(date +%s)
 expect 'no release yet' fail none
-release 3 1000000001
+release 1 $((now - 1000))
+expect 'a release that was approved long ago is not started' fail none
+release 3 $((now + 1))
 expect 'a broken first release leaves nothing behind' fail none
-release 1 1000000002
+release 1 $((now + 2))
 expect 'the first good release starts' ok 1
 container=$(docker inspect -f '{{.Id}}' "$name")
 expect 'nothing happens without a new release' ok 1
 [ "$container" = "$(docker inspect -f '{{.Id}}' "$name")" ] || { echo 'FAILED: it restarted for nothing'; exit 1; }
 
-release 2 1000000003 "$t/other-key"
+release 2 $((now + 3)) "$t/other-key"
 expect 'a release signed by someone else is refused' fail 1
-release 2 1000000003
+release 2 $((now + 3))
 sed -i "s/^commit=.*/commit=$(commit 4)/" "$t/release/release.txt"
 expect 'a changed release is refused' fail 1
-release 2 1000000003 "$t/key" "localhost:5051/other@${digest[2]#*@}"
+release 2 $((now + 3)) "$t/key" "localhost:5051/other@${digest[2]#*@}"
 expect 'another image is refused' fail 1
-release 2 1000000003 "$t/key" "$image@sha256:$(printf 0%.0s {1..64})"
+release 2 $((now + 3)) "$t/key" "$image@sha256:$(printf 0%.0s {1..64})"
 expect 'an image that cannot be fetched changes nothing' fail 1
 
 mv "$t/conf/server.env" "$t/conf/server.env.off"; touch "$t/conf/server.env"
-release 2 1000000003
+release 2 $((now + 3))
 expect 'without a database address nothing starts' fail 1
 mv "$t/conf/server.env.off" "$t/conf/server.env"
 since=$(date +%s)
@@ -96,15 +99,23 @@ order=$(docker events --since "$since" --until "$(date +%s)" --filter type=conta
   --format '{{.Action}} {{index .Actor.Attributes "kuis.commit"}}')
 [ "$(head -2 <<<"$order")" = "die $(commit 1)"$'\n'"start $(commit 2)" ] || { echo "FAILED: two servers ran at once: $order"; exit 1; }
 
-release 3 1000000004
+release 3 $((now + 4))
 expect 'a broken release goes back to the previous server' fail 2
 expect 'a broken release is not tried again' ok 2
-release 1 1000000003
+release 1 $((now + 3))
 expect 'an older release is ignored' ok 2
 
 docker rename "$name" "$name-previous"
 docker stop -t 1 "$name-previous" >/dev/null
 expect 'an update that stopped halfway is undone' ok 2
-release 4 1000000005
+release 4 $((now + 5))
 expect 'and the next release works' ok 4
+container=$(docker inspect -f '{{.Id}}' "$name")
+release 4 $((now + 6))
+expect 'the same release again does not interrupt the server' ok 4
+[ "$container" = "$(docker inspect -f '{{.Id}}' "$name")" ] || { echo 'FAILED: it restarted'; exit 1; }
+echo 'NEW_SETTING=1' >>"$t/conf/server.env"
+release 4 $((now + 7))
+expect 'unless the settings changed' ok 4
+grep -q NEW_SETTING=1 <<<"$(docker inspect -f '{{.Config.Env}}' "$name")" || { echo 'FAILED: old settings'; exit 1; }
 echo 'All passed.'
