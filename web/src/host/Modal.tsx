@@ -26,7 +26,8 @@ export function Modal({ label, alert, onClose, children }: { label: string; aler
       onClose={(event) => {
         // The browser closes it on a second Escape without asking. Open it again and let the parent decide.
         event.stopPropagation();
-        ref.current?.showModal();
+        if (!ref.current || ref.current.open) return; // closed by the effect above
+        ref.current.showModal();
         onClose();
       }}
       className="m-auto w-[min(32rem,90vw)] overscroll-contain rounded-3xl bg-tile p-7 text-ink shadow-xl"
