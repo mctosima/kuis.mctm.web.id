@@ -129,6 +129,17 @@ if [ "$running" = "$IMAGE$digest $settings" ] && healthy; then
   exit 0
 fi
 
+# Each server gets its own copy of the certificate, so going back also brings the old one back.
+# It is written before anything stops, and is never half there.
+certificate=()
+if [ -f "$conf/supabase-ca.crt" ]; then
+  copy=$state/ca-$settings.crt
+  install -m 644 "$conf/supabase-ca.crt" "$copy.new"
+  sync "$copy.new"
+  mv "$copy.new" "$copy"
+  certificate=(-v "$copy:/supabase-ca.crt:ro")
+fi
+
 echo "Starting $commit."
 handle
 cp "$work/release.txt" "$state/pending"
@@ -137,12 +148,6 @@ cp "$work/release.txt" "$state/pending"
 if exists "$NAME"; then
   docker rename "$NAME" "$previous"
   docker stop -t 20 "$previous" >/dev/null
-fi
-# Each server gets its own copy of the certificate, so going back also brings the old one back.
-certificate=()
-if [ -f "$conf/supabase-ca.crt" ]; then
-  install -m 644 "$conf/supabase-ca.crt" "$state/ca-$settings.crt"
-  certificate=(-v "$state/ca-$settings.crt:/supabase-ca.crt:ro")
 fi
 docker run -d --name "$NAME" --label "kuis.commit=$commit" --label "kuis.settings=$settings" --restart unless-stopped \
   --env-file "$conf/server.env" "${certificate[@]}" -p "127.0.0.1:$PORT:3109" \
