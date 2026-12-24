@@ -96,7 +96,7 @@ development and tests keep games in memory only.
 - **After a restart** the server reads all unfinished games, and those that finished in the last 30 minutes, before it accepts connections. Otherwise
   phones would be told that their game is gone and forget their seat. A game that was being played is `paused`; the waiting room and the final screen
   simply come back. A choice without a confidence level is not saved, so that player answers again. A game that cannot be read is skipped and logged.
-- A game in which nothing happened for 30 minutes before the restart is finished instead, with its scores.
+- A game in which nothing happened for 6 hours is finished instead, with its scores.
 - **Only one server per database.** Two would both continue the same games, so stop the old one before starting the new one.
 - Connect through the session pooler. The direct address is IPv6 only, which GitHub Actions cannot reach.
 - **Free plan:** 500 MB, no automatic backups, and a project is paused after about a week with little activity. The nightly backup (K-041)

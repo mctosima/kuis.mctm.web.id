@@ -39,6 +39,7 @@ export const id = {
     kicked: 'Pengajar mengeluarkanmu dari kuis ini.',
     replaced: 'Kuis ini dibuka di jendela lain.',
     ended: 'Kuis ini sudah ditutup.',
+    cancelled: 'Pengajar menutup ruang ini. Kuisnya batal.',
   } as Record<string, string>,
   reopen: 'Lanjutkan di sini',
   reconnecting: 'Koneksi terputus. Menyambung lagi…',

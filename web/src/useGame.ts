@@ -11,7 +11,7 @@ export interface Stopped {
 
 // The server sends a beat every 10 seconds; longer silence means a dead link.
 const SILENCE_MS = 25_000;
-const FINAL = ['kicked', 'replaced', 'ended'];
+const FINAL = ['kicked', 'replaced', 'ended', 'cancelled'];
 
 /** Keeps one browser attached to a game and reconnects until told to stop. */
 export function useGame(hello: Hello | null, onJoined?: (code: string, token: string) => void) {
@@ -55,6 +55,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
         if (ws !== mine) return;
         heard = performance.now();
         const m = JSON.parse(event.data);
+        if (m.join_url) setJoinUrl(m.join_url);
         const until = m.remaining_ms == null ? null : performance.now() + m.remaining_ms;
         if (m.type === 'state') {
           retry = 0;
@@ -64,8 +65,6 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
           setState(m);
         } else if (m.type === 'beat' && m.phase_id === phaseId) {
           setDeadline(until);
-        } else if (m.type === 'address') {
-          setJoinUrl(m.join_url);
         } else if (m.type === 'joined') {
           // From here on, reconnect as the same player.
           current = { type: 'join', code: m.code, token: m.token };

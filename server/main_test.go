@@ -15,7 +15,7 @@ import (
 )
 
 func testServer(t *testing.T) *httptest.Server {
-	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", port: "0"}
+	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", publicURL: "http://join.test", port: "0"}
 	srv := httptest.NewServer(s.routes(t.TempDir()))
 	t.Cleanup(srv.Close)
 	return srv
@@ -80,7 +80,7 @@ func TestSocketRoundTrip(t *testing.T) {
 	}
 	host := dial(`{"type":"host","code":"` + g.Code + `","token":"` + g.Token + `"}`)
 	expect(host, `"phase":"lobby"`)
-	expect(host, `"join_url":"http`)
+	expect(host, `"join_url":"http://join.test"`)
 	ani := dial(`{"type":"join","code":"` + g.Code + `","name":"Ani"}`)
 	expect(ani, `"type":"joined"`)
 	expect(ani, `"phase":"lobby"`)

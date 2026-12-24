@@ -125,10 +125,7 @@ export function ControlBar({ state, send, onNew }: Props) {
           body={t.closeRoomBody}
           action={t.closeRoom}
           onClose={() => setDialog(null)}
-          onConfirm={() => {
-            send({ type: 'end' });
-            onNew(); // nothing was played, so there is no final screen to show
-          }}
+          onConfirm={() => send({ type: 'end' })}
         />
       )}
       {dialog === 'end' && state.phase !== 'lobby' && (

@@ -5,6 +5,7 @@ import (
 	crand "crypto/rand"
 	"crypto/subtle"
 	"fmt"
+	"maps"
 	"math/big"
 	"slices"
 	"strings"
@@ -19,13 +20,14 @@ type Limits struct {
 	SeatHold       time.Duration // how long a disconnected player keeps a seat
 	HostHold       time.Duration // how long a game waits for its teacher
 	KeepFinished   time.Duration
+	ResumeWithin   time.Duration // how old a game may be to continue after a restart
 	ReconnectGrace time.Duration
 	MaxNameLength  int
 }
 
 var DefaultLimits = Limits{
 	MaxPlayers: 120, SeatHold: 5 * time.Minute, HostHold: 30 * time.Minute,
-	KeepFinished: 30 * time.Minute, ReconnectGrace: 8 * time.Second, MaxNameLength: 20,
+	KeepFinished: 30 * time.Minute, ResumeWithin: 6 * time.Hour, ReconnectGrace: 8 * time.Second, MaxNameLength: 20,
 }
 
 // Message is anything a browser sends.
@@ -259,6 +261,10 @@ func (h *Hub) Handle(s *Session, m Message) {
 	defer h.mu.Unlock()
 	now := h.now()
 	if s.player == nil {
+		if s.g.host == s.conn && s.g.phase == lobby && m.Type == "end" {
+			h.cancel(s.g, now)
+			return
+		}
 		if s.g.host == s.conn && s.g.command(m, now) {
 			s.g.recordProgress()
 			s.g.broadcast(now)
@@ -273,6 +279,19 @@ func (h *Hub) Handle(s *Session, m Message) {
 	}
 	// Always answer, so a rejected click falls back to the server's state.
 	s.conn.Send(s.g.playerState(s.player, now))
+}
+
+// cancel closes a waiting room. Nothing was played, so nobody gets a final screen.
+func (h *Hub) cancel(g *Game, now time.Time) {
+	g.finish(now)
+	g.recordProgress()
+	for _, p := range g.players {
+		if p.conn != nil {
+			p.conn.Close("cancelled")
+		}
+	}
+	g.host.Close("cancelled")
+	delete(h.games, g.code)
 }
 
 // Leave is called when a connection is gone.
@@ -317,7 +336,8 @@ func (h *Hub) Tick() {
 }
 
 // Beat resends the clock, so browsers can correct drift and notice dead links.
-func (h *Hub) Beat() {
+// Laptops also get the address for players, unless it is empty (unknown).
+func (h *Hub) Beat(joinURL string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.now()
@@ -329,6 +349,10 @@ func (h *Hub) Beat() {
 			}
 		}
 		if g.host != nil {
+			beat := maps.Clone(beat) // the phones' copy is already on its way
+			if joinURL != "" {
+				beat["join_url"] = joinURL
+			}
 			g.host.Send(beat)
 		}
 	}

@@ -48,8 +48,8 @@ type SavedGame struct {
 	Settings      settings.Values // resolved when the game was opened
 	Items         []ItemRecord
 	Progress      ProgressRecord
-	FinishedAt    time.Time // zero while the game runs
-	LastActive    time.Time // the last button, player, or answer that was stored
+	FinishedAt    time.Time     // zero while the game runs
+	Idle          time.Duration // since the last button, player, or answer that was stored
 	Players       []PlayerRecord
 	Answers       []AnswerRecord // Points is not filled; the game computes them
 }

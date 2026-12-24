@@ -11,7 +11,7 @@ import (
 )
 
 // Restore opens the recorded games again after a restart and returns how many.
-// A game that was left longer ago than a teacher may be away is finished instead.
+// A game that was left long ago is finished first, so that its scores are kept.
 // Call it before browsers can connect.
 func (h *Hub) Restore(ctx context.Context) (int, error) {
 	if h.rec == nil {
@@ -27,15 +27,6 @@ func (h *Hub) Restore(ctx context.Context) (int, error) {
 	n := 0
 	for _, s := range saved {
 		g, err := restoreGame(s, h.now())
-		if err == nil && g.phase != finished && h.now().Sub(s.LastActive) >= h.limits.HostHold {
-			h.keepRecording(g)
-			g.finish(h.now())
-			g.recordProgress()
-			continue
-		}
-		if err == nil && h.games[s.Code] != nil {
-			err = fmt.Errorf("a newer game uses its code")
-		}
 		if err != nil {
 			log.Printf("game %d is not opened again: %v", s.ID, err)
 			continue
@@ -43,6 +34,16 @@ func (h *Hub) Restore(ctx context.Context) (int, error) {
 		h.keepRecording(g)
 		if g.phase == finished {
 			g.recordScores() // the restart may have come first
+		} else if s.Idle >= h.limits.ResumeWithin {
+			g.finish(h.now())
+			g.recordProgress()
+		}
+		if g.phase == finished && !g.played() {
+			continue // a waiting room that was closed has nothing to show
+		}
+		if h.games[s.Code] != nil {
+			log.Printf("game %d is not opened again: a newer game uses its code", s.ID)
+			continue
 		}
 		h.games[s.Code] = g
 		n++
@@ -91,7 +92,7 @@ func restoreGame(s SavedGame, now time.Time) (*Game, error) {
 	}
 	players := map[string]*player{}
 	for _, rec := range s.Players {
-		p := &player{id: rec.ID, tokenHash: rec.TokenHash, name: rec.Name, lastSeen: s.LastActive, missing: true, orders: map[*item][]int{}}
+		p := &player{id: rec.ID, tokenHash: rec.TokenHash, name: rec.Name, lastSeen: now, missing: true, orders: map[*item][]int{}}
 		players[p.id] = p
 		g.players = append(g.players, p)
 	}
@@ -101,6 +102,10 @@ func restoreGame(s SavedGame, now time.Time) (*Game, error) {
 		}
 	}
 	return g, g.pause()
+}
+
+func (g *Game) played() bool {
+	return slices.ContainsFunc(g.items, func(it *item) bool { return len(it.rounds) > 0 })
 }
 
 func isOrder(order []int, n int) bool {

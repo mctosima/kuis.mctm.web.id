@@ -64,7 +64,7 @@ func main() {
 	}()
 	go func() {
 		for range time.Tick(10 * time.Second) {
-			s.hub.Beat()
+			s.hub.Beat(s.address())
 		}
 	}()
 	srv := &http.Server{Addr: *addr, Handler: s.routes(*web), ReadHeaderTimeout: 5 * time.Second}
@@ -213,12 +213,20 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) joinURL() string {
+	if address := s.address(); address != "" {
+		return address
+	}
+	return "http://localhost:" + s.port
+}
+
+// address is where phones can join, or empty while there is no network.
+func (s *server) address() string {
 	if s.publicURL != "" {
 		return s.publicURL
 	}
 	ip, err := wifiAddress()
 	if err != nil {
-		return "http://localhost:" + s.port
+		return ""
 	}
 	return fmt.Sprintf("http://%s:%s", ip, s.port)
 }
