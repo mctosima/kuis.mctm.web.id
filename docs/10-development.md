@@ -37,6 +37,29 @@ A PR is ready when:
 - [ ] `docs/`, [`README.md`](../README.md), [`BACKLOG.md`](BACKLOG.md), and [`CHANGELOG.md`](CHANGELOG.md) match the change.
 - [ ] No keys, private addresses, or student data are included.
 
+## Working in the cloud
+
+This repo can also be used from a Claude project or Claude Code on the web. Those sessions start from a fresh clone.
+
+| Topic | On Martin's Mac | In the cloud |
+|---|---|---|
+| Skills | `.claude/skills/` | The same files, because they are in the repo |
+| Rules | `CLAUDE.md` and Martin's personal rules | `CLAUDE.md` only, so every rule that matters must be in this repo |
+| Private notes | `CLAUDE.local.md` | Not available. Ask Martin, and never guess or commit the values |
+| Opening a PR | Martin runs the `!` command | The agent works on a branch, and Martin presses **Create PR** |
+| Showing mockups, pages, and reports | On `localhost`, bound to `127.0.0.1` | As images (screenshot, PNG, JPEG) or a PDF. Never as an online artifact, in either place |
+| Setup | Already installed | Run `npm ci` in `web/`; Go downloads its modules by itself |
+| Testing on real phones | Same Wi-Fi | Not possible. Say so in the PR |
+
+Hooks do not run in Claude projects, so do not depend on them.
+
+| Skill | Use |
+|---|---|
+| `/verify` | Prove that a change works, always before a PR |
+| `/kirim` | Take a change from commit to PR, merge, and release |
+| `/handover` | Move to a new session with a ready opening message |
+| `baseline-ui`, `fixing-accessibility`, `fixing-motion-performance`, `fixing-metadata` | UI rules from [ibelick/skills](https://github.com/ibelick/skills) (MIT). This project's own design direction wins when they conflict |
+
 ## Versions
 
 - Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a new phase raises the middle number (0.1 → 0.2) and fixes raise the last.

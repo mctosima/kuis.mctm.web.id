@@ -25,6 +25,10 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 - **Never commit to `main`.** One branch and one PR for each small feature.
 - **Never open or merge a PR yourself.** Push nothing first: give Martin one `!` command that pushes the branch and opens the PR, with the
   text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass.
+- **In the cloud** (Claude project or web), Martin presses **Create PR** instead of running a `!` command, and `CLAUDE.local.md` is not available:
+  [differences](docs/10-development.md#working-in-the-cloud).
+- **Never publish online artifacts** (claude.ai pages, docs, or designs). On the Mac, show mockups and pages on `localhost`. In the cloud, show
+  them as images (screenshot, PNG, JPEG) or a PDF.
 - **Run `/verify` before giving a PR command,** and say in the PR what was tried. Changes to docs only can skip it.
 - **Collect several merged PRs for each build and deploy,** except for urgent fixes.
 - **New ideas go to the backlog first,** not into the current PR. Update its statuses in the same PR as the work.
