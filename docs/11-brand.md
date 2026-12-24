@@ -1,0 +1,54 @@
+# Khuizzz brand
+
+Chosen by Martin on 2026-12-24 from three directions, four typefaces, and four layouts. The app still looks like the prototype until K-005 and
+K-006 in the [backlog](BACKLOG.md).
+
+**Idea:** a speech bubble wearing a cowboy hat, at dusk in the desert. The bubble stands for the class discussion, which is what makes this quiz different.
+No guns, alcohol, or gambling images, because schools use it.
+
+## Files
+
+| File | Use |
+|---|---|
+| [`logo.svg`](../design/brand/logo.svg) | Main logo, on the orange sky or another mid-tone color |
+| [`logo-on-light.svg`](../design/brand/logo-on-light.svg) | On white or another light background |
+| [`icon.svg`](../design/brand/icon.svg) | App icon and browser tab, readable down to 16 px |
+| [`intro.html`](../design/brand/intro.html) | Working prototype of the intro. Open it through a local server; `?t=3` freezes it at 3 seconds |
+
+## Rules
+
+- **Name:** Alfa Slab One (SIL Open Font License), only for the name Khuizzz. In the logo files it is already outlines, so no font has to load.
+- **All other text:** the system font, with Inter elsewhere, so phones still feel like an app.
+- **Placement:** the name always sits inside the bubble, with the hat centered on top. The tagline goes below, outside the bubble.
+- **Tagline:** "The smartest draw in the West.", always in English.
+- **Where the theme appears:** the desert scene is for joining, the lobby, the leaderboard, and the final result. Question, answer, confidence, and
+  discussion screens use only the colors and stay plain.
+
+## Colors
+
+Scene and logo:
+
+| Sky | Sun | Far mesa | Middle ground | Near ground | Cactus | Hat and name | Bubble | Hat band | Icon |
+|---|---|---|---|---|---|---|---|---|---|
+| `#f08a2c` | `#ffd27a` | `#b3431a` | `#7a2a14` | `#4b1a0f` | `#2d0f09` | `#3b130a` | `#fff3df` | `#ffb84d` | `#e2701d` |
+
+Interface, using the names in `web/src/index.css`:
+
+| | `surface` | `tile` | `ink` | `mute` | `line` | `accent` | `good` | `bad` | Text on accent |
+|---|---|---|---|---|---|---|---|---|---|
+| Light | `#f5eeea` | `#ffffff` | `#2c1710` | `#6a5148` | `#dccbc2` | `#8a3f00` | `#1a7533` | `#c1221a` | `#ffffff` |
+| Dark | `#1a0f0b` | `#2f1d16` | `#ffffff` | `#c9b3a9` | `#543a2f` | `#ffb35c` | `#45d468` | `#ff7a70` | `#1a0f0b` |
+
+- Text has a contrast of at least 4.5:1 on `surface` and `tile`, and so does the text on `accent` buttons.
+- Green and red mean only right and wrong. The accent is close to red, so a wrong answer always has an icon and a word too.
+  The red pixel heart in the intro is the one exception.
+
+## Intro
+
+The sun rises, a tumbleweed knocks the letters out of the sand, the bubble lifts them, and a thrown hat lands on top. Then the tagline appears, followed by
+"built with AI and ♥ by MCT", with the heart and MCT built from pixels. It lasts about 7 seconds and ends on the join form.
+
+- It plays **once a day on each device**, and only when someone opens the address directly. Players who scan the QR code go straight to the form.
+- "Lewati", a tap, or Escape skips it. With reduced motion, it does not play.
+- It has no host setting, because the app does not know the host when the page opens.
+- The join form must never wait for it: if the intro fails, the form simply appears.
