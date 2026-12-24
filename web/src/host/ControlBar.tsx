@@ -26,6 +26,8 @@ function mainAction(state: GameState): { type: string; label: string } | null {
       return host.suggest_discuss ? { type: 'discuss', label: t.discuss } : { type: 'reveal', label: t.reveal };
     case 'discussion':
       return { type: 'revote', label: t.revote };
+    case 'paused':
+      return { type: 'resume', label: t.resume };
     case 'result':
       return { type: 'next', label: host.last ? t.finish : t.next };
     default:
@@ -91,7 +93,7 @@ export function ControlBar({ state, send, onNew }: Props) {
                 </HostButton>
               )}
               {timed && <HostButton onClick={() => send({ type: 'add_time' })}>{t.addTime(host.add_time_step)}</HostButton>}
-              {state.warmup && <HostButton onClick={() => send({ type: 'skip_warmup' })}>{t.skipWarmup}</HostButton>}
+              {state.warmup && state.phase !== 'paused' && <HostButton onClick={() => send({ type: 'skip_warmup' })}>{t.skipWarmup}</HostButton>}
               {state.phase === 'closed' && host.suggest_discuss && <HostButton onClick={() => send({ type: 'reveal' })}>{t.reveal}</HostButton>}
               {host.can_discuss && !host.suggest_discuss && <HostButton onClick={() => send({ type: 'discuss' })}>{t.discuss}</HostButton>}
               {main && (

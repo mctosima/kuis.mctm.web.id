@@ -6,6 +6,7 @@ import { ControlBar } from './ControlBar';
 import { Finish } from './Finish';
 import { HostButton } from './HostButton';
 import { Lobby } from './Lobby';
+import { Paused } from './Paused';
 import { Setup } from './Setup';
 import { Stage } from './Stage';
 
@@ -53,6 +54,8 @@ export default function HostApp() {
           <Lobby state={state} joinUrl={room.joinUrl} />
         ) : state.phase === 'finished' ? (
           <Finish state={state} />
+        ) : state.phase === 'paused' ? (
+          <Paused state={state} />
         ) : (
           <Stage state={state} deadline={deadline} />
         )}

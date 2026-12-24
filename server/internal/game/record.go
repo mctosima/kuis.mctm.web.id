@@ -8,11 +8,14 @@ import (
 	"kuis/internal/settings"
 )
 
-// Recorder keeps a copy of every game outside this process. Only CreateGame may
-// wait. The other methods are called while the hub is locked, so they must only
+// Recorder keeps a copy of every game outside this process. Only CreateGame and
+// LoadGames may wait. The other methods are called while the hub is locked, so they must only
 // queue the work; what they are told about one player is stored in that order.
 type Recorder interface {
 	CreateGame(ctx context.Context, g GameRecord) (id int64, err error)
+	// LoadGames returns the games that have not finished, or only after the given
+	// time, oldest first.
+	LoadGames(ctx context.Context, finishedAfter time.Time) ([]SavedGame, error)
 	AddPlayer(game int64, p PlayerRecord)
 	RemovePlayer(game int64, player string)
 	// AddAnswer calls saved, from another goroutine, once the answer is stored.
@@ -34,6 +37,20 @@ type ItemRecord struct {
 	Question settings.Question `json:"question"`
 	Warmup   bool              `json:"warmup"`
 	Order    []int             `json:"order"` // display position -> option index
+}
+
+// SavedGame is everything that is known about a game after a restart.
+type SavedGame struct {
+	ID            int64
+	Title         string
+	Code          string
+	HostTokenHash []byte
+	Settings      settings.Values // resolved when the game was opened
+	Items         []ItemRecord
+	Progress      ProgressRecord
+	FinishedAt    time.Time // zero while the game runs
+	Players       []PlayerRecord
+	Answers       []AnswerRecord // Points is not filled; the game computes them
 }
 
 type PlayerRecord struct {
@@ -76,7 +93,7 @@ func hash(token string) []byte {
 }
 
 func (g *Game) record(quiz Quiz) GameRecord {
-	r := GameRecord{Quiz: quiz, Code: g.code, HostTokenHash: hash(g.hostToken), Rules: g.rules}
+	r := GameRecord{Quiz: quiz, Code: g.code, HostTokenHash: g.hostTokenHash, Rules: g.rules}
 	for _, it := range g.items {
 		r.Items = append(r.Items, ItemRecord{Question: it.q, Warmup: it.warmup, Order: it.order})
 	}
@@ -106,8 +123,12 @@ func (g *Game) recordProgress() {
 	if g.rec == nil {
 		return
 	}
+	at := g.phase
+	if at == paused {
+		at = g.resumeTo // the pause itself is not progress: a second restart pauses again
+	}
 	r := ProgressRecord{
-		Phase: string(g.phase), Item: g.at, Locked: g.locked, Finished: g.phase == finished,
+		Phase: string(at), Item: g.at, Locked: g.locked, Finished: g.phase == finished,
 		Items: make([]ItemProgress, len(g.items)),
 	}
 	for i, it := range g.items {

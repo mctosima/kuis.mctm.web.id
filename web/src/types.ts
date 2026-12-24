@@ -1,6 +1,6 @@
 // Mirrors server/internal/game/view.go.
 
-export type Phase = 'lobby' | 'question' | 'closed' | 'discussion' | 'revote' | 'result' | 'finished';
+export type Phase = 'lobby' | 'question' | 'closed' | 'discussion' | 'revote' | 'result' | 'finished' | 'paused';
 
 export interface Level {
   label: string;

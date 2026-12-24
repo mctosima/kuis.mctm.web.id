@@ -28,6 +28,7 @@ export function Play({ state, deadline, send }: Props) {
         <Clock deadline={state.phase === 'result' ? null : deadline} className="text-2xl text-ink" />
       </header>
       {(state.phase === 'question' || state.phase === 'revote') && <Answer state={state} send={send} />}
+      {state.phase === 'paused' && <Paused />}
       {state.phase === 'closed' && <Closed state={state} />}
       {state.phase === 'discussion' && <Discussion state={state} />}
       {state.phase === 'result' && <Result state={state} />}
@@ -167,6 +168,17 @@ function Closed({ state }: { state: GameState }) {
       </h1>
       <OwnAnswer state={state} label={t.yourAnswer} />
       <p className="text-lg text-mute">{t.lookUp}</p>
+    </Centered>
+  );
+}
+
+function Paused() {
+  return (
+    <Centered>
+      <h1 role="status" className="text-3xl font-bold text-balance">
+        {id.paused}
+      </h1>
+      <p className="text-lg text-pretty">{t.paused}</p>
     </Centered>
   );
 }

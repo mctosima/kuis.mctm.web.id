@@ -95,13 +95,17 @@ func (h *Hub) Create(ctx context.Context, q Quiz) (code, token string, err error
 		if g.id, err = h.rec.CreateGame(ctx, g.record(q)); err != nil {
 			return "", "", err
 		}
-		g.rec = h.rec
-		g.onSaved = func(p *player, a *answer) { h.saved(g, p, a) }
+		h.keepRecording(g)
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.games[code] = g
 	return code, token, nil
+}
+
+func (h *Hub) keepRecording(g *Game) {
+	g.rec = h.rec
+	g.onSaved = func(p *player, a *answer) { h.saved(g, p, a) }
 }
 
 func (h *Hub) reserveCode() (string, error) {
@@ -141,7 +145,7 @@ func (h *Hub) Host(m Message, c Conn) (*Session, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	g := h.games[m.Code]
-	if g == nil || subtle.ConstantTimeCompare([]byte(g.hostToken), []byte(m.Token)) != 1 {
+	if g == nil || subtle.ConstantTimeCompare(g.hostTokenHash, hash(m.Token)) != 1 {
 		return nil, ErrExpired
 	}
 	if g.host != nil {
@@ -165,9 +169,11 @@ func (h *Hub) Join(m Message, c Conn) (*Session, error) {
 		return nil, ErrNotFound
 	}
 	var p *player
-	if m.Token != "" {
+	token := m.Token
+	if token != "" {
+		known := hash(token)
 		for _, q := range g.players {
-			if subtle.ConstantTimeCompare([]byte(q.token), []byte(m.Token)) == 1 {
+			if subtle.ConstantTimeCompare(q.tokenHash, known) == 1 {
 				p = q
 			}
 		}
@@ -185,14 +191,15 @@ func (h *Hub) Join(m Message, c Conn) (*Session, error) {
 		if err != nil {
 			return nil, err
 		}
-		p = &player{id: crand.Text()[:10], token: crand.Text(), name: name, orders: map[*item][]int{}}
+		token = crand.Text()
+		p = &player{id: crand.Text()[:10], tokenHash: hash(token), name: name, orders: map[*item][]int{}}
 		g.players = append(g.players, p)
 		if g.rec != nil {
-			g.rec.AddPlayer(g.id, PlayerRecord{ID: p.id, TokenHash: hash(p.token), Name: p.name})
+			g.rec.AddPlayer(g.id, PlayerRecord{ID: p.id, TokenHash: p.tokenHash, Name: p.name})
 		}
 	}
 	p.conn = c
-	c.Send(map[string]string{"type": "joined", "code": g.code, "token": p.token})
+	c.Send(map[string]string{"type": "joined", "code": g.code, "token": token})
 	c.Send(g.playerState(p, now))
 	g.sendHost(now)
 	return &Session{g: g, player: p, conn: c}, nil

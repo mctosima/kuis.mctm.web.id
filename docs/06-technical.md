@@ -58,6 +58,8 @@ lobby -> question -> closed -> result -> next question ... -> finished
               discussion -> revote
 
 bluff question: write_bluffs -> guess -> result
+
+after a restart: paused -> the state it was in
 ```
 
 - The warm-up is the first question with a `warmup` flag, not a separate state. It is never scored.
@@ -68,7 +70,7 @@ bluff question: write_bluffs -> guess -> result
 | Direction | Messages |
 |---|---|
 | Phone to server | `join`, `answer` (without `level` it is a draft that counts if time runs out), `bluff` |
-| Laptop to server | `start`, `close`, `add_time`, `discuss`, `revote`, `reveal`, `next`, `skip_warmup`, `hide_bluff`, `lock`, `kick`, `end` |
+| Laptop to server | `start`, `close`, `add_time`, `discuss`, `revote`, `reveal`, `next`, `resume`, `skip_warmup`, `hide_bluff`, `lock`, `kick`, `end` |
 | Server to clients | `joined` (reconnect token), `state` (full snapshot after every change), `beat` (clock, every 10 seconds), `error` |
 
 ## Configuration
@@ -90,6 +92,10 @@ development and tests keep games in memory only.
   connections, and are retried until they succeed. A write that fails is retried alone, so it holds up its group for at most 3 seconds. A phone shows "Menyimpan…" until its answer is stored, then "Jawaban terkunci".
 - When the database is down, a running game continues and is saved afterwards, but a new game cannot be opened. If the server itself stops
   during that time, answers that still say "Menyimpan" are lost. A normal stop first waits up to 8 seconds for the queue.
+- **After a restart** the server reads all unfinished games, and those that finished in the last 30 minutes, before it accepts connections. Otherwise
+  phones would be told that their game is gone and forget their seat. A game that was being played is `paused`; the waiting room and the final screen
+  simply come back. A choice without a confidence level is not saved, so that player answers again. A game that cannot be read is skipped and logged.
+- **Only one server per database.** Two would both continue the same games, so stop the old one before starting the new one.
 - Connect through the session pooler. The direct address is IPv6 only, which GitHub Actions cannot reach.
 - **Free plan:** 500 MB, no automatic backups, and a project is paused after about a week with little activity. The nightly backup (K-041)
   therefore matters more, and also keeps the project active.

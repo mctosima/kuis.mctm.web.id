@@ -12,7 +12,8 @@ import (
 type fakeRecorder struct {
 	err      error
 	game     GameRecord
-	players  []string
+	players  []PlayerRecord
+	others   []SavedGame // more games that LoadGames returns
 	removed  []string
 	answers  []AnswerRecord
 	pending  []func()
@@ -24,7 +25,7 @@ func (r *fakeRecorder) CreateGame(_ context.Context, g GameRecord) (int64, error
 	r.game = g
 	return 7, r.err
 }
-func (r *fakeRecorder) AddPlayer(_ int64, p PlayerRecord)     { r.players = append(r.players, p.Name) }
+func (r *fakeRecorder) AddPlayer(_ int64, p PlayerRecord)     { r.players = append(r.players, p) }
 func (r *fakeRecorder) RemovePlayer(_ int64, player string)   { r.removed = append(r.removed, player) }
 func (r *fakeRecorder) SetScore(_ int64, _ string, score int) { r.scores = append(r.scores, score) }
 func (r *fakeRecorder) SetProgress(_ int64, p ProgressRecord) { r.progress = p }

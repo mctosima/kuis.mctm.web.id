@@ -400,6 +400,89 @@ func (s *Store) CreateGame(ctx context.Context, g game.GameRecord) (int64, error
 	return id, err
 }
 
+// LoadGames reads all games that can still be opened, with their players and
+// answers, as they were at one moment.
+func (s *Store) LoadGames(ctx context.Context, finishedAfter time.Time) (list []game.SavedGame, err error) {
+	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err = pgx.BeginTxFunc(ctx, s.pool, snapshot, func(tx pgx.Tx) error {
+		list, err = loadGames(ctx, tx, finishedAfter)
+		return err
+	})
+	return list, err
+}
+
+func loadGames(ctx context.Context, tx pgx.Tx, finishedAfter time.Time) ([]game.SavedGame, error) {
+	rows, err := tx.Query(ctx, `
+		select id, title, code, host_token_hash, settings, items, phase, item, locked, progress, finished_at
+		from kuis.games where finished_at is null or finished_at > $1 order by id`, finishedAfter)
+	if err != nil {
+		return nil, err
+	}
+	var ids []int64
+	games := map[int64]*game.SavedGame{}
+	for rows.Next() {
+		var g game.SavedGame
+		var values, items, progress []byte
+		var finishedAt *time.Time
+		if err := rows.Scan(&g.ID, &g.Title, &g.Code, &g.HostTokenHash, &values, &items,
+			&g.Progress.Phase, &g.Progress.Item, &g.Progress.Locked, &progress, &finishedAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if finishedAt != nil {
+			g.FinishedAt, g.Progress.Finished = *finishedAt, true
+		}
+		// One unreadable game must not keep the server from starting.
+		if err := errors.Join(json.Unmarshal(values, &g.Settings), json.Unmarshal(items, &g.Items),
+			json.Unmarshal(progress, &g.Progress.Items)); err != nil {
+			log.Printf("database: game %d cannot be read: %v", g.ID, err)
+			continue
+		}
+		ids = append(ids, g.ID)
+		games[g.ID] = &g
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	rows, err = tx.Query(ctx, `
+		select game_id, id, token_hash, name from kuis.players where game_id = any($1) order by joined_at, id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	var id int64
+	var p game.PlayerRecord
+	if _, err := pgx.ForEachRow(rows, []any{&id, &p.ID, &p.TokenHash, &p.Name}, func() error {
+		games[id].Players = append(games[id].Players, p)
+		p = game.PlayerRecord{} // the next row must not write into the same hash
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	rows, err = tx.Query(ctx, `
+		select game_id, player_id, item, round, option, level, took_ms from kuis.answers where game_id = any($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	var a game.AnswerRecord
+	var tookMS int64
+	if _, err := pgx.ForEachRow(rows, []any{&id, &a.PlayerID, &a.Item, &a.Round, &a.Option, &a.Level, &tookMS}, func() error {
+		a.Took = time.Duration(tookMS) * time.Millisecond
+		games[id].Answers = append(games[id].Answers, a)
+		a = game.AnswerRecord{} // the next row must not write into the same level
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	list := make([]game.SavedGame, len(ids))
+	for i, id := range ids {
+		list[i] = *games[id]
+	}
+	return list, nil
+}
+
 // object writes missing settings as {} instead of null.
 func object[M ~map[string]json.RawMessage](m M) ([]byte, error) {
 	if m == nil {
