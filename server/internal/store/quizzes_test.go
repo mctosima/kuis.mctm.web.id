@@ -18,6 +18,9 @@ func TestQuizLibrary(t *testing.T) {
 	}
 	host, other := user("library-a"), user("library-b")
 	librarytest.Run(t, s, host, other)
+	if _, err := db.Exec(t.Context(), `delete from kuis.quizzes where source is null and host_id is null`); err != nil { // left by trying the app
+		t.Fatal(err)
+	}
 	newGame(t, s)                  // stores a quiz file, which belongs to nobody
 	librarytest.Run(t, s, 0, host) // 0 is the computer that runs the server, when login is off
 }

@@ -57,6 +57,10 @@ await dialog.getByRole('button', { name: 'Hapus' }).click(); await dialog.waitFo
 ok((await host.getByRole('link', { name: title }).count()) === 1, 'the deleted quiz is gone and the renamed one is left');
 await host.getByRole('link', { name: title, exact: true }).click();
 await host.getByRole('button', { name: 'Buka ruang tunggu' }).click();
+// Tutup ruang, buka lagi, muat ulang: ruang yang baru harus tetap diingat.
+await host.getByRole('button', { name: 'Tutup ruang' }).click(); await dialog.getByRole('button', { name: 'Tutup ruang' }).click();
+await host.getByRole('button', { name: 'Buka ruang tunggu' }).click(); await host.locator('p.text-8xl').waitFor();
+await host.reload(); await host.locator('p.text-8xl').waitFor(); ok(true, 'a second room survives a reload');
 const code = (await host.locator('p.text-8xl').innerText()).replace(/\D/g, '');
 const names = ['Rani', 'Bima', 'Sari', 'Dimas', 'Putri'], players = [];
 for (const n of names) {

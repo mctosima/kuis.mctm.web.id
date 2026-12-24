@@ -8,6 +8,8 @@ export type Hello =
 
 export interface Stopped {
   reason: string;
+  /** What was stopped. Just after a new hello, this is still the old one. */
+  hello: Hello;
 }
 
 // The server sends a beat every 10 seconds; longer silence means a dead link.
@@ -42,7 +44,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
 
     const stop = (reason: string) => {
       over = true;
-      setStopped({ reason });
+      setStopped({ reason, hello });
     };
 
     const connect = () => {

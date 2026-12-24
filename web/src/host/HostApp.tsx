@@ -25,7 +25,8 @@ export interface Room {
 
 export default function HostApp() {
   const [room, setRoom] = useState(() => saved.get<Room>(KEY));
-  const { state, deadline, joinUrl, lost, stopped, send } = useGame(room);
+  const { state, deadline, joinUrl, lost, stopped: last, send } = useGame(room);
+  const stopped = last?.hello === room ? last : null; // not the end of the room before this one
 
   const gone = stopped !== null && stopped.reason !== 'replaced' && state?.phase !== 'finished';
 
