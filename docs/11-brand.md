@@ -49,6 +49,7 @@ Interface, using the names in `web/src/index.css`:
 
 - Text has a contrast of at least 4.5:1 on `surface` and `tile`, and so does the text on `accent` buttons
   (`on-accent`). `bar` is the background of a button in the control bar while the mouse is over it.
+- Answer letters are `accent` badges, the same on phones and the projector, and so are the last five seconds of a countdown.
 - Green and red mean only right and wrong. The accent is close to red, so a wrong answer always has an icon and a word too.
   The red pixel heart in the intro is the one exception.
 

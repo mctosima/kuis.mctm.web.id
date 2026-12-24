@@ -25,6 +25,16 @@ const watch = (page, who) => {
     if (s.reveal || s.host?.key || s.host?.leaderboard || s.me?.right != null) problems.push(`${who}: answer visible in ${s.phase}: ${payload.slice(0, 300)}`);
   }));
 };
+// Seperti setelan question_on_phone: false: teks soal dan pilihan tidak sampai ke HP.
+let hideText = true;
+const withoutText = (page) => page.routeWebSocket(/\/ws/, (ws) => {
+  const server = ws.connectToServer();
+  server.onMessage((payload) => {
+    const s = JSON.parse(payload);
+    if (hideText && s.question) { s.question.text = ''; s.question.options = s.question.options.map(() => ''); }
+    ws.send(JSON.stringify(s));
+  });
+});
 const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, locale: 'id-ID' });
 const host = await hostCtx.newPage(); watch(host, 'host');
 await host.goto(base + '/host');
@@ -34,6 +44,7 @@ const names = ['Rani', 'Bima', 'Sari', 'Dimas', 'Putri'], players = [];
 for (const n of names) {
   const c = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'id-ID' });
   const p = await c.newPage(); watch(p, n);
+  if (n === 'Putri') await withoutText(p);
   await p.goto(`${base}/?kode=${code}`);
   await p.getByLabel('Nama panggilan').fill(n);
   await p.getByRole('button', { name: 'Masuk' }).click();
@@ -51,6 +62,9 @@ await main('Mulai');
 await host.getByRole('button', { name: 'Lewati pemanasan' }).click();
 await players[0].getByText('quicksort').waitFor();
 await shot(players[0], 'phone-answer'); 
+await players[4].getByText('Pilih huruf sesuai layar kelas').waitFor();
+ok((await players[4].locator('main ul button span').first().boundingBox()).height > 50, 'Putri: large letters when the question is hidden on phones');
+hideText = false;
 await answer(players[1], 1, 1); await answer(players[2], 0, 2); await answer(players[3], 1, 2);
 await shot(host, 'host-question');
 await pick(players[0], 1); await players[0].getByText('Seberapa yakin?').waitFor(); await shot(players[0], 'phone-confidence');

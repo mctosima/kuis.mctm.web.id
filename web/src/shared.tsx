@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react';
-import { id } from './strings';
+import { id, letter } from './strings';
 
 export const cn = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
 
 /** Konsta's filled button is always white on one color; dark mode needs dark text on a light accent. */
 export const accentFill = { fillTextIos: 'text-on-accent', fillBgIos: 'bg-accent active:bg-accent/85' };
+
+/** The letter of an answer option, looking the same on the phone and the projector. It grows with the text around it. */
+export function Letter({ option }: { option: number }) {
+  return (
+    <span className="inline-flex size-[1.6em] shrink-0 items-center justify-center rounded-[0.4em] bg-accent font-bold text-on-accent">{letter(option)}</span>
+  );
+}
 
 export function Clock({ deadline, className, done }: { deadline: number | null; className?: string; done?: string }) {
   const [now, setNow] = useState(() => performance.now());
@@ -18,7 +25,7 @@ export function Clock({ deadline, className, done }: { deadline: number | null; 
   const left = Math.max(0, Math.ceil((deadline - now) / 1000));
   if (left === 0 && done) return <span role="status" className="text-3xl font-semibold">{done}</span>;
   return (
-    <span role="timer" aria-label={id.timeLeft} className={cn('font-semibold tabular-nums', left <= 5 && 'text-bad', className)}>
+    <span role="timer" aria-label={id.timeLeft} className={cn('rounded-[0.3em] px-[0.3em] font-semibold tabular-nums', left <= 5 ? 'bg-accent text-on-accent' : 'text-ink', className)}>
       {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
     </span>
   );

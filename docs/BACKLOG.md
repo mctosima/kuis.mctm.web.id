@@ -18,9 +18,7 @@ IDs are never reused.
 | ID | Item | Priority | Size | Status |
 |---|---|---|---|---|
 | K-007 | Play the intro when the address is opened directly, once a day on each device, and never from a QR code | P2 | S | Ready |
-| K-006 | Apply the brand to the phone and projector screens without making them harder to use | P1 | L | In progress. K-070 is done, K-071 and K-072 are left |
-| K-071 | Desert scene on the phone's join page. The form stays the first thing to use, also on small phones | P1 | S | In review |
-| K-072 | Clearer answer letters and countdown on phones and the projector, readable from the back row | P1 | S | Waiting for K-071 |
+| K-072 | Clearer answer letters and countdown on phones and the projector, readable from the back row | P1 | S | In review |
 | K-008 | Desert illustrations for the lobby, leaderboard, and final result | P2 | M | Ready |
 | K-009 | Voice: a short guide for friendly Indonesian app text with a light cowboy touch | P2 | S | Ready |
 
