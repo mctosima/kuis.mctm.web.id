@@ -27,7 +27,7 @@ IDs are never reused.
 
 | ID | Item | Done when | Priority | Size | Status |
 |---|---|---|---|---|---|
-| K-010 | Store quizzes and games in SQLite | An answer is saved before the phone says so, and data survives a restart | P1 | M | Waiting for K-001 |
+| K-010 | Store quizzes and games in Supabase Postgres | An answer is saved before the phone says so, data survives a restart, one slow query does not delay other players, and the server uses its own limited database role | P1 | M | Waiting for K-001 |
 | K-011 | Resume a game after a restart | The game is paused at the last question until the teacher presses Lanjutkan | P1 | M | Waiting for K-010 |
 | K-012 | Google login for hosts | A host signs in and out; an unverified email is refused; the `ADMIN_EMAIL` account is the admin | P1 | M | Waiting for K-010 |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-012 |

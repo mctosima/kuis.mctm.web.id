@@ -6,3 +6,5 @@ CLAUDE.local.md
 .env
 .env.*
 !.env.example
+supabase/.temp/
+supabase/.branches/

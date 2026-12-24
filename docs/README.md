@@ -52,6 +52,7 @@ players who **understand**, not the fastest ones, and tells the teacher what the
 - The product will be called Khuizzz. The address and the repo keep `kuis.mctm.web.id`.
 - UI priorities are ranked, and the look becomes a Texas cowboy desert: [02-screens.md](02-screens.md#priorities).
 - Hosts log in with Google through the existing mctm.web.id setup. The admin is one account, set in `ADMIN_EMAIL`.
+- The database is Supabase Postgres instead of SQLite, with automatic migrations: [06-technical.md](06-technical.md#database).
 - Deployment will be automatic after Martin approves each release: [06-technical.md](06-technical.md#deployment).
 - Development rules, a backlog, and a changelog are in place. Kuis must stay adjustable: see [10-development.md](10-development.md).
 
