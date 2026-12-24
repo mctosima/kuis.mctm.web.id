@@ -28,7 +28,7 @@ IDs are never reused.
 | K-046 | Server image | Each approved release has exactly one published image | P1 | M | Merged, switched off until K-040 |
 | K-047 | The VM fetches releases | It runs only the approved image, checks its health, goes back if it fails, stops the old server before starting the new one, and saves games to Supabase as `kuis_server` | P1 | M | Merged, not on the VM yet |
 | K-042 | Page that explains what data is stored | It is linked from the login page and matches what the app really stores | P1 | S | Ready |
-| K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, releases are [turned on](06-technical.md#turning-releases-on), and Martin has played it from the tablet and real phones | P1 | M | Waiting for K-042 |
+| K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, releases are [turned on](06-technical.md#turning-releases-on), and Martin has played it from the tablet and real phones | P1 | M | In progress, waiting for K-042 |
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Waiting for K-042 |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |
 | K-014 | My quizzes | A host can create, rename, duplicate, and delete their own quizzes only | P1 | M | Ready |

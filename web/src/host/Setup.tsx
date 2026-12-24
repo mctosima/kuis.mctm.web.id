@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { call, type Problem } from '../api';
+import { call, offlineText, type Problem } from '../api';
 import { Logo } from '../Logo';
 import { gain, id } from '../strings';
 import type { QuizInfo } from '../types';
@@ -41,7 +41,7 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
     return (
       <main className="flex min-h-dvh flex-col items-start justify-center gap-6 px-[8vw]">
         <h1 role="alert" className="max-w-[30ch] text-4xl font-bold text-balance">
-          {title ?? t.offline}
+          {title ?? offlineText}
         </h1>
         {problem.detail && <p className="font-mono text-lg">{problem.detail}</p>}
         {notTeacher ? (

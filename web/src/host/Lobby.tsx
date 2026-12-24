@@ -39,7 +39,7 @@ export function Lobby({ state, joinUrl }: { state: GameState; joinUrl: string })
           </section>
           <section className="min-w-0">
             <h1 className="text-2xl font-semibold text-balance">{state.title}</h1>
-            <p className="mt-6 text-xl text-mute">{t.joinAt}</p>
+            <p className="mt-6 text-xl text-mute">{joinUrl.startsWith('https:') ? t.joinAt : t.joinAtWifi}</p>
             <p className="text-4xl font-semibold break-all" translate="no">
               {joinUrl.replace('http://', '').replace('https://', '')}
             </p>

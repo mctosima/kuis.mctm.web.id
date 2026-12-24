@@ -63,7 +63,7 @@ Needed once, from the laptop, after K-012. Until step 5 every **Release** run is
    `RELEASE_SIGNING_KEY` of the GitHub environment `production`, then delete that file. `kuis-release.pub` goes to the VM.
 2. **Cloudflare token** in the same environment: `CLOUDFLARE_API_TOKEN`, which may edit Workers scripts in the account and Workers routes in the zone
    `mctm.web.id`, and `CLOUDFLARE_ACCOUNT_ID`.
-3. **VM** (needs Docker, systemd, curl, and OpenSSH), as root, from a copy of `deploy/`:
+3. **VM** (needs Kiri or Docker, systemd, curl, and OpenSSH), as root, from a copy of `deploy/`:
 
    ```bash
    install -m 755 kuis-update /usr/local/bin/
@@ -184,7 +184,7 @@ Needed once, before the first release (K-040):
 1. In the Supabase SQL editor, run `alter role kuis_server password '…'` with a new long password.
 2. Set `KUIS_DB_PASSWORD` to it, and `KUIS_DB_URL` to the session pooler address with `?sslmode=verify-full&sslrootcert=<file>`.
    The file is Supabase's CA certificate, from the SSL section of the database settings in its dashboard. The user in that address should be
-   `kuis_server.<project ref>`, in the same form as `postgres.<project ref>`. This has not been tried against Supabase yet.
+   `kuis_server.<project ref>`, in the same form as `postgres.<project ref>`. Tried against Supabase on 2026-12-24.
 
 ### Migrations
 

@@ -1,3 +1,5 @@
+import { id } from './strings';
+
 /** Where the Go server is. In a release it has its own address; otherwise it also serves this page. */
 export const apiOrigin: string = import.meta.env.VITE_API_ORIGIN || location.origin;
 
@@ -7,6 +9,9 @@ export type Problem = {
     | 'login_required' | 'not_host' | 'login_failed' | 'login_expired' | 'email_unverified' | 'wrong_address';
   detail?: string;
 };
+
+/** In a release the server is on the internet; otherwise it runs in a Terminal window on the teacher's laptop. */
+export const offlineText = apiOrigin === location.origin ? id.host.offlineLocal : id.host.offline;
 
 /** Calls the server as the logged-in teacher. Rejects with a Problem. */
 export async function call<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: object): Promise<T> {
