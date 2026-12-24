@@ -1,5 +1,6 @@
 import { Check, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { Campfire, Desert } from '../Desert';
 import { Clock, cn, Letter } from '../shared';
 import { gain, id, score, spacedCode } from '../strings';
 import type { GameState } from '../types';
@@ -38,14 +39,21 @@ export function Play({ state, deadline, send }: Props) {
 
 function Lobby({ state }: { state: GameState }) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6">
-      <p className="text-mute">
-        {state.title}, {id.join.code.toLowerCase()} <span className="tabular-nums">{spacedCode(state.code)}</span>
-      </p>
-      <h1 className="mt-2 text-4xl font-bold break-words text-balance">{t.hello(state.me!.name)}</h1>
-      <p role="status" className="mt-4 text-xl text-pretty">
-        {t.lobby}
-      </p>
+    <main className="on-sky flex min-h-dvh flex-col overflow-hidden bg-sky text-ink">
+      <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6">
+        <p className="text-mute">
+          {state.title}, {id.join.code.toLowerCase()} <span className="tabular-nums">{spacedCode(state.code)}</span>
+        </p>
+        <h1 className="mt-2 text-4xl font-bold break-words text-balance">{t.hello(state.me!.name)}</h1>
+        <p role="status" className="mt-4 text-xl text-pretty">
+          {t.lobby}
+        </p>
+      </div>
+      <div className="relative mb-20 h-54 shrink-0 short:mb-8 flat:hidden">
+        <Desert className="absolute inset-0 size-full">
+          <Campfire />
+        </Desert>
+      </div>
     </main>
   );
 }

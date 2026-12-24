@@ -20,6 +20,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 - The join page opens with a desert at dusk, and the whole form fits on small phones (K-071).
 - Answer letters are filled badges, the same on phones and the projector. The last five seconds of a countdown are highlighted in the accent
   color, because red now only means a wrong answer (K-072).
+- The lobby, the leaderboard, and the final result have desert scenes (K-008). On the projector, the join code stands on a signboard and the top three
+  stand on rocks. On phones, players wait at a campfire. Whoever is in first place wears the hat from the logo.
 
 ### Fixed
 

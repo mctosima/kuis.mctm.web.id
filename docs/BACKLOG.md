@@ -19,8 +19,7 @@ IDs are never reused.
 |---|---|---|---|---|
 | K-049 | **On the laptop:** connect the real Google login (K-012). Add `https://kuis.mctm.web.id/masuk` and `http://localhost:3109/masuk` to the authorized redirect URIs of the existing Google web client, without changing the ones already there. Then start the server with [login on](06-technical.md#login), and let Martin log in, open a game, and log out. Another account must be refused | P1 | S | Ready. Martin gave the Google part to the agent on the laptop (2026-12-24) |
 | K-007 | Play the intro when the address is opened directly, once a day on each device, and never from a QR code | P2 | S | Ready |
-| K-072 | Clearer answer letters and countdown on phones and the projector, readable from the back row | P1 | S | In review |
-| K-008 | Desert illustrations for the lobby, leaderboard, and final result | P2 | M | Ready |
+| K-008 | Desert illustrations for the lobby, leaderboard, and final result | P2 | M | In review |
 | K-009 | Voice: a short guide for friendly Indonesian app text with a light cowboy touch | P2 | S | Ready |
 
 ## Next: phase 2, quizzes and accounts
