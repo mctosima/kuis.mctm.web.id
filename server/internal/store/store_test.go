@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"kuis/internal/game"
@@ -340,6 +341,17 @@ func TestUnsendableWriteLeavesItsGroup(t *testing.T) {
 	defer cancel()
 	if left := s.Close(ctx); left != 2 {
 		t.Errorf("%d writes left, want only the bad player's 2", left)
+	}
+}
+
+func TestWhichStartErrorsLast(t *testing.T) {
+	for code, want := range map[string]bool{"57P03": false, "53300": false, "28P01": true, "3D000": true} {
+		if got := lasting(&pgconn.PgError{Code: code}); got != want {
+			t.Errorf("%s: lasting is %v", code, got)
+		}
+	}
+	if !lasting(fmt.Errorf("%w: x", errSetup)) || lasting(io.ErrUnexpectedEOF) {
+		t.Error("a wrong setup lasts, a broken connection does not")
 	}
 }
 

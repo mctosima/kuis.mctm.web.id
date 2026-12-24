@@ -65,7 +65,7 @@ func main() {
 	}()
 	srv := &http.Server{Addr: *addr, Handler: s.routes(*web), ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("Khuizzz: teacher http://localhost:%s/host, players %s", port, s.joinURL())
-	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // closing the Terminal window sends SIGHUP
 	defer cancel()
 	go func() { log.Fatal(srv.ListenAndServe()) }()
 	<-stop.Done()

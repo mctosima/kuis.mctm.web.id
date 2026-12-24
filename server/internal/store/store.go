@@ -3,13 +3,13 @@
 package store
 
 import (
-	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +33,9 @@ const (
 
 // errOffline means that there was no connection, so no write is to blame.
 var errOffline = errors.New("no connection")
+
+// errSetup means that someone has to change the database or its address.
+var errSetup = errors.New("wrong setup")
 
 // write is one statement. It may run twice when a connection breaks at the wrong
 // moment, so every statement must be safe to repeat.
@@ -80,28 +83,18 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	var lastOffline error
+	var reason error
 	for {
 		err := checkRole(ctx, pool)
 		if err == nil {
 			break
 		}
-		// A slow network deserves another try. An answer from Postgres does not.
-		var offline *pgconn.ConnectError
-		var pg *pgconn.PgError
-		switch {
-		case errors.As(err, &pg):
-			pool.Close()
-			return nil, err
-		case errors.As(err, &offline):
-			lastOffline = err
-		case ctx.Err() == nil:
-			pool.Close()
-			return nil, err
+		if reason == nil || ctx.Err() == nil {
+			reason = err // not "deadline exceeded", which hides the cause
 		}
-		if ctx.Err() != nil {
+		if lasting(err) || ctx.Err() != nil {
 			pool.Close()
-			return nil, cmp.Or(lastOffline, err) // the reason, not "deadline exceeded"
+			return nil, reason
 		}
 		log.Printf("database: %v; trying again", err)
 		select {
@@ -116,6 +109,17 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 		s.busy.Go(s.work)
 	}
 	return s, nil
+}
+
+// lasting reports whether starting again would give the same error. Postgres
+// uses class 08 for a lost connection, 53 when it is full, and 57 while it
+// restarts; those pass.
+func lasting(err error) bool {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		return !slices.Contains([]string{"08", "53", "57"}, pg.Code[:2])
+	}
+	return errors.Is(err, errSetup)
 }
 
 // checkTLS refuses addresses over a network unless the connection is encrypted
@@ -148,9 +152,9 @@ func checkRole(ctx context.Context, pool *pgxpool.Pool) error {
 	case err != nil:
 		return err
 	case powerful:
-		return errors.New("this role has too many rights: use kuis_server")
+		return fmt.Errorf("%w: this role has too many rights: use kuis_server", errSetup)
 	case !migrated:
-		return errors.New("the tables are missing: apply supabase/migrations first")
+		return fmt.Errorf("%w: the tables are missing: apply supabase/migrations first", errSetup)
 	}
 	return nil
 }
