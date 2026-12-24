@@ -73,3 +73,42 @@ jobs:
         run: |
           problems=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -At -f supabase/check.sql)
           [ -z "$problems" ] || { echo "$problems"; exit 1; }
+
+  # Plays one full quiz in real browsers, so every PR is checked the same way from any device.
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build
+        run: |
+          (cd web && npm ci && npm run build)
+          (cd server && go build -o ../bin/kuis .)
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright-core@1.66.1
+      - name: Play one quiz with a teacher and five players
+        run: |
+          (cd server && exec ../bin/kuis) > "$RUNNER_TEMP/server.log" 2>&1 &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://localhost:3109/
+          PW="$RUNNER_TEMP/pw" timeout 180 node .claude/skills/verify/main-kuis.mjs --out screenshots/game
+      - name: Check the start pages on phone and laptop sizes
+        run: |
+          node .claude/skills/verify/cek-layar.mjs http://localhost:3109/ http://localhost:3109/host --out screenshots/pages
+          node .claude/skills/verify/cek-layar.mjs http://localhost:3109/ http://localhost:3109/host --gelap --out screenshots/pages
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+          retention-days: 7
+      - name: Server log
+        if: failure()
+        run: cat "$RUNNER_TEMP/server.log"
