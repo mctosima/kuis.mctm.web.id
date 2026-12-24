@@ -10,7 +10,7 @@ The detailed work items are in the [backlog](BACKLOG.md).
 | 4. Reports | Misconception map, exports, follow-up quiz, profile | Same |
 | 5. Open to other hosts | Backups with a tested restore, trademark check, license | Production |
 
-**Phase 1 status (2026-12-22):** built. Not included yet:
+**Phase 1 status (2026-12-24):** done. Martin tested it with a real phone and approved it. Not included yet:
 
 - Games live in memory, so restarting the server ends them. Database storage and the pause after a restart come in phase 2.
 - Instead of login, only the computer that runs the server can open the teacher page.

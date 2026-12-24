@@ -10,7 +10,7 @@ Set by Martin on 2026-12-24. When two conflict, the higher one wins.
    (Amended by Martin the same day; it was "clean looks".)
 
 The [visual rules](#visual-rules) below describe the prototype. The [Khuizzz brand](11-brand.md) will replace its
-colors, logo, and illustrations (K-005 and K-006 in the [backlog](BACKLOG.md)), but not the rules about accessibility, solid question backgrounds, or not imitating Kahoot.
+colors, logo, and illustrations (K-006 in the [backlog](BACKLOG.md)), but not the rules about accessibility, solid question backgrounds, or not imitating Kahoot.
 
 ## Player phone
 
