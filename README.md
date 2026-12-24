@@ -21,9 +21,9 @@ Students answer on their phones, bet on how sure they are, talk it over when the
 </div>
 
 > [!NOTE]
-> **Khuizzz is an early prototype.** It runs on one laptop, with phones on the same Wi-Fi, and has one sample quiz
-> that teachers can duplicate.
-> There is no public site yet; `kuis.mctm.web.id` is the planned address. The app itself is in Indonesian.
+> **Khuizzz is an early prototype.** It has one sample quiz that teachers can duplicate.
+> A first private release is live at `kuis.mctm.web.id`, where only the admin can open a game for now. It also runs on one laptop, with phones
+> on the same Wi-Fi. The app itself is in Indonesian.
 
 ## Why another quiz app?
 
@@ -104,7 +104,7 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 | [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket, Google login, saving to Postgres |
 | [`web/`](web) | React front end: `src/player` for phones, `src/host` for the projector |
 | [`supabase/`](supabase) | Database migrations |
-| [`deploy/`](deploy) | Automatic releases, not switched on yet: [how they work](docs/06-technical.md#deployment) |
+| [`deploy/`](deploy) | Automatic releases after approval: [how they work](docs/06-technical.md#deployment) |
 | [`docs/`](docs/README.md) | Design documents, from gameplay to every setting |
 
 Run the tests with `go test ./...` in `server/`. `npm run build` in `web/` also checks the types.
@@ -112,7 +112,7 @@ Run the tests with `go test ./...` in `server/`. `npm run build` in `web/` also 
 ## Roadmap
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
-- [ ] **First private release:** database, Google login for hosts, and a site for the first tests
+- [ ] **First private release:** database, Google login for hosts, and a site for the first tests (live, not yet played on real phones)
 - [ ] **Quizzes and accounts:** own quizzes (done), question editor, settings screen, paste questions from AI, images, math and code, ID numbers, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes

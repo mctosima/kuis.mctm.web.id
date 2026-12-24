@@ -11,7 +11,7 @@ description: Mengantar perubahan Khuizzz dari commit sampai benar-benar tayang, 
 |---|---|
 | "commit" | Commit di cabang sendiri, bukan di `main`, jangan push |
 | "commit push" | Commit dan push cabang itu. Belum ada yang tayang di tahap ini |
-| "deploy", "tayangkan" | Lihat bagian 3: belum ada tempat tayangnya |
+| "deploy", "tayangkan" | Lihat bagian 3: rilis dibangun sendiri sesudah merge dan menunggu persetujuan Martin di GitHub |
 | "PR" | Satu cabang per fitur kecil, jalankan `verify`, tulis teks PR di `.git/pr/<cabang>.md`, lalu beri Martin satu perintah `!` untuk push dan membuka PR. **Jangan menjalankan `gh pr create` atau `gh pr merge` sendiri** |
 | "merge" | Pastikan CI lolos dan pemeriksaan kode selesai (bagian 2a), lalu beri Martin perintah `!` untuk merge, dengan `--merge` |
 
@@ -41,11 +41,14 @@ Wajib untuk setiap PR yang mengubah kode. Aturan lengkap: `docs/10-development.m
 ## 3. Kirim
 
 1. Cek `README.md` dan tangkapan layarnya, `docs/BACKLOG.md`, dan `docs/CHANGELOG.md`, lalu commit di cabang untuk repo **publik** `mctosima/kuis.mctm.web.id`. Catatan pribadi hanya di `CLAUDE.local.md`.
-2. **Belum ada deploy** (tahap purwarupa). Nanti kumpulkan beberapa PR untuk satu build dan deploy, kecuali perbaikan mendesak. Saat Martin meminta: ikuti `docs/07-phases.md` dan catatan deploy di `CLAUDE.local.md` (hanya ada di laptop Martin). Jelaskan rencananya dan tunggu persetujuan sebelum menyentuh VM atau Cloudflare. Sesudah tayang, lengkapi bagian 3 dan 4 skill ini.
+2. **Deploy berjalan dari GitHub** (`docs/06-technical.md`, bagian "Deployment"). Sesudah merge ke `main` dan CI lolos, **Release** membangun sekali lalu menunggu
+   Martin menekan Approve. Kumpulkan beberapa PR untuk satu rilis, kecuali perbaikan mendesak. Bila ada migrasi baru, **Migrate database** disetujui lebih dulu.
+   Beri Martin tautan rilisnya; jangan menyetujuinya sendiri.
 
 ## 4. Buktikan sudah tayang
 
-- Belum berlaku. Laporkan "berjalan di localhost, belum tayang".
+- **Release** di GitHub hijau, dan `commit` di `https://kuis.mctm.web.id/version.json` serta `https://kuis-api.mctm.web.id/version` sama dengan commit yang dirilis.
+- Belum disetujui: laporkan "sudah di-merge, belum tayang".
 
 Jangan menulis "sudah tayang" hanya karena perintah deploy selesai. Yang dihitung adalah perubahannya terlihat di alamat asli.
 

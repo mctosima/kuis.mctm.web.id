@@ -6,16 +6,16 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 ## Status (2026-12-24)
 
 - **Phase 1, the prototype, is done:** Martin tested and approved it on 2026-12-24. See [docs/07-phases.md](docs/07-phases.md)
-  for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Nothing is deployed. Two empty, private R2 buckets exist:
+  for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Live at `kuis.mctm.web.id` since 2026-12-24; only the admin can host. Two empty, private R2 buckets exist:
   `kuis-media` and `kuis-backup`.
-- Phase 2, quizzes and accounts, has started: games are saved in the database (K-010) and continue after a restart (K-011), and teachers log in with Google (K-012), tried with real accounts, and have their own quizzes (K-014, still without a question editor). Next: the first private release (K-040). All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
+- Phase 2, quizzes and accounts, has started: games are saved in the database (K-010) and continue after a restart (K-011), and teachers log in with Google (K-012), tried with real accounts, and have their own quizzes (K-014, still without a question editor). The first private release (K-040) is live, but Martin has not played it on the tablet and real phones yet. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ## Code
 
 - `server/`: Go. `internal/settings` (`defaults.json`, validation), `internal/game` (state machine, scoring, views, `record.go`: what is saved, `restore.go`: continuing after a restart),
   `internal/login` (Google login, sessions), `internal/library` ("Kuis saya"), `internal/store` (Postgres queue, accounts, and quizzes; used only when `KUIS_DB_URL` is set), `main.go`, `account.go`, `quizzes.go`, `socket.go`.
 - `supabase/`: database migrations, applied automatically after a merge and Martin's approval.
-- `deploy/`, `.github/workflows/release.yml`: automatic releases after Martin's approval. Switched off until K-040. Test: `deploy/test.sh` (needs Docker).
+- `deploy/`, `.github/workflows/release.yml`: automatic releases after Martin's approval, on since 2026-12-24. Test: `deploy/test.sh` (needs Docker).
 - `web/`: React. `src/player`, `src/host`, `src/strings.ts` (all UI text), `src/useGame.ts` (connection).
 - Run: double-click `start.command`, or `npm run build` in `web/`, then `go run .` in `server/`. Teacher page: `http://localhost:3109/host`.
 - Test: `go test ./...` in `server/` (database tests are skipped without `TEST_DB_URL`; GitHub always runs them); `npm run build` in `web/` also type-checks.

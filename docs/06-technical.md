@@ -22,8 +22,8 @@ phone / laptop --> kuis.mctm.web.id         Cloudflare, static files (React)
 
 ## Deployment
 
-Decided by Martin on 2026-12-24: automatic, but only after he approves it. The code is ready (K-045 to K-047 in the [backlog](BACKLOG.md)) but
-**switched off, and it has never run against the real VM or Cloudflare.**
+Decided by Martin on 2026-12-24: automatic, but only after he approves it. It is switched on, and the first release went to the VM and
+Cloudflare on 2026-12-24.
 
 ```
 merge PRs --> CI --> Release: build once --> Martin presses Approve --> signed release file --> the VM starts that image
@@ -57,7 +57,7 @@ A run can be repeated for 30 days; after that, revert the PR instead.
 
 ### Turning releases on
 
-Needed once, from the laptop, after K-012. Until step 5 every **Release** run is skipped.
+Done on 2026-12-24. Needed again only for a new VM or a new key, from the laptop. Until step 5 every **Release** run is skipped.
 
 1. **Signing key:** `ssh-keygen -t ed25519 -N '' -C kuis-release -f kuis-release`. Put the content of `kuis-release` in the secret
    `RELEASE_SIGNING_KEY` of the GitHub environment `production`, then delete that file. `kuis-release.pub` goes to the VM.

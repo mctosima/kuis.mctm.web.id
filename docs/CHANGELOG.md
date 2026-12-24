@@ -15,6 +15,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 - "Kuis saya": teachers create, rename, duplicate, and delete their own quizzes, and open a game from any of them (K-014). The sample quiz can be
   opened and duplicated. A new quiz stays empty until the question editor (K-015) is built.
 - A waiting room can be closed with "Tutup ruang".
+- The first private release is live at `kuis.mctm.web.id` since 2026-12-24. Later ones are built and deployed automatically after Martin approves them (K-045 to K-047).
 
 ### Changed
 
