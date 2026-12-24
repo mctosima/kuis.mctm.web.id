@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { call, type Problem } from '../api';
+import { call, offlineText, type Problem } from '../api';
 import { Logo } from '../Logo';
 import { id } from '../strings';
 import { HostButton } from './HostButton';
@@ -7,7 +7,7 @@ import { HostButton } from './HostButton';
 const t = id.login;
 
 const describe = ({ kind, detail }: Problem) =>
-  kind === 'wrong_address' && detail ? t.wrongAddress(detail) : (t.problems[kind] ?? id.host.offline);
+  kind === 'wrong_address' && detail ? t.wrongAddress(detail) : (t.problems[kind] ?? offlineText);
 
 interface Account {
   login: boolean;

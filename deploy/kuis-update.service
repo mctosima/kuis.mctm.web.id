@@ -1,8 +1,8 @@
 [Unit]
 Description=Start the approved Khuizzz release
 Wants=network-online.target
-After=network-online.target docker.service
-Requires=docker.service
+# Kiri runs the containers on the VM and answers at the usual Docker socket.
+After=network-online.target kiri.service docker.service
 
 [Service]
 Type=oneshot

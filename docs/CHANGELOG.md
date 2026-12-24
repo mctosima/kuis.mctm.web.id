@@ -25,6 +25,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 ### Fixed
 
+- In a release, the waiting room no longer asks for the same Wi-Fi, and a lost connection no longer mentions the Terminal window (K-040).
 - When the question is hidden on phones, the answer letters are large again (K-072).
 
 ## 0.1.0 (prototype, not deployed)
