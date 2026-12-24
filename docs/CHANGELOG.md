@@ -1,0 +1,23 @@
+# Changelog
+
+User-visible changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com).
+
+## Unreleased
+
+Nothing yet.
+
+## 0.1.0 (prototype, not deployed)
+
+### Added
+
+- Join a live quiz from a phone with a QR code or a six-digit code.
+- Multiple-choice and true/false questions, with a countdown and an unscored warm-up.
+- Confidence betting with three levels.
+- Discussion, second vote, and the class results before and after.
+- Leaderboard, final top three, and a personal recap on each phone.
+- Rejoining after a reload or lost connection, with the same score.
+- Settings for scoring, time, discussion, display, and joining, read from the quiz file.
+
+### Changed
+
+- The product is now called Kuis; it was Geims during design.

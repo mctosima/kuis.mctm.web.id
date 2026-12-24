@@ -17,6 +17,16 @@ or the UI. The numbers in the other documents are defaults, and this file is the
 - The server validates and stores the final values with the game, so later edits never change a running game or an old report.
 - **Warn, do not block.** If a legal choice weakens the quiz, explain why and let the host continue.
 
+## Feature switches
+
+Hosts teach in many settings, so nobody should have to use a feature that does not suit their class.
+
+- Every optional feature has an on/off setting. Turning it off removes it from every screen, not only from the scoring.
+- The game must still make sense with any combination of features off. Test at least the default, and the new feature on its own and off.
+- Add the switch in the same PR as the feature: `defaults.json`, `Rules`, and the tables below.
+- Words that depend on the audience, such as NIM, are settings too (`join.student_id_label`).
+- What protects the server or the players is [not a host setting](#not-host-settings).
+
 ## Settings
 
 ### Scoring

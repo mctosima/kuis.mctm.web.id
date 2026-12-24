@@ -1,5 +1,7 @@
 # Build phases
 
+The detailed work items are in the [backlog](BACKLOG.md).
+
 | Phase | Result | Where |
 |---|---|---|
 | 1. Prototype | One sample quiz: join, answer, confidence, discussion, revote, result; rules read from the settings file | Mac, tested from phones on the same Wi-Fi |
