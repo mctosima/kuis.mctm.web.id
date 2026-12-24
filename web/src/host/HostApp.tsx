@@ -9,7 +9,7 @@ import { Lobby } from './Lobby';
 import { Setup } from './Setup';
 import { Stage } from './Stage';
 
-const KEY = 'geims:host';
+const KEY = 'kuis:host';
 export interface Room {
   type: 'host';
   code: string;

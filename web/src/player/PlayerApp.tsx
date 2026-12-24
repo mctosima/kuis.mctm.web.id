@@ -7,7 +7,7 @@ import { JoinForm } from './JoinForm';
 import { Play } from './Play';
 import { Recap } from './Recap';
 
-const KEY = 'geims:player';
+const KEY = 'kuis:player';
 type Seat = { code: string; token: string };
 
 function resume(): Hello | null {

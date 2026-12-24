@@ -11,7 +11,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"geims/internal/game"
+	"kuis/internal/game"
 )
 
 func testServer(t *testing.T) *httptest.Server {

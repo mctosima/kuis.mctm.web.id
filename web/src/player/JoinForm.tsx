@@ -42,7 +42,7 @@ export function JoinForm({ error, last, onJoin }: Props) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-10">
       <p className="text-lg font-semibold text-accent" translate="no">
-        Geims
+        Kuis
       </p>
       <h1 className="mt-1 text-3xl font-bold text-balance">{id.join.intro}</h1>
       <form ref={form} onSubmit={submit} noValidate className="mt-8 space-y-5">

@@ -1,12 +1,12 @@
-# Geims (repo folder: mcthoot)
+# Kuis (local folder: mcthoot)
 
 Live classroom quiz with confidence betting, discuss-and-revote, and player-written bluffs.
 Read [docs/README.md](docs/README.md) first; it links to every design document.
 
-## Status (2026-12-22)
+## Status (2026-12-24)
 
 - **Phase 1, the prototype, is built** and waits for Martin's test with real phones. See [docs/07-phases.md](docs/07-phases.md)
-  for what it covers and leaves out. Private repo: `mctosima/mcthoot`. Nothing is deployed or changed on the VM, Cloudflare, or R2.
+  for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Nothing is deployed or changed on the VM, Cloudflare, or R2.
 - Next step after his approval: phase 2, quizzes and accounts.
 
 ## Code
@@ -24,15 +24,19 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - Never hard-code gameplay rules. Read them from the resolved settings: [docs/09-configuration.md](docs/09-configuration.md).
 - The server decides time, score, and state. Never send the correct answer to any client before the reveal (not even when the question closes, because a discussion may follow).
 - Front end is static files only, with no Worker script, to stay in the Cloudflare free tier.
-- Back end is one Go container on Kiri with SQLite. Follow the `ifvm-deploy-kiri` skill in `~/Developer/mct_agent_config`.
+- Back end is one Go container on Kiri with SQLite. Deployment notes are in `CLAUDE.local.md`.
 - Production changes need Martin's approval first. Do not run load tests; 120 concurrent players is simply the limit.
+- **UI priorities, in this order:** (1) easy to use, (2) on phones it looks and works like a native app, (3) clean looks.
+  When two conflict, the higher one wins. Details: [docs/02-screens.md](docs/02-screens.md#priorities).
 - Before building UI, follow the three UI steps in Martin's global CLAUDE.md. Style: Apple (Konsta UI on phones).
   The `justinwetch/higagentskills` skill is a candidate; review its content before installing.
+- Hosts log in with Google. The admin is the account in `ADMIN_EMAIL`; its value and the Google project to reuse are in `CLAUDE.local.md`.
+- **The repo is public.** Never commit keys, `.env` files, email addresses, server addresses, or student data. Private notes go in
+  `CLAUDE.local.md`, which git ignores.
+- **Check `README.md` before every commit.** Update it in the same commit when a change affects its features, scoring numbers,
+  commands, versions, roadmap, status, or screenshots (`docs/images/`, taken from the real app). Never list something as done before it works.
 - Keep the docs up to date when a decision changes.
 
 ## Useful facts
 
-- Port 3109 on the VM was unused on 2026-12-22. Ports 3101–3103, 3105–3108, and 3115 were taken.
-- Reusable patterns: Google ID token check in `~/Developer/new_tasys/api/internal/auth/google.go`; Go + SQLite + deploy scripts in
-  `~/Developer/mct-cal/backend`; WebSocket relay in `~/Developer/theology-wiki/relay`.
 - `kahoot` help pages block automated reading; do not retry them.

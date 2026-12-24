@@ -9,7 +9,7 @@ import (
 	"slices"
 	"time"
 
-	"geims/internal/settings"
+	"kuis/internal/settings"
 )
 
 type phase string

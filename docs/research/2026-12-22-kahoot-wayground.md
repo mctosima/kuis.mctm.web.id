@@ -5,7 +5,7 @@ site blocks automated reading, so the Kahoot facts come from **search excerpts**
 
 ## Workflow comparison
 
-| Step | Kahoot | Wayground | Geims |
+| Step | Kahoot | Wayground | Kuis |
 |---|---|---|---|
 | Start | Live, or assigned with a deadline [K6] | Live (teacher-led or student-paced), or homework [W1][W2] | Live, teacher-led only |
 | Join | PIN; optional 2-step join, lobby lock [K1][K3] | Code, QR, link, LMS [W2] | Code or QR; lobby lock |
@@ -17,7 +17,7 @@ site blocks automated reading, so the Kahoot facts come from **search excerpts**
 | Identity | Player identifier, shown only in reports [K5] | Names, anonymized names [W3] | Nickname plus optional student ID, only in reports |
 | Reports | Difficult questions (under 35% correct), players needing help, spreadsheet, follow-up quiz [K7] | Accuracy per question and student, separate from game score [W4] | Misconception map, number correct separate from points |
 
-## What makes Geims different
+## What makes Kuis different
 
 - **Confidence is not new in itself.** iClicker has confidence ratings [C1], QuizCon scores by confidence [C2], and Moodle offers
   certainty-based marking [C3]. None of the Kahoot or Wayground material reviewed mentions it.
@@ -31,7 +31,7 @@ site blocks automated reading, so the Kahoot facts come from **search excerpts**
 - **Hide the first result:** students who saw the class bar graph were 30% more likely to switch from a less common to the most
   common answer [E2]. This is why `discussion.show_distribution` is off and warns when turned on.
 - **Penalties for confident errors:** certainty-based marking uses 1/2/3 when correct and 0/−2/−6 when wrong, with
-  break-even points at 67% and 80% [C3]. The Geims default is milder (40% and 67%). The strict version is a preset.
+  break-even points at 67% and 80% [C3]. The Kuis default is milder (40% and 67%). The strict version is a preset.
 - **Do not ask for confidence every time:** iClicker advises using it selectively to avoid fatigue [C1]. This is why it can be turned off per question.
 - **Speed:** a review of 93 Kahoot studies found positive effects overall, and lists time pressure and speed-based scoring among
   the concerns [E3]. Speed bonus is therefore off by default but available.

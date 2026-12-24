@@ -1,4 +1,4 @@
-# Geims design
+# Kuis design
 
 A live classroom quiz that measures understanding, not speed.
 
@@ -8,21 +8,22 @@ A live classroom quiz that measures understanding, not speed.
 
 ## Summary
 
-The teacher shows questions on a projector and students answer on their phones. Unlike Kahoot, Geims rewards
+The teacher shows questions on a projector and students answer on their phones. Unlike Kahoot, Kuis rewards
 players who **understand**, not the fastest ones, and tells the teacher what the class has misunderstood.
 
 | Topic | Decision |
 |---|---|
-| Product name | Geims (the repo folder is still `mcthoot`) |
-| Address | `geims.mctm.web.id` (proposed) |
+| Product name | Kuis (repo: `kuis.mctm.web.id`) |
+| Address | `kuis.mctm.web.id` (proposed) |
 | Primary users | Lecturers and teachers in a classroom |
-| Hosts | Google login, then approved by Martin |
+| Hosts | Google login, then approved by the admin (Martin) |
 | Players | Game code and nickname; login is optional and saves their history |
 | Game controls | All on the laptop that is shown on the projector; no phone remote |
 | Capacity | 120 concurrent players in total, across all games |
 | Quiz rules | Configurable by the host, with sensible defaults and presets |
 | UI language | Indonesian first, structured so English can be added |
 | AI question writing | Paste output from any AI; no API cost |
+| UI priorities | 1. Easy to use, 2. phones feel like an app, 3. clean looks |
 | Look | Apple style (iOS on phones, macOS on laptops) |
 
 ## Contents
@@ -40,9 +41,16 @@ players who **understand**, not the fastest ones, and tells the teacher what the
 | [09-configuration.md](09-configuration.md) | Every host setting, its range and default, presets |
 | [research/2026-12-22-kahoot-wayground.md](research/2026-12-22-kahoot-wayground.md) | Kahoot and Wayground (Quizizz) review, with sources |
 
-## Latest decisions (2026-12-22)
+## Latest decisions
 
-- The product name is Geims.
+2026-12-24:
+
+- The product name is Kuis; it was Geims before. The GitHub repo is public.
+- UI priorities are ranked: [02-screens.md](02-screens.md#priorities).
+- Hosts log in with Google through the existing mctm.web.id setup. The admin is one account, set in `ADMIN_EMAIL`.
+
+2026-12-22:
+
 - The student ID (NIM) field is optional and turned on by the teacher.
 - Each game starts with an unscored warm-up question that the teacher can skip.
 - Revote scoring is a per-quiz setting.

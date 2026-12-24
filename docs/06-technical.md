@@ -3,9 +3,9 @@
 ## Architecture
 
 ```
-phone / laptop --> geims.mctm.web.id        Cloudflare, static files (React)
-               --> geims-api.mctm.web.id    Tunnel --> Go on Kiri --> SQLite
-               --> geims-media.mctm.web.id  R2, question images
+phone / laptop --> kuis.mctm.web.id         Cloudflare, static files (React)
+               --> kuis-api.mctm.web.id     Tunnel --> Go on Kiri --> SQLite
+               --> kuis-media.mctm.web.id   R2, question images
                                             private R2 bucket, daily backups
 ```
 
@@ -14,13 +14,13 @@ phone / laptop --> geims.mctm.web.id        Cloudflare, static files (React)
 | Front end | React 19, Vite, TypeScript, Tailwind 4, Konsta UI |
 | Math and code | KaTeX and Shiki, loaded only when a question needs them |
 | Hosting | Cloudflare Workers Static Assets, with no Worker script |
-| Back end | Go, one Kiri container, port `127.0.0.1:3109` (proposed; unused on 2026-12-22) |
+| Back end | Go, one Kiri container, on a free local port chosen at release |
 | Live game | WebSocket (`coder/websocket`) |
 | Database | SQLite on the VM |
-| Login | Google button; Go verifies the ID token, then sets a session cookie |
+| Login | Redirect to Google and back to `/masuk` with state and nonce; Go verifies the ID token and `email_verified`, then sets a session cookie. Reuses the existing Google setup of mctm.web.id |
 | Email | Resend, only for host requests |
 
-Deployment must follow the `ifvm-deploy-kiri` skill in `~/Developer/mct_agent_config`: trial runs happen on the Mac,
+Trial runs happen on the Mac,
 and any production change needs Martin's approval first.
 
 ## Game states
@@ -73,10 +73,10 @@ before the phone is told it was saved.
 ## Security
 
 - The correct answer is never sent to phones or the laptop before the reveal, so it cannot be read from the browser.
-- Only the owning host can control a game. The Admin page is for Martin's account only.
+- Only the owning host can control a game. The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Rate-limit code attempts and connections per IP address, but loosely, because a whole class usually shares one Wi-Fi address.
 - The server checks image type and size. User text is always rendered as text, never as HTML or code.
-- WebSocket and API requests are accepted only from the Geims origin.
+- WebSocket and API requests are accepted only from the Kuis origin.
 - The container runs without extra privileges and with a memory limit, per the VM rules.
 
 ## Privacy
@@ -87,7 +87,7 @@ before the phone is told it was saved.
 
 ## Staying in the Cloudflare free tier
 
-| Service | Free limit | Expected Geims usage |
+| Service | Free limit | Expected Kuis usage |
 |---|---|---|
 | Static files | Unlimited | Safe, because there is no Worker script |
 | R2 storage | 10 GB | Capped at 2 GB, about 10,000 images of 200 KB |

@@ -1,4 +1,4 @@
-module geims
+module kuis
 
 go 1.26.4
 

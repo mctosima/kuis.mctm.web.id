@@ -1,11 +1,19 @@
 # Screens and look
 
+## Priorities
+
+Set by Martin on 2026-12-24. When two conflict, the higher one wins.
+
+1. **Easy to use.** A first-time player or teacher knows what to do without instructions.
+2. **Phones feel like an app.** The mobile design looks like a native app, not a web page, and is easy to use with one thumb.
+3. **Clean looks.** Remove anything that does not help the current step.
+
 ## Player phone
 
 ```
  JOIN                   ANSWER                 CONFIDENCE
 +------------------+   +------------------+   +------------------+
-|      Geims       |   | Soal 3/10    0:12|   | Jawabanmu: B     |
+|       Kuis       |   | Soal 3/10    0:12|   | Jawabanmu: B     |
 |                  |   |                  |   | O(n log n)       |
 |  Kode            |   | Rata-rata waktu  |   |                  |
 |  [ 482 915     ] |   | quicksort?       |   | Seberapa yakin?  |

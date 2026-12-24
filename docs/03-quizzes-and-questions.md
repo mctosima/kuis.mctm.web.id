@@ -6,7 +6,7 @@
 
 ## Paste from AI
 
-Geims provides a prompt that asks any AI to answer in this fixed format:
+Kuis provides a prompt that asks any AI to answer in this fixed format:
 
 ```json
 {"questions": [{

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"geims/internal/settings"
+	"kuis/internal/settings"
 )
 
 type fakeConn struct {

@@ -10,7 +10,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"geims/internal/game"
+	"kuis/internal/game"
 )
 
 const (

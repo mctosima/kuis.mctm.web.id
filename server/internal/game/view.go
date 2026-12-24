@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"geims/internal/settings"
+	"kuis/internal/settings"
 )
 
 // The types below are everything a browser ever receives. The correct answer

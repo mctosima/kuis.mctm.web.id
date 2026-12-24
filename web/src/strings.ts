@@ -18,7 +18,7 @@ const revote: Record<RevoteScoring, string> = {
 
 export const id = {
   join: {
-    intro: 'Masuk ke kuis',
+    intro: 'Masuk dengan kode',
     code: 'Kode',
     codeHint: 'Enam angka di layar kelas',
     name: 'Nama panggilan',
@@ -93,10 +93,10 @@ export const id = {
   },
 
   host: {
-    notTeacher: 'Halaman pengajar hanya bisa dibuka di laptop yang menjalankan Geims.',
+    notTeacher: 'Halaman pengajar hanya bisa dibuka di laptop yang menjalankan aplikasi Kuis.',
     joinInstead: 'Masuk sebagai peserta',
     quizBroken: 'Berkas kuis belum bisa dibaca.',
-    offline: 'Server Geims tidak menjawab. Pastikan jendela Terminal-nya masih terbuka, lalu coba lagi.',
+    offline: 'Server Kuis tidak menjawab. Pastikan jendela Terminal-nya masih terbuka, lalu coba lagi.',
     retry: 'Coba lagi',
     open: 'Buka ruang tunggu',
     questions: (n: number) => `${n} soal`,

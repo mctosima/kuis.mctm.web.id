@@ -61,7 +61,7 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col justify-center px-8 py-12">
       <p className="text-xl font-semibold text-accent" translate="no">
-        Geims
+        Kuis
       </p>
       <h1 className="mt-2 text-6xl font-bold text-balance">{quiz.title}</h1>
       <p className="mt-4 text-2xl text-pretty">

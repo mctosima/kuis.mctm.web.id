@@ -2,3 +2,7 @@ node_modules/
 dist/
 bin/
 .DS_Store
+CLAUDE.local.md
+.env
+.env.*
+!.env.example

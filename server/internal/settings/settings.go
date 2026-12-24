@@ -104,7 +104,7 @@ func init() {
 	}
 }
 
-// Resolve merges layers over the Geims defaults; later layers win.
+// Resolve merges layers over the Kuis defaults; later layers win.
 func Resolve(layers ...Values) (Rules, error) {
 	merged := maps.Clone(defaults)
 	for _, layer := range layers {

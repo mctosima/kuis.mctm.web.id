@@ -1,0 +1,116 @@
+<div align="center">
+
+<img src="docs/images/hero.webp" alt="Kuis on a projector, with the class result before and after a discussion, next to two phones showing the confidence bet and a player's score" width="100%">
+
+# Kuis
+
+**A live classroom quiz that rewards understanding, not speed.**
+
+Students answer on their phones, bet on how sure they are, talk it over when the class is split,<br>and vote again. The teacher runs everything from the projector.
+
+![Status](https://img.shields.io/badge/status-prototype-0062cc?style=for-the-badge)
+
+![React](https://img.shields.io/badge/React-19-1c1c1e?logo=react&logoColor=5aa9ff)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-1c1c1e?logo=typescript&logoColor=5aa9ff)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-1c1c1e?logo=tailwindcss&logoColor=5aa9ff)
+![Go](https://img.shields.io/badge/Go-1.26-1c1c1e?logo=go&logoColor=5aa9ff)
+![WebSocket](https://img.shields.io/badge/live-WebSocket-1c1c1e)
+
+[How a round works](#how-a-round-works) · [Try it](#try-it) · [Roadmap](#roadmap) · [Design docs](docs/README.md)
+
+</div>
+
+> [!NOTE]
+> **Kuis is an early prototype.** It runs on one laptop, with phones on the same Wi-Fi, and has one sample quiz.
+> There is no public site yet; `kuis.mctm.web.id` is the planned address. The app itself is in Indonesian.
+
+## Why another quiz app?
+
+Many quiz games give the most points to the fastest thumb. Kuis asks a different question: *do you know it, and do you know
+that you know it?*
+
+- **Bet on your confidence.** A sure answer earns the most when it is right and costs the most when it is wrong.
+  The points are balanced so that being honest is the best strategy.
+- **Discuss, then vote again.** When 30–70% of the class is right, Kuis suggests a discussion before showing the answer.
+- **See what was misunderstood.** Each player's recap starts with the answers they were sure about but got wrong.
+- **Speed earns nothing by default.** Time only breaks ties, unless the quiz turns on a speed bonus.
+
+## How a round works
+
+<img src="docs/images/round.webp" alt="Four phone screens: choosing an answer, betting on confidence, discussing with a neighbor, and seeing the result" width="100%">
+
+| How sure? | Right | Wrong | Best choice when your chance of being right is |
+|---|---:|---:|---|
+| **Ragu** (unsure) | +400 | 0 | below 40% |
+| **Cukup yakin** (fairly sure) | +700 | −200 | 40–67% |
+| **Yakin** (sure) | +1000 | −800 | above 67% |
+
+After a discussion, the first and second answers each count for half. All of these numbers are quiz settings, not fixed rules.
+
+## On the projector
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/host-lobby.webp" alt="Lobby with a QR code, a six-digit code and the names of the players"></td>
+<td width="33%"><img src="docs/images/host-discussion.webp" alt="Discussion screen with a two-minute countdown"></td>
+<td width="33%"><img src="docs/images/host-before-after.webp" alt="Answer distribution before and after the discussion, without the correct answer"></td>
+</tr>
+<tr>
+<td align="center"><b>Join</b> by QR or code</td>
+<td align="center"><b>Discuss</b> with a neighbor</td>
+<td align="center"><b>Compare</b> before and after</td>
+</tr>
+</table>
+
+Shortcuts: <kbd>Space</kbd> presses the main button, <kbd>D</kbd> starts a discussion, and <kbd>F</kbd> toggles full screen.
+
+## Try it
+
+You need [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nodejs.org/) 22+.
+
+```bash
+git clone https://github.com/mctosima/kuis.mctm.web.id.git
+cd kuis.mctm.web.id/web && npm ci && npm run build
+cd ../server && go run .
+```
+
+1. Open `http://localhost:3109/host` on the same computer and press **Buka ruang tunggu**.
+2. Scan the QR code with phones on the same Wi-Fi.
+3. Press **Mulai**.
+
+On a Mac, you can double-click `start.command` instead of using the terminal. To use your own questions, edit
+[`server/sample-quiz.json`](server/sample-quiz.json); changes apply to the next game.
+
+## How it is built
+
+```
+phones ──┐                       ┌─ game rules, clock and scores
+         ├── WebSocket ── Go ────┤
+laptop ──┘                       └─ settings (defaults.json + quiz)
+```
+
+- **The server decides everything.** Time, score, and state live in Go; browsers only display them.
+- **No peeking.** The correct answer is not sent to any browser before the reveal, so it cannot be found in the developer tools.
+- **Reconnects are safe.** A phone that drops or reloads returns to the same question with the same score.
+
+| Folder | What is inside |
+|---|---|
+| [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket |
+| [`web/`](web) | React front end: `src/player` for phones, `src/host` for the projector |
+| [`docs/`](docs/README.md) | Design documents, from gameplay to every setting |
+
+Run the tests with `go test ./...` in `server/`. `npm run build` in `web/` also checks the types.
+
+## Roadmap
+
+- [x] **Prototype:** join, answer, bet, discuss, revote, results
+- [ ] **Quizzes and accounts:** Google login for hosts, quiz editor, settings screen, paste questions from AI
+- [ ] **Bluffs:** players write false answers to fool each other
+- [ ] **Reports:** misconception map, exports, follow-up quizzes
+- [ ] **Release:** public site
+
+Details are in [docs/07-phases.md](docs/07-phases.md).
+
+## License
+
+No license has been chosen yet, so all rights are reserved for now.
