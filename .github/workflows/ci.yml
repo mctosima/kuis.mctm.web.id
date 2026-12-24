@@ -29,6 +29,15 @@ jobs:
         run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
       - run: go vet ./...
       - run: go test -race ./...
+      - name: Try the script that updates the VM
+        working-directory: .
+        run: deploy/test.sh
+      - name: Build the server image and start it as the VM does
+        working-directory: .
+        run: |
+          docker build --build-arg COMMIT="$GITHUB_SHA" -t kuis-server server
+          docker run -d -p 127.0.0.1:3109:3109 --read-only --cap-drop ALL --security-opt no-new-privileges --memory 256m kuis-server
+          PAUSE=1 deploy/wait-for-version.sh http://127.0.0.1:3109/version "$GITHUB_SHA" 30
 
   web:
     runs-on: ubuntu-latest
@@ -69,6 +78,8 @@ jobs:
         run: psql "$DB_URL" -c 'create role anon' -c 'create role authenticated'
       - name: Apply all migrations to an empty database
         run: supabase db push --remote="$DB_URL" --yes
+      - name: Check that a release would see all migrations
+        run: deploy/check-migrations.sh
       - name: Check that browsers cannot reach the tables
         run: |
           problems=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -At -f supabase/check.sql)

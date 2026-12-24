@@ -8,3 +8,4 @@ CLAUDE.local.md
 !.env.example
 supabase/.temp/
 supabase/.branches/
+.wrangler/

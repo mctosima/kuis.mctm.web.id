@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { apiOrigin } from './api';
 import type { GameState } from './types';
 
 export type Hello =
@@ -47,7 +48,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
     const connect = () => {
       window.clearTimeout(retryTimer);
       heard = performance.now();
-      const mine = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+      const mine = new WebSocket(`${apiOrigin.replace(/^http/, 'ws')}/ws`);
       ws = mine;
       socket.current = mine;
       mine.onopen = () => mine.send(JSON.stringify(current));

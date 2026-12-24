@@ -22,28 +22,79 @@ phone / laptop --> kuis.mctm.web.id         Cloudflare, static files (React)
 
 ## Deployment
 
-Decided by Martin on 2026-12-24: automatic, but only after he approves it. Not built yet (K-045 to K-047 in the [backlog](BACKLOG.md)).
+Decided by Martin on 2026-12-24: automatic, but only after he approves it. The code is ready (K-045 to K-047 in the [backlog](BACKLOG.md)) but
+**switched off, and it has never run against the real VM or Cloudflare.**
 
 ```
-merge PRs --> GitHub Actions: test, build --> Martin presses Approve --+--> Cloudflare: static files
-                                                                       +--> the VM fetches the approved image and starts it
+merge PRs --> CI --> Release: build once --> Martin presses Approve --> signed release file --> the VM starts that image
+                                                                   --> server runs it? --> Cloudflare: static files --> site shows it?
 ```
 
-- One release contains several merged PRs. Approval works from a phone or tablet through a protected GitHub environment, `production`.
+- `.github/workflows/release.yml` starts after CI passes on `main`. One release contains every PR merged since the last one. A newer build
+  cancels older ones that still wait. Approval works from a phone or tablet through the protected GitHub environment `production`.
 - **The VM fetches releases; GitHub never logs in to the VM.** The VM is on a private network, and its password must not leave Martin's devices.
-- The VM runs only the exact image that was approved, and goes back to the previous one if the health check fails.
-- Until this exists, trial runs happen on the Mac, and any production change needs Martin's approval first.
+  `deploy/kuis-update` looks every minute for the release file, which is attached to the GitHub release named `production`.
+- **The VM runs only the exact image that was approved.** The file names the image by its digest and is signed with a key that only the approved
+  job can read. A release is tried once, and an older file never replaces a newer one. If the VM cannot start it within 7 minutes, it never does,
+  so a red run stays not deployed until it is approved again.
+- The old server stops before the new one starts, so running games pause for some seconds. If the new server is not healthy within a minute, the previous one starts again.
+- The front end is released only after the server runs the new version, so both must work with the version before them for a few minutes.
+- A release stops if the database lacks a migration of that version: approve **Migrate database** first.
+
+### Which version is running
+
+The **Release** run on GitHub turns green only when both addresses answer with the approved commit, and red when they do not. To check by hand,
+open these and compare `commit` with the newest commit of the release:
+
+- Server: `https://kuis-api.mctm.web.id/version`
+- Site: `https://kuis.mctm.web.id/version.json`
+
+### Going back to an older release
+
+Open the older **Release** run on GitHub, which must have been green, choose **Re-run all jobs**, and approve it. Any other approval of an older
+version is refused. Cancel such a run when you change your mind, because newer releases wait for it. The database is not taken back, which is why migrations only add.
+A run can be repeated for 30 days; after that, revert the PR instead.
+
+### Turning releases on
+
+Needed once, from the laptop, after K-012. Until step 5 every **Release** run is skipped.
+
+1. **Signing key:** `ssh-keygen -t ed25519 -N '' -C kuis-release -f kuis-release`. Put the content of `kuis-release` in the secret
+   `RELEASE_SIGNING_KEY` of the GitHub environment `production`, then delete that file. `kuis-release.pub` goes to the VM.
+2. **Cloudflare token** in the same environment: `CLOUDFLARE_API_TOKEN`, which may edit Workers scripts in the account and Workers routes in the zone
+   `mctm.web.id`, and `CLOUDFLARE_ACCOUNT_ID`.
+3. **VM** (needs Docker, systemd, curl, and OpenSSH), as root, from a copy of `deploy/`:
+
+   ```bash
+   install -m 755 kuis-update /usr/local/bin/
+   install -m 644 kuis-update.service kuis-update.timer /etc/systemd/system/
+   install -d -m 755 /etc/kuis
+   echo "kuis-release namespaces=\"kuis-release\" $(cat kuis-release.pub)" > /etc/kuis/allowed_signers
+   echo 'PORT=3109' > /etc/kuis/deploy.conf      # a free port; MEMORY can be set here too
+   install -m 600 /dev/null /etc/kuis/server.env # then add KUIS_DB_URL and KUIS_DB_PASSWORD, without quotes
+   ```
+
+   Save Supabase's certificate as `/etc/kuis/supabase-ca.crt`; the server sees it as `/supabase-ca.crt`, so `KUIS_DB_URL` ends in
+   `?sslmode=verify-full&sslrootcert=/supabase-ca.crt`. See [Connecting the server](#connecting-the-server).
+4. **Tunnel:** point `kuis-api.mctm.web.id` to `http://127.0.0.1:<PORT>`.
+5. Set the repository variable `RELEASE_ENABLED` to `true`, and re-run the newest CI run on `main`. After its build, check that the package `kuis-server` is
+   public, because the VM fetches it without a password. Then `systemctl enable --now kuis-update.timer`, and approve.
+
+On the VM, `journalctl -u kuis-update` shows what happened. After changing `server.env`, run
+`kuis-update --now`: it starts the running version again with the new settings, and shows the result. On a rebuilt VM the same command starts the
+version that was approved last. The script does not update itself: when `deploy/kuis-update` changes, copy it again.
 
 ### Where secrets live
 
 | Value | Place | Needed from |
 |---|---|---|
-| Cloudflare token, limited to deploying this site | GitHub environment `production` | K-045 |
+| `CLOUDFLARE_API_TOKEN`, limited to deploying this site, and `CLOUDFLARE_ACCOUNT_ID` | GitHub environment `production` | K-040 |
+| `RELEASE_SIGNING_KEY`, which proves to the VM that a release was approved | GitHub environment `production` | K-040 |
 | `GOOGLE_CLIENT_ID`, `ADMIN_EMAIL` | Settings file on the VM, readable only by root | K-012 |
 | `RESEND_API_KEY` | Same file | K-013 |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, limited to the two Khuizzz buckets | Same file | K-019 |
 | `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | GitHub environment `production`, only for migrations (set on 2026-12-24) | Now |
-| `KUIS_DB_URL`, `KUIS_DB_PASSWORD`, for the limited role `kuis_server` | Settings file on the VM, readable only by root | K-047 |
+| `KUIS_DB_URL`, `KUIS_DB_PASSWORD`, for the limited role `kuis_server` | Settings file on the VM, readable only by root | K-040 |
 
 Never put any of these in the repo, in a Claude project, or in a cloud environment's variables. Development and tests must work without them.
 
@@ -104,7 +155,7 @@ development and tests keep games in memory only.
 
 ### Connecting the server
 
-Needed once, before the first release (K-047):
+Needed once, before the first release (K-040):
 
 1. In the Supabase SQL editor, run `alter role kuis_server password '…'` with a new long password.
 2. Set `KUIS_DB_PASSWORD` to it, and `KUIS_DB_URL` to the session pooler address with `?sslmode=verify-full&sslrootcert=<file>`.
@@ -146,7 +197,8 @@ before the phone is told it was saved.
 - Only the owning host can control a game. The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Rate-limit code attempts and connections per IP address, but loosely, because a whole class usually shares one Wi-Fi address.
 - The server checks image type and size. User text is always rendered as text, never as HTML or code.
-- WebSocket and API requests are accepted only from the Khuizzz origin.
+- WebSocket and API requests are accepted only from the Khuizzz origin. The site and the server have different addresses, so the teacher page needs
+  CORS for exactly that site; it comes with login (K-012).
 - The container runs without extra privileges and with a memory limit, per the VM rules.
 
 ## Privacy

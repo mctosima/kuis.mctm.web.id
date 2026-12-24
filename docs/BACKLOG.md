@@ -26,12 +26,12 @@ IDs are never reused.
 
 | ID | Item | Done when | Priority | Size | Status |
 |---|---|---|---|---|---|
-| K-012 | Google login for hosts | A host signs in and out; an unverified email is refused; the `ADMIN_EMAIL` account is the admin | P1 | M | Ready |
-| K-045 | Release workflow | GitHub builds once, waits for Martin's approval, and deploys the static files to Cloudflare | P1 | M | Waiting for K-012 |
-| K-046 | Server image | Each approved release has exactly one published image | P1 | M | Waiting for K-012 |
-| K-047 | The VM fetches releases | It runs only the approved image, checks its health, goes back if it fails, stops the old server before starting the new one, and saves games to Supabase as `kuis_server` | P1 | M | Waiting for K-046 |
+| K-012 | Google login for hosts | A host signs in and out; an unverified email is refused; the `ADMIN_EMAIL` account is the admin; the teacher page works when the site and the server have different addresses | P1 | M | Ready |
+| K-045 | Release workflow | GitHub builds once, waits for Martin's approval, and deploys the static files to Cloudflare | P1 | M | In review. Code only, switched off |
+| K-046 | Server image | Each approved release has exactly one published image | P1 | M | In review. Code only, switched off |
+| K-047 | The VM fetches releases | It runs only the approved image, checks its health, goes back if it fails, stops the old server before starting the new one, and saves games to Supabase as `kuis_server` | P1 | M | In review. Code only, not on the VM |
 | K-042 | Page that explains what data is stored | It is linked from the login page and matches what the app really stores | P1 | S | Waiting for K-012 |
-| K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, and Martin has played it from the tablet and real phones | P1 | M | Waiting for K-042, K-045, K-047 |
+| K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, releases are [turned on](06-technical.md#turning-releases-on), and Martin has played it from the tablet and real phones | P1 | M | Waiting for K-012, K-042, K-045 to K-047 |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |
 | K-014 | My quizzes | A host can create, rename, duplicate, and delete their own quizzes only | P1 | M | Waiting for K-012 |
 | K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview | P1 | L | Waiting for K-014 |

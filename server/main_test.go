@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -89,4 +90,31 @@ func TestSocketRoundTrip(t *testing.T) {
 	expect(host, `"connected":false`)
 	expect(dial(`{"type":"join","code":"000000","name":"X"}`), `"not_found"`)
 	expect(dial(`{"type":"host","code":"`+g.Code+`","token":"bad"}`), `"session_expired"`)
+}
+
+func TestSocketOrigins(t *testing.T) {
+	srv := testServer(t)
+	for origin, want := range map[string]bool{
+		srv.URL: true, "http://join.test": true, "https://join.test": false, "http://evil.example": false, "http://join.test.evil.example": false,
+	} {
+		c, _, err := websocket.Dial(t.Context(), srv.URL+"/ws", &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {origin}}})
+		if err == nil {
+			c.CloseNow()
+		}
+		if (err == nil) != want {
+			t.Errorf("origin %q: %v, want accepted %v", origin, err, want)
+		}
+	}
+}
+
+func TestVersion(t *testing.T) {
+	res, err := http.Get(testServer(t).URL + "/version")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	// The update script on the VM compares the whole text.
+	if body, _ := io.ReadAll(res.Body); string(body) != `{"commit":"dev"}` {
+		t.Errorf("got %q", body)
+	}
 }

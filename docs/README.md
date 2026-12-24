@@ -56,7 +56,7 @@ players who **understand**, not the fastest ones, and tells the teacher what the
 - Hosts log in with Google through the existing mctm.web.id setup. The admin is one account, set in `ADMIN_EMAIL`.
 - The database is Supabase Postgres instead of SQLite, with automatic migrations: [06-technical.md](06-technical.md#database).
 - The first private release comes right after login instead of at the end: [07-phases.md](07-phases.md).
-- Deployment will be automatic after Martin approves each release: [06-technical.md](06-technical.md#deployment).
+- Deployment is automatic after Martin approves each release; the code is ready but switched off: [06-technical.md](06-technical.md#deployment).
 - The ID number is called "Nomor ID" in the app instead of NIM, with a hint the host can change: [04-reports.md](04-reports.md#id-number).
 - Betting with a balance and power-ups are planned, both optional and off by default: [01-gameplay.md](01-gameplay.md#betting-with-a-balance).
 - Development rules, a backlog, and a changelog are in place. Khuizzz must stay adjustable: see [10-development.md](10-development.md).

@@ -1,0 +1,162 @@
+# After CI passes on main: builds once, waits for Martin's approval, and then releases exactly that build.
+# Does nothing until the repository variable RELEASE_ENABLED is "true". Setup and secrets:
+# docs/06-technical.md, "Turning releases on".
+name: Release
+# The next build reads the commit from this name, because GitHub lists these runs under another commit.
+run-name: Release ${{ github.event.workflow_run.head_sha }}
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+env:
+  COMMIT: ${{ github.event.workflow_run.head_sha }}
+  API: https://kuis-api.mctm.web.id
+  SITE: https://kuis.mctm.web.id
+
+jobs:
+  build:
+    # "push" keeps out pull requests from a fork whose branch is also called main.
+    if: >-
+      vars.RELEASE_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - name: Cancel older releases that still wait for approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A run that was started again by hand is kept: someone is going back on purpose.
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?status=waiting" \
+            --jq '.workflow_runs[] | select(.run_attempt == 1) | "\(.id) \(.display_title)"' > waiting.txt || true # only tidying up
+          while read -r id _ commit; do
+            order=$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...$COMMIT" --jq .status < /dev/null || true)
+            [ "$order" != ahead ] || gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" < /dev/null || true
+          done < waiting.txt
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the front end
+        working-directory: web
+        run: |
+          npm ci
+          VITE_API_ORIGIN="$API" npm run build
+          printf '{"commit":"%s"}' "$COMMIT" > dist/version.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: web/dist
+          if-no-files-found: error
+      - name: Build and publish the server image
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image=ghcr.io/mctosima/kuis-server
+          docker build --build-arg COMMIT="$COMMIT" -t "$image:$COMMIT" server
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image:$COMMIT"
+          exact=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$COMMIT" | grep "^$image@")
+          echo "image=$exact" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+      url: https://kuis.mctm.web.id
+    concurrency:
+      group: release-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v7
+        with:
+          name: web
+          path: web/dist
+      # Going back is on purpose only when all jobs of a run that was green before are run again.
+      # "Re-run failed jobs" does not build again, so the build then has an older attempt number.
+      - name: Check that this is not older than the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_ATTEMPT: ${{ needs.build.outputs.attempt }}
+        shell: bash # with pipefail, so an error at GitHub never looks like "nothing was released yet"
+        run: |
+          rollback=false
+          for ((n = 1; n < GITHUB_RUN_ATTEMPT; n++)); do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$n" --jq .conclusion)
+            [ "$result" != success ] || [ "$BUILD_ATTEMPT" != "$GITHUB_RUN_ATTEMPT" ] || rollback=true
+          done
+          approved= files=
+          releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qx production <<< "$releases"; then
+            files=$(gh release view production --json assets --jq '.assets[].name')
+          fi
+          # The file is missing when an upload was cut off; this run then repairs it.
+          if grep -qx release.txt <<< "$files"; then
+            last=$(gh release download production -p release.txt -O -)
+            approved=$(sed -n 's/^commit=//p' <<< "$last")
+            # A run that was started before the last approval is forgotten, not on purpose.
+            started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.run_started_at | fromdate')
+            [ "$started" -gt "$(sed -n 's/^released_at=//p' <<< "$last")" ] || rollback=false
+          fi
+          deploy/check-order.sh "$approved" "$COMMIT" "$rollback"
+      - name: Check that the database is ready
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: deploy/check-migrations.sh
+      - name: Tell the VM which image is approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          IMAGE: ${{ needs.build.outputs.image }}
+        run: |
+          cd "$RUNNER_TEMP"
+          (umask 077 && printf '%s\n' "$KEY" > key)
+          printf 'released_at=%s\ncommit=%s\nimage=%s\n' "$(date +%s)" "$COMMIT" "$IMAGE" > release.txt
+          ssh-keygen -Y sign -f key -n kuis-release release.txt
+          rm key
+          gh release view production > /dev/null 2>&1 ||
+            gh release create production --latest=false --title 'Approved server' \
+              --notes 'The VM reads these files to learn which server image was approved. Do not edit them.'
+          gh release upload production release.txt release.txt.sig --clobber
+      # Longer than MAX_AGE_SECONDS in kuis-update plus one update, so the VM never starts a release after this gives up.
+      - name: Wait until the server runs this version
+        run: deploy/wait-for-version.sh "$API/version" "$COMMIT" 600
+      - name: Release the front end
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.177.0 deploy
+      - name: Wait until the site shows this version
+        run: deploy/wait-for-version.sh "$SITE/version.json" "$COMMIT" 300
