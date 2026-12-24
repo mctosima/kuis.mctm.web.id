@@ -107,10 +107,11 @@ Run the tests with `go test ./...` in `server/`. `npm run build` in `web/` also 
 ## Roadmap
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
-- [ ] **Quizzes and accounts:** Google login for hosts, quiz editor, settings screen, paste questions from AI
+- [ ] **First private release:** database, Google login for hosts, and a site for the first tests
+- [ ] **Quizzes and accounts:** quiz editor, settings screen, paste questions from AI
 - [ ] **Bluffs:** players write false answers to fool each other
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
-- [ ] **Release:** public site
+- [ ] **Open to everyone:** other hosts can ask for access
 
 See the [backlog](docs/BACKLOG.md) for details, the [changelog](docs/CHANGELOG.md) for what is new, and the
 [development rules](docs/10-development.md) for how changes are made.
