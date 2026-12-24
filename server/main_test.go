@@ -13,10 +13,11 @@ import (
 	"github.com/coder/websocket"
 
 	"kuis/internal/game"
+	"kuis/internal/library"
 )
 
 func testServer(t *testing.T) *httptest.Server {
-	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", publicURL: "http://join.test", port: "0"}
+	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", quizzes: library.NewMemory(), publicURL: "http://join.test", port: "0"}
 	srv := httptest.NewServer(s.routes(t.TempDir()))
 	t.Cleanup(srv.Close)
 	return srv

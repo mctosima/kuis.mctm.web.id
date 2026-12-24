@@ -6,6 +6,7 @@ export const apiOrigin: string = import.meta.env.VITE_API_ORIGIN || location.ori
 export type Problem = {
   kind:
     | 'not_teacher' | 'quiz_invalid' | 'failed' | 'offline'
+    | 'quiz_not_found' | 'quiz_limit' | 'title_invalid'
     | 'login_required' | 'not_host' | 'login_failed' | 'login_expired' | 'email_unverified' | 'wrong_address';
   detail?: string;
 };
@@ -14,7 +15,7 @@ export type Problem = {
 export const offlineText = apiOrigin === location.origin ? id.host.offlineLocal : id.host.offline;
 
 /** Calls the server as the logged-in teacher. Rejects with a Problem. */
-export async function call<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: object): Promise<T> {
+export async function call<T>(path: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE' = 'GET', body?: object): Promise<T> {
   let res: Response;
   try {
     res = await fetch(apiOrigin + path, {

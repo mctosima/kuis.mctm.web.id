@@ -39,4 +39,5 @@ for a single question, such as time limit, points, and whether confidence is ask
 
 ## Sharing
 
-Quizzes are private. A share link lets another host copy the quiz. There is no public catalog yet.
+Quizzes are private: each host sees only their own, plus the server's sample quiz, which everyone can open or duplicate but not change.
+Deleting a quiz keeps the games that were played with it. A share link (planned, K-024) lets another host copy the quiz. There is no public catalog yet.

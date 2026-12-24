@@ -30,9 +30,8 @@ IDs are never reused.
 | K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, releases are [turned on](06-technical.md#turning-releases-on), and Martin has played it from the tablet and real phones | P1 | M | In progress |
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready after K-040 |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |
-| K-014 | My quizzes | A host can create, rename, duplicate, and delete their own quizzes only | P1 | M | Ready |
-| K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview | P1 | L | Waiting for K-014 |
-| K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code | P1 | M | Waiting for K-014 |
+| K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview | P1 | L | Ready |
+| K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code | P1 | M | Ready |
 | K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Waiting for K-016 |
 | K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | Waiting for K-015 |
 | K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Waiting for K-015 |
@@ -40,7 +39,7 @@ IDs are never reused.
 | K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default | P2 | L | Waiting for K-016 |
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Waiting for K-016 |
 | K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent | P3 | S | Waiting for K-016 |
-| K-024 | Share a quiz by link | Another host gets their own copy | P3 | S | Waiting for K-014 |
+| K-024 | Share a quiz by link | Another host gets their own copy | P3 | S | Ready |
 | K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report, never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | Waiting for K-016 |
 | K-026 | Betting with a balance | A host can turn it on instead of confidence levels and set the starting balance, the bet amounts, and what is won or lost: [design](01-gameplay.md#betting-with-a-balance) | P2 | L | Waiting for K-016. Split it before work starts |
 

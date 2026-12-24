@@ -121,8 +121,8 @@ jobs:
           PW="$RUNNER_TEMP/pw" timeout 180 node .claude/skills/verify/main-kuis.mjs --out screenshots/game
       - name: Check the start pages on phone and laptop sizes
         run: |
-          node .claude/skills/verify/cek-layar.mjs http://localhost:3109/ http://localhost:3109/host http://localhost:3109/privasi --out screenshots/pages
-          node .claude/skills/verify/cek-layar.mjs http://localhost:3109/ http://localhost:3109/host http://localhost:3109/privasi --gelap --out screenshots/pages
+          node .claude/skills/verify/cek-layar.mjs http://localhost:3109/ http://localhost:3109/host "http://localhost:3109/host?kuis=0" http://localhost:3109/privasi --out screenshots/pages
+          node .claude/skills/verify/cek-layar.mjs http://localhost:3109/ http://localhost:3109/host "http://localhost:3109/host?kuis=0" http://localhost:3109/privasi --gelap --out screenshots/pages
       - uses: actions/upload-artifact@v7
         if: always()
         with:

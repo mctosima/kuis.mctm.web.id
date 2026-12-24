@@ -50,7 +50,7 @@ type write struct {
 // the rest, and whatever is waiting goes out together in one round trip.
 type Store struct {
 	pool   *pgxpool.Pool
-	desk   *pgxpool.Pool   // logging in and out, see accounts.go
+	desk   *pgxpool.Pool   // accounts and "My quizzes", see accounts.go
 	ctx    context.Context // ends when Close gives up
 	giveUp context.CancelFunc
 	busy   sync.WaitGroup
@@ -159,7 +159,7 @@ func checkTLS(c *pgx.ConnConfig) error {
 func checkRole(ctx context.Context, pool *pgxpool.Pool) error {
 	var migrated, powerful bool
 	err := pool.QueryRow(ctx, `
-		select to_regclass('kuis.sessions') is not null,
+		select exists (select from pg_attribute where attrelid = to_regclass('kuis.quizzes') and attname = 'host_id'),
 			rolsuper or rolcreaterole or coalesce(has_schema_privilege(to_regnamespace('kuis')::oid, 'create'), false)
 		from pg_roles where rolname = current_user`).Scan(&migrated, &powerful)
 	switch {
@@ -371,12 +371,9 @@ func refused(err error) bool {
 	return errors.As(err, &pg) && (strings.HasPrefix(pg.Code, "22") || strings.HasPrefix(pg.Code, "23"))
 }
 
-// CreateGame stores the quiz as it is now, and the game with its own copy.
+// CreateGame stores the game with its own copy of the quiz. A quiz file is also
+// stored as it is now; a quiz made in the app already is.
 func (s *Store) CreateGame(ctx context.Context, g game.GameRecord) (int64, error) {
-	quizSettings, err := object(g.Quiz.Settings)
-	if err != nil {
-		return 0, err
-	}
 	rules, err := json.Marshal(g.Rules)
 	if err != nil {
 		return 0, err
@@ -386,33 +383,46 @@ func (s *Store) CreateGame(ctx context.Context, g game.GameRecord) (int64, error
 		return 0, err
 	}
 	batch := &pgx.Batch{}
-	batch.Queue(`
-		insert into kuis.quizzes (source, title, settings) values ($1, $2, $3)
-		on conflict (source) do update set title = excluded.title, settings = excluded.settings, updated_at = now()`,
-		g.Quiz.Source, g.Quiz.Title, quizSettings)
-	batch.Queue(`delete from kuis.questions where quiz_id = (select id from kuis.quizzes where source = $1)`, g.Quiz.Source)
-	for i, q := range g.Quiz.Questions {
-		options, err := json.Marshal(q.Options)
-		if err != nil {
+	if g.Quiz.ID == 0 {
+		if err := queueQuizFile(batch, g.Quiz); err != nil {
 			return 0, err
 		}
-		own, err := object(q.Settings)
-		if err != nil {
-			return 0, err
-		}
-		batch.Queue(`
-			insert into kuis.questions (quiz_id, position, type, text, options, correct, explanation, settings)
-			select id, $2, $3, $4, $5, $6, $7, $8 from kuis.quizzes where source = $1`,
-			g.Quiz.Source, i+1, q.Type, q.Text, options, q.Correct, q.Explanation, own)
 	}
 	var id int64
 	batch.Queue(`
 		insert into kuis.games (quiz_id, code, host_token_hash, title, settings, items, host_id)
-		select id, $2, $3, $4, $5, $6, nullif($7::bigint, 0) from kuis.quizzes where source = $1 returning id`,
-		g.Quiz.Source, g.Code, g.HostTokenHash, g.Quiz.Title, rules, items, g.Host,
+		values ((select id from kuis.quizzes where id = $8 or source = $1), $2, $3, $4, $5, $6, nullif($7::bigint, 0)) returning id`,
+		g.Quiz.Source, g.Code, g.HostTokenHash, g.Quiz.Title, rules, items, g.Host, g.Quiz.ID,
 	).QueryRow(func(row pgx.Row) error { return row.Scan(&id) })
 	err = s.pool.SendBatch(ctx, batch).Close()
 	return id, err
+}
+
+func queueQuizFile(batch *pgx.Batch, q game.Quiz) error {
+	own, err := object(q.Settings)
+	if err != nil {
+		return err
+	}
+	batch.Queue(`
+		insert into kuis.quizzes (source, title, settings) values ($1, $2, $3)
+		on conflict (source) do update set title = excluded.title, settings = excluded.settings, updated_at = now()`,
+		q.Source, q.Title, own)
+	batch.Queue(`delete from kuis.questions where quiz_id = (select id from kuis.quizzes where source = $1)`, q.Source)
+	for i, question := range q.Questions {
+		options, err := json.Marshal(question.Options)
+		if err != nil {
+			return err
+		}
+		own, err := object(question.Settings)
+		if err != nil {
+			return err
+		}
+		batch.Queue(`
+			insert into kuis.questions (quiz_id, position, type, text, options, correct, explanation, settings)
+			select id, $2, $3, $4, $5, $6, $7, $8 from kuis.quizzes where source = $1`,
+			q.Source, i+1, question.Type, question.Text, options, question.Correct, question.Explanation, own)
+	}
+	return nil
 }
 
 // LoadGames reads all games that can still be opened, with their players and

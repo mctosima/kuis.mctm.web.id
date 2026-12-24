@@ -24,6 +24,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 
 	"kuis/internal/game"
+	"kuis/internal/library"
 	"kuis/internal/login"
 )
 
@@ -56,13 +57,13 @@ func newFakeGoogle(t *testing.T) fakeGoogle {
 }
 
 // loginServer runs with Google login on, over HTTPS as in a release.
-func loginServer(t *testing.T) (*httptest.Server, fakeGoogle) {
+func loginServer(t *testing.T, quizFile ...string) (*httptest.Server, fakeGoogle) {
 	google := newFakeGoogle(t)
 	l := login.New(login.Config{
 		ClientID: "client", AdminEmail: "Admin@example.com", Site: testSite,
 		Keys: &oidc.StaticKeySet{PublicKeys: []crypto.PublicKey{google.key.Public()}},
 	}, login.NewMemory())
-	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", publicURL: testSite, port: "0", login: l}
+	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: append(quizFile, "sample-quiz.json")[0], quizzes: library.NewMemory(), publicURL: testSite, port: "0", login: l}
 	srv := httptest.NewTLSServer(s.routes(t.TempDir()))
 	t.Cleanup(srv.Close)
 	return srv, google
@@ -304,7 +305,7 @@ func TestLoginSettings(t *testing.T) {
 // An open game must.
 func TestSlowRequestsAreCutOff(t *testing.T) {
 	const limit = 200 * time.Millisecond
-	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", port: "0"}
+	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", quizzes: library.NewMemory(), port: "0"}
 	srv := httptest.NewUnstartedServer(nil)
 	srv.Config = httpServer(s.routes(t.TempDir()), limit)
 	srv.Start()

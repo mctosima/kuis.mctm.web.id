@@ -90,6 +90,20 @@ export interface GameState {
   host?: HostView;
 }
 
+/** One line in "My quizzes". The quiz file of the server is the sample, with id 0. */
+export interface QuizEntry {
+  id: number;
+  title: string;
+  questions: number;
+}
+
+export interface QuizList {
+  quizzes: QuizEntry[];
+  title_max: number;
+  sample?: QuizEntry;
+  sample_error?: string;
+}
+
 export interface QuizInfo {
   title: string;
   questions: number;
