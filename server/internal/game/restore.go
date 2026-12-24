@@ -26,7 +26,7 @@ func (h *Hub) Restore(ctx context.Context) (int, error) {
 	slices.Reverse(saved) // when a code was used twice, the newest game keeps it
 	n := 0
 	for _, s := range saved {
-		g, err := restoreGame(s, h.now())
+		g, err := restoreGame(s, h.now(), h.limits)
 		if err != nil {
 			log.Printf("game %d is not opened again: %v", s.ID, err)
 			continue
@@ -53,7 +53,7 @@ func (h *Hub) Restore(ctx context.Context) (int, error) {
 
 // restoreGame rebuilds a game. One that was being played is paused, because the
 // class is not looking at it now. Drafts were never recorded and are gone.
-func restoreGame(s SavedGame, now time.Time) (*Game, error) {
+func restoreGame(s SavedGame, now time.Time, l Limits) (*Game, error) {
 	rules, err := settings.Resolve(s.Settings)
 	if err != nil {
 		return nil, err
@@ -90,9 +90,15 @@ func restoreGame(s SavedGame, now time.Time) (*Game, error) {
 		}
 		g.items = append(g.items, it)
 	}
+	// The class of a recent game is on its way back and keeps its seats. An older
+	// game must not take them from a new class.
+	lastSeen := now
+	if s.Idle >= l.HostHold {
+		lastSeen = now.Add(-s.Idle)
+	}
 	players := map[string]*player{}
 	for _, rec := range s.Players {
-		p := &player{id: rec.ID, tokenHash: rec.TokenHash, name: rec.Name, lastSeen: now, missing: true, orders: map[*item][]int{}}
+		p := &player{id: rec.ID, tokenHash: rec.TokenHash, name: rec.Name, lastSeen: lastSeen, missing: true, orders: map[*item][]int{}}
 		players[p.id] = p
 		g.players = append(g.players, p)
 	}

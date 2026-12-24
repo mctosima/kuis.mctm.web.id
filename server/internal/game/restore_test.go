@@ -227,12 +227,16 @@ func TestAbandonedGameIsFinishedNotReopened(t *testing.T) {
 	tb.pick("Ani", 1, 2)
 	tb.press("close", "reveal")
 	hub := NewHub(DefaultLimits, rec)
+	for idle, seats := range map[time.Duration]int{10 * time.Minute: 1, DefaultLimits.HostHold: 0} {
+		rec.idle = idle
+		if _, err := hub.Restore(t.Context()); err != nil || hub.seats(hub.now()) != seats {
+			t.Errorf("idle for %v: %d seats held, want %d (%v)", idle, hub.seats(hub.now()), seats, err)
+		}
+		hub = NewHub(DefaultLimits, rec)
+	}
 	rec.idle = DefaultLimits.ResumeWithin - time.Second
 	if n, err := hub.Restore(t.Context()); n != 1 || err != nil || rec.progress.Finished {
 		t.Fatalf("a recent game: %d opened, %v", n, err)
-	}
-	if hub.seats(hub.now()) != 1 {
-		t.Error("a player lost the seat before the phone could reconnect")
 	}
 	hub, rec.idle = NewHub(DefaultLimits, rec), DefaultLimits.ResumeWithin
 	if n, err := hub.Restore(t.Context()); n != 1 || err != nil || hub.games[tb.code].phase != finished {
