@@ -50,6 +50,7 @@ healthy() {
 handle() {
   [ "$released_at" -gt "$handled" ] || return 0
   echo "$released_at" >"$state/handled.new"
+  sync "$state/handled.new"
   mv "$state/handled.new" "$state/handled"
 }
 
@@ -92,7 +93,7 @@ if [ -n "$now" ]; then flock 9; else flock -n 9 || exit 0; fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-if [ -n "$now" ] && [ -f "$state/running" ]; then
+if [ -n "$now" ] && [ -s "$state/running" ]; then
   cp "$state/running" "$work/release.txt" # it was checked when it was approved
 else
   for f in release.txt release.txt.sig; do
@@ -110,7 +111,8 @@ released_at=${BASH_REMATCH[1]} commit=${BASH_REMATCH[2]} digest=${BASH_REMATCH[4
 
 # Each release is tried once, and an older one never replaces a newer one.
 # With --now, this keeps the newest time, so an older file still cannot come back later.
-handled=$(cat "$state/handled" 2>/dev/null || echo 0)
+handled=$(cat "$state/handled" 2>/dev/null || true)
+[[ $handled =~ ^[0-9]{10}$ ]] || handled=0 # missing, or cut off by a power failure
 [ -n "$now" ] || [ "$released_at" -gt "$handled" ] || exit 0
 fresh
 
@@ -119,7 +121,7 @@ docker pull -q "$IMAGE$digest" >/dev/null || fail "Cannot fetch the image."
 fresh
 
 # Do not interrupt running games when only the front end has to be released again.
-settings=$({ cat "$conf/server.env"; [ ! -f "$conf/deploy.conf" ] || cat "$conf/deploy.conf"; } | sha256sum | cut -d' ' -f1)
+settings=$(for f in server.env deploy.conf supabase-ca.crt; do [ ! -f "$conf/$f" ] || cat "$conf/$f"; done | sha256sum | cut -d' ' -f1)
 running=$(docker container inspect -f '{{.Config.Image}} {{index .Config.Labels "kuis.settings"}}' "$NAME" 2>/dev/null || true)
 if [ "$running" = "$IMAGE$digest $settings" ] && healthy; then
   handle

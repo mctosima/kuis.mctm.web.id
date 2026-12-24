@@ -123,6 +123,14 @@ release 1 $((now + 2))
 expect 'unless the settings changed, and someone asks for it' ok 4 --now
 grep -q NEW_SETTING=1 <<<"$(docker inspect -f '{{.Config.Env}}' "$name")" || { echo 'FAILED: old settings'; exit 1; }
 
+echo new >"$t/conf/supabase-ca.crt"
+container=$(docker inspect -f '{{.Id}}' "$name")
+expect 'a new certificate also starts the server again' ok 4 --now
+[ "$container" != "$(docker inspect -f '{{.Id}}' "$name")" ] || { echo 'FAILED: it did not restart'; exit 1; }
+: >"$t/state/handled"
+release 2 $((now + 8))
+expect 'a state file that was cut off does not block releases' ok 2
+
 docker rm -f "$name" >/dev/null
 rm -r "$t/state"
 release 4 $((now - 1000))

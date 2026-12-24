@@ -2,6 +2,8 @@
 # Does nothing until the repository variable RELEASE_ENABLED is "true". Setup and secrets:
 # docs/06-technical.md, "Turning releases on".
 name: Release
+# The next build reads the commit from this name, because GitHub lists these runs under another commit.
+run-name: Release ${{ github.event.workflow_run.head_sha }}
 
 on:
   workflow_run:
@@ -36,10 +38,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs="repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?status=waiting"
-          for id in $(gh api "$runs" --jq ".workflow_runs[] | select(.id < $GITHUB_RUN_ID) | .id"); do
-            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
-          done
+          # A run that was started again by hand is kept: someone is going back on purpose.
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?status=waiting" \
+            --jq '.workflow_runs[] | select(.run_attempt == 1) | "\(.id) \(.display_title)"' > waiting.txt
+          while read -r id _ commit; do
+            order=$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...$COMMIT" --jq .status < /dev/null || true)
+            [ "$order" != ahead ] || gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" < /dev/null || true
+          done < waiting.txt
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.COMMIT }}
