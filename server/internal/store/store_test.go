@@ -3,8 +3,10 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -79,7 +81,7 @@ func arrives(t *testing.T, c chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-c:
-	case <-time.After(3 * time.Second):
+	case <-time.After(6 * time.Second):
 		t.Fatalf("%s was not saved in time", what)
 	}
 }
@@ -166,6 +168,50 @@ func TestSlowQueryDoesNotDelayOthers(t *testing.T) {
 	closeStore(t, s)
 }
 
+// The same, when the slow write and the others left in one round trip.
+func TestSlowWriteLeavesItsGroup(t *testing.T) {
+	s, db := testStore(t)
+	id := newGame(t, s)
+	names := []string{"slow", "fast1", "fast2"}
+	for _, p := range names {
+		joined, done := signal()
+		s.AddPlayer(id, game.PlayerRecord{ID: p, TokenHash: []byte("t"), Name: p})
+		s.AddAnswer(id, game.AnswerRecord{PlayerID: p}, done)
+		arrives(t, joined, p)
+	}
+	tx, err := db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
+	if _, err := tx.Exec(t.Context(), `select 1 from kuis.players where game_id = $1 and id = 'slow' for update`, id); err != nil {
+		t.Fatal(err)
+	}
+	plan := &Store{lanes: map[string][]write{}}
+	plan.changed = sync.NewCond(&plan.mu)
+	saved := map[string]chan struct{}{}
+	for _, p := range names {
+		c, done := signal()
+		saved[p] = c
+		plan.AddAnswer(id, game.AnswerRecord{PlayerID: p, Item: 1}, done)
+	}
+	s.mu.Lock() // hand over all three at once, so one writer takes them together
+	maps.Copy(s.lanes, plan.lanes)
+	s.ready = append(s.ready, plan.ready...)
+	s.changed.Signal()
+	s.mu.Unlock()
+	arrives(t, saved["fast1"], "an answer from the same group")
+	arrives(t, saved["fast2"], "an answer from the same group")
+	select {
+	case <-saved["slow"]:
+		t.Fatal("the slow answer was not slow, so this test proves nothing")
+	default:
+	}
+	tx.Rollback(t.Context())
+	arrives(t, saved["slow"], "the slow answer")
+	closeStore(t, s)
+}
+
 func TestLostConnectionsAreRetried(t *testing.T) {
 	s, db := testStore(t)
 	id := newGame(t, s)
@@ -211,11 +257,12 @@ func TestServerRoleIsLimited(t *testing.T) {
 	}
 }
 
-func TestUnencryptedAddressesAreRefused(t *testing.T) {
+func TestUnsafeAddressesAreRefused(t *testing.T) {
 	for address, ok := range map[string]bool{
 		"postgres://u@db.example/x":                         false,
 		"postgres://u@db.example/x?sslmode=disable":         false,
-		"postgres://u@db.example/x?sslmode=require":         true,
+		"postgres://u@db.example/x?sslmode=require":         false,
+		"postgres://u@db.example/x?sslmode=verify-full":     true,
 		"postgres://u@localhost/x?sslmode=disable":          true,
 		"postgres://u@localhost,db.example/x?sslmode=allow": false,
 	} {
@@ -223,7 +270,7 @@ func TestUnencryptedAddressesAreRefused(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := checkEncryption(cfg); (err == nil) != ok {
+		if err := checkTLS(cfg); (err == nil) != ok {
 			t.Errorf("%s: %v", address, err)
 		}
 	}

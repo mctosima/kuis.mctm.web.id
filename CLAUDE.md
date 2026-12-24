@@ -44,6 +44,8 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 - **Never publish online artifacts** (claude.ai pages, docs, or designs). On the Mac, show mockups and pages on `localhost`. In the cloud, show
   them as images (screenshot, PNG, JPEG) or a PDF.
 - **Run `/verify` before giving a PR command,** and say in the PR what was tried. Changes to docs only can skip it.
+- **No merge without a completed review.** When Codex or Copilot on GitHub cannot review the PR, run `/code-review high` as a separate reviewer, fix
+  the real findings, and only then tell Martin it can be merged: [code review](docs/10-development.md#code-review).
 - **Collect several merged PRs for each build and deploy,** except for urgent fixes.
 - **New ideas go to the backlog first,** not into the current PR. Update its statuses in the same PR as the work.
 - **Every bug fix gets a test.** User-visible changes go in [docs/CHANGELOG.md](docs/CHANGELOG.md).

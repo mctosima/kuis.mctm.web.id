@@ -186,6 +186,9 @@ func validate(key string, raw json.RawMessage) error {
 			if strings.TrimSpace(l.Label) == "" {
 				return bad("every level needs a label")
 			}
+			if min(l.Correct, l.Wrong) < *d.Min || max(l.Correct, l.Wrong) > *d.Max {
+				return bad(fmt.Sprintf("points must be between %d and %d", *d.Min, *d.Max))
+			}
 		}
 	case "question":
 		var v Question

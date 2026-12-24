@@ -3,7 +3,7 @@
   "settings": [
     {"key": "confidence.enabled", "group": "scoring", "type": "bool", "per_question": true, "default": true,
      "label": "Tanya keyakinan", "help": "Pemain memilih seberapa yakin mereka setelah menjawab."},
-    {"key": "confidence.levels", "group": "scoring", "type": "levels", "default": [
+    {"key": "confidence.levels", "group": "scoring", "type": "levels", "min": -5000, "max": 5000, "default": [
        {"label": "Ragu", "correct": 400, "wrong": 0},
        {"label": "Cukup yakin", "correct": 700, "wrong": -200},
        {"label": "Yakin", "correct": 1000, "wrong": -800}],

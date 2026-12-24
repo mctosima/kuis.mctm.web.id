@@ -85,9 +85,9 @@ development and tests keep games in memory only.
   the correct answers.
 - **Every table goes in the schema `kuis`, never in `public`,** because Supabase serves `public` to browsers. A check fails if this is broken.
 - **The server logs in as `kuis_server`,** which can use the rows but cannot change or drop tables. The server refuses to start with a stronger role
-  or with an address that allows an unencrypted connection.
+  or with an address that does not check that the other side is really Supabase (`sslmode=verify-full`).
 - **The game never waits for the database** (about 0.1 second per query from Indonesia). Writes queue per player, go out grouped over four
-  connections, and are retried until they succeed. A phone shows "Menyimpan…" until its answer is stored, then "Jawaban terkunci".
+  connections, and are retried until they succeed. A write that fails is retried alone, so it holds up its group for at most 3 seconds. A phone shows "Menyimpan…" until its answer is stored, then "Jawaban terkunci".
 - When the database is down, a running game continues and is saved afterwards, but a new game cannot be opened. If the server itself stops
   during that time, answers that still say "Menyimpan" are lost. A normal stop first waits up to 8 seconds for the queue.
 - Connect through the session pooler. The direct address is IPv6 only, which GitHub Actions cannot reach.
@@ -99,7 +99,8 @@ development and tests keep games in memory only.
 Needed once, before the first release (K-047):
 
 1. In the Supabase SQL editor, run `alter role kuis_server password '…'` with a new long password.
-2. Set `KUIS_DB_PASSWORD` to it, and `KUIS_DB_URL` to the session pooler address with `?sslmode=require`. The user in that address should be
+2. Set `KUIS_DB_PASSWORD` to it, and `KUIS_DB_URL` to the session pooler address with `?sslmode=verify-full&sslrootcert=<file>`.
+   The file is Supabase's CA certificate, from the SSL section of the database settings in its dashboard. The user in that address should be
    `kuis_server.<project ref>`, in the same form as `postgres.<project ref>`. This has not been tried against Supabase yet.
 
 ### Migrations

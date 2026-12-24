@@ -34,7 +34,7 @@ Hosts teach in many settings, so nobody should have to use a feature that does n
 | Key | Values | Default |
 |---|---|---|
 | `confidence.enabled` **Q** | on, off | on |
-| `confidence.levels` | 2 to 4 levels, each with label, points if correct, points if wrong | Ragu 400/0, Cukup yakin 700/−200, Yakin 1000/−800 |
+| `confidence.levels` | 2 to 4 levels, each with label, points if correct, points if wrong (−5000 to 5000) | Ragu 400/0, Cukup yakin 700/−200, Yakin 1000/−800 |
 | `confidence.on_timeout` | lowest level, discard answer | lowest level |
 | `points.correct`, `points.wrong` **Q** | −5000 to 5000; used when confidence is off | 1000, 0 |
 | `points.multiplier` **Q** | 0 (unscored), 1, 2, 3 | 1 |

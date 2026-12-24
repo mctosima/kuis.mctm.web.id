@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,7 +23,7 @@ import (
 const (
 	writers      = 4 // each uses one connection; the free Supabase pooler allows few
 	maxLanes     = 50
-	writeTimeout = 5 * time.Second
+	writeTimeout = 3 * time.Second
 	firstPause   = 250 * time.Millisecond
 	longestPause = 4 * time.Second
 )
@@ -46,8 +47,9 @@ type Store struct {
 
 	mu      sync.Mutex
 	changed *sync.Cond
-	lanes   map[string][]write // a lane exists while it has work, queued or running
-	ready   []string           // lanes that no writer is working on
+	lanes   map[string][]write       // a lane exists while it has work, queued or running
+	ready   []string                 // lanes that no writer is working on
+	failed  map[string]time.Duration // lanes whose last try failed, and their next pause
 	closing bool
 }
 
@@ -62,7 +64,7 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 	if password != "" {
 		cfg.ConnConfig.Password = password
 	}
-	if err := checkEncryption(cfg.ConnConfig); err != nil {
+	if err := checkTLS(cfg.ConnConfig); err != nil {
 		return nil, err
 	}
 	cfg.MaxConns = writers + 1 // one for opening games
@@ -75,7 +77,7 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 		pool.Close()
 		return nil, err
 	}
-	s := &Store{pool: pool, lanes: map[string][]write{}}
+	s := &Store{pool: pool, lanes: map[string][]write{}, failed: map[string]time.Duration{}}
 	s.ctx, s.giveUp = context.WithCancel(context.Background())
 	s.changed = sync.NewCond(&s.mu)
 	for range writers {
@@ -84,18 +86,20 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 	return s, nil
 }
 
-// checkEncryption refuses addresses that allow an unencrypted connection over a
-// network, which is what Postgres clients do unless sslmode says otherwise.
-func checkEncryption(c *pgx.ConnConfig) error {
-	local := func(host string) bool {
-		return host == "localhost" || host == "127.0.0.1" || host == "::1" || strings.HasPrefix(host, "/")
+// checkTLS refuses addresses over a network unless the connection is encrypted
+// and the certificate proves that the other side is the real database. Postgres
+// clients check neither unless sslmode says so.
+func checkTLS(c *pgx.ConnConfig) error {
+	safe := func(host string, t *tls.Config) bool {
+		local := host == "localhost" || host == "127.0.0.1" || host == "::1" || strings.HasPrefix(host, "/")
+		return local || t != nil && !t.InsecureSkipVerify
 	}
-	plain := c.TLSConfig == nil && !local(c.Host)
+	ok := safe(c.Host, c.TLSConfig)
 	for _, f := range c.Fallbacks {
-		plain = plain || f.TLSConfig == nil && !local(f.Host)
+		ok = ok && safe(f.Host, f.TLSConfig)
 	}
-	if plain {
-		return errors.New("the connection may be unencrypted: add sslmode=require to the address")
+	if !ok {
+		return errors.New("the address needs sslmode=verify-full, and sslrootcert with the certificate from Supabase")
 	}
 	return nil
 }
@@ -155,8 +159,8 @@ func (s *Store) add(lane string, w write) {
 	s.lanes[lane] = append(s.lanes[lane], w)
 }
 
-// take hands a writer all work that is ready, up to a limit. It returns nil when
-// the store is closed.
+// take hands a writer the work that is ready: a group of lanes, or one lane that
+// failed before. It returns nil when the store is closed.
 func (s *Store) take() map[string][]write {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -166,7 +170,12 @@ func (s *Store) take() map[string][]write {
 		}
 		s.changed.Wait()
 	}
-	n := min(len(s.ready), maxLanes)
+	n := 1
+	if s.failed[s.ready[0]] == 0 {
+		for n < min(len(s.ready), maxLanes) && s.failed[s.ready[n]] == 0 {
+			n++
+		}
+	}
 	taken := make(map[string][]write, n)
 	for _, lane := range s.ready[:n] {
 		taken[lane] = s.lanes[lane]
@@ -176,12 +185,23 @@ func (s *Store) take() map[string][]write {
 	return taken
 }
 
-// giveBack releases the lanes. What is left in them goes first next time.
-func (s *Store) giveBack(taken map[string][]write) {
+// giveBack releases the lanes. What is left in them goes first next time. When
+// blame is set, the lanes that still have work go alone from now on, each after
+// its own pause, so the one that causes the trouble cannot hold up the others.
+func (s *Store) giveBack(taken map[string][]write, blame bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for lane, left := range taken {
 		s.lanes[lane] = append(left, s.lanes[lane]...)
+		switch {
+		case len(left) > 0 && blame:
+			pause := s.failed[lane] // none the first time
+			s.failed[lane] = min(max(firstPause, 2*pause), longestPause)
+			time.AfterFunc(pause, func() { s.release(lane) })
+			continue
+		case len(left) == 0:
+			delete(s.failed, lane)
+		}
 		if len(s.lanes[lane]) == 0 {
 			delete(s.lanes, lane)
 		} else {
@@ -189,6 +209,13 @@ func (s *Store) giveBack(taken map[string][]write) {
 		}
 	}
 	s.changed.Broadcast()
+}
+
+func (s *Store) release(lane string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ready = append(s.ready, lane)
+	s.changed.Signal()
 }
 
 func (s *Store) work() {
@@ -199,17 +226,22 @@ func (s *Store) work() {
 			return
 		}
 		err := s.save(taken)
-		if err == nil {
-			pause = firstPause
-		} else {
-			log.Printf("database: %v; trying again in %v", err, pause)
-			select {
-			case <-time.After(pause):
-			case <-s.ctx.Done():
+		var offline *pgconn.ConnectError
+		if !errors.As(err, &offline) {
+			if err != nil {
+				log.Printf("database: %v; trying again", err)
 			}
-			pause = min(2*pause, longestPause)
+			pause = firstPause
+			s.giveBack(taken, err != nil)
+			continue
 		}
-		s.giveBack(taken)
+		log.Printf("database: %v; trying again in %v", err, pause)
+		select {
+		case <-time.After(pause):
+		case <-s.ctx.Done():
+		}
+		pause = min(2*pause, longestPause)
+		s.giveBack(taken, false)
 	}
 }
 
@@ -226,10 +258,10 @@ func (s *Store) save(taken map[string][]write) error {
 		}
 		return nil
 	}
-	if !refused(err) {
+	if !refused(err) || len(taken) > 1 {
 		return err
 	}
-	// One write can never succeed. Find it, so it does not block the others.
+	// One write of this lane can never succeed. Skip it, but not the others.
 	for lane, writes := range taken {
 		for i, w := range writes {
 			err := s.send([]write{w})

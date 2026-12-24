@@ -24,6 +24,8 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
   const [quiz, setQuiz] = useState<QuizInfo | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
 
+  const [opening, setOpening] = useState(false);
+
   const load = useCallback(() => {
     setProblem(null);
     call<QuizInfo>('/api/quiz').then(setQuiz, setProblem);
@@ -31,9 +33,14 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
   useEffect(load, [load]);
 
   const open = () => {
+    if (opening) return; // a second click would open a second room
+    setOpening(true);
     call<{ code: string; token: string; join_url: string }>('/api/games', 'POST').then(
       (g) => onOpen({ type: 'host', code: g.code, token: g.token, joinUrl: g.join_url }),
-      setProblem,
+      (p: Problem) => {
+        setOpening(false);
+        setProblem(p);
+      },
     );
   };
 
@@ -96,8 +103,8 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
           </tbody>
         </table>
       )}
-      <HostButton primary onClick={open} className="mt-10 min-h-14 self-start px-8 text-xl">
-        {t.open}
+      <HostButton primary aria-disabled={opening} onClick={open} className="mt-10 min-h-14 self-start px-8 text-xl">
+        {opening ? t.opening : t.open}
       </HostButton>
     </main>
   );

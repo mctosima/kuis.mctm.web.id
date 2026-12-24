@@ -103,6 +103,7 @@ export const id = {
     offline: 'Server Khuizzz tidak menjawab. Pastikan jendela Terminal-nya masih terbuka, lalu coba lagi.',
     retry: 'Coba lagi',
     open: 'Buka ruang tunggu',
+    opening: 'Membuka…',
     questions: (n: number) => `${n} soal`,
     withWarmup: 'diawali satu soal pemanasan',
     perQuestion: (s: number | null) => (s === null ? 'Tanpa batas waktu' : `${s} detik per soal`),
