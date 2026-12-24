@@ -9,8 +9,8 @@ Set by Martin on 2026-12-24. When two conflict, the higher one wins.
 3. **Fun and fancy, in a Texas cowboy desert style.** The theme never makes a screen harder to read, slower, or harder to navigate.
    (Amended by Martin the same day; it was "clean looks".)
 
-The [visual rules](#visual-rules) below describe the prototype. The brand work (K-004 to K-006 in the [backlog](BACKLOG.md)) will replace its
-colors, type, and illustrations, but not the rules about accessibility, solid question backgrounds, or not imitating Kahoot.
+The [visual rules](#visual-rules) below describe the prototype. The [Khuizzz brand](11-brand.md) will replace its
+colors, logo, and illustrations (K-005 and K-006 in the [backlog](BACKLOG.md)), but not the rules about accessibility, solid question backgrounds, or not imitating Kahoot.
 
 ## Player phone
 
