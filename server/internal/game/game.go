@@ -67,6 +67,7 @@ type player struct {
 	tokenHash []byte
 	conn      Conn
 	lastSeen  time.Time // when conn was lost
+	missing   bool      // has not come back since the server restarted
 	orders    map[*item][]int
 }
 
@@ -203,6 +204,9 @@ func (g *Game) open(p phase, now time.Time) {
 	it := g.current()
 	g.enter(p, now, nil)
 	g.startClock(it.timeLimit(p), now)
+	for _, p := range g.players {
+		p.missing = false // waited for only in the question that was interrupted
+	}
 	it.rounds = append(it.rounds, &round{answers: map[*player]*answer{}, limit: g.limit})
 }
 
@@ -363,14 +367,15 @@ func (g *Game) lockedCount() int {
 	return n
 }
 
-// allAnswered waits a moment for phones that just dropped off the Wi-Fi.
+// allAnswered waits a moment for phones that just dropped off the Wi-Fi, and
+// until time runs out for those that a server restart cut off.
 func (g *Game) allAnswered(now time.Time, grace time.Duration) bool {
 	answers := g.currentRound().answers
 	for _, p := range g.players {
 		if a := answers[p]; a != nil && a.locked {
 			continue
 		}
-		if p.conn != nil || now.Sub(p.lastSeen) < grace {
+		if p.conn != nil || p.missing || now.Sub(p.lastSeen) < grace {
 			return false
 		}
 	}

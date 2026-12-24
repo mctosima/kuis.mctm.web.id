@@ -413,7 +413,9 @@ func (s *Store) LoadGames(ctx context.Context, finishedAfter time.Time) (list []
 
 func loadGames(ctx context.Context, tx pgx.Tx, finishedAfter time.Time) ([]game.SavedGame, error) {
 	rows, err := tx.Query(ctx, `
-		select id, title, code, host_token_hash, settings, items, phase, item, locked, progress, finished_at
+		select id, title, code, host_token_hash, settings, items, phase, item, locked, progress, finished_at,
+			greatest(updated_at, (select max(joined_at) from kuis.players where game_id = games.id),
+				(select max(saved_at) from kuis.answers where game_id = games.id))
 		from kuis.games where finished_at is null or finished_at > $1 order by id`, finishedAfter)
 	if err != nil {
 		return nil, err
@@ -425,7 +427,7 @@ func loadGames(ctx context.Context, tx pgx.Tx, finishedAfter time.Time) ([]game.
 		var values, items, progress []byte
 		var finishedAt *time.Time
 		if err := rows.Scan(&g.ID, &g.Title, &g.Code, &g.HostTokenHash, &values, &items,
-			&g.Progress.Phase, &g.Progress.Item, &g.Progress.Locked, &progress, &finishedAt); err != nil {
+			&g.Progress.Phase, &g.Progress.Item, &g.Progress.Locked, &progress, &finishedAt, &g.LastActive); err != nil {
 			rows.Close()
 			return nil, err
 		}

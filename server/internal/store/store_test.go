@@ -249,6 +249,9 @@ func TestGameContinuesAfterRestart(t *testing.T) {
 		for _, g := range games {
 			if g.Code == code {
 				n++
+				if d := time.Since(g.LastActive); d < 0 || d > time.Minute {
+					t.Errorf("last active %v ago", d)
+				}
 			}
 		}
 		if n != c.want {

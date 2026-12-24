@@ -13,7 +13,8 @@ type fakeRecorder struct {
 	err      error
 	game     GameRecord
 	players  []PlayerRecord
-	others   []SavedGame // more games that LoadGames returns
+	idle     time.Duration // how long ago the last thing happened
+	others   []SavedGame   // more games that LoadGames returns
 	removed  []string
 	answers  []AnswerRecord
 	pending  []func()

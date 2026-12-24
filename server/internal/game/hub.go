@@ -198,7 +198,7 @@ func (h *Hub) Join(m Message, c Conn) (*Session, error) {
 			g.rec.AddPlayer(g.id, PlayerRecord{ID: p.id, TokenHash: p.tokenHash, Name: p.name})
 		}
 	}
-	p.conn = c
+	p.conn, p.missing = c, false
 	c.Send(map[string]string{"type": "joined", "code": g.code, "token": token})
 	c.Send(g.playerState(p, now))
 	g.sendHost(now)

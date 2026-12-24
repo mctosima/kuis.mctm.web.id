@@ -80,6 +80,7 @@ func TestSocketRoundTrip(t *testing.T) {
 	}
 	host := dial(`{"type":"host","code":"` + g.Code + `","token":"` + g.Token + `"}`)
 	expect(host, `"phase":"lobby"`)
+	expect(host, `"join_url":"http`)
 	ani := dial(`{"type":"join","code":"` + g.Code + `","name":"Ani"}`)
 	expect(ani, `"type":"joined"`)
 	expect(ani, `"phase":"lobby"`)

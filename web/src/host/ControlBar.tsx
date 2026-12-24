@@ -77,11 +77,9 @@ export function ControlBar({ state, send, onNew }: Props) {
             </HostButton>
           ) : (
             <>
-              {state.phase !== 'lobby' && (
-                <HostButton onClick={() => setDialog('end')} className="text-mute">
-                  {t.end}
-                </HostButton>
-              )}
+              <HostButton onClick={() => setDialog('end')} className="text-mute">
+                {state.phase === 'lobby' ? t.closeRoom : t.end}
+              </HostButton>
               <HostButton onClick={() => setDialog('players')}>
                 <Users aria-hidden className="size-5" />
                 {t.players}
@@ -121,7 +119,19 @@ export function ControlBar({ state, send, onNew }: Props) {
       {dialog === 'players' && (
         <Players seats={host.players} answering={answering} onClose={() => setDialog(null)} onRemove={(player_id) => send({ type: 'kick', player_id })} />
       )}
-      {dialog === 'end' && (
+      {dialog === 'end' && state.phase === 'lobby' && (
+        <Confirm
+          title={t.closeRoomTitle}
+          body={t.closeRoomBody}
+          action={t.closeRoom}
+          onClose={() => setDialog(null)}
+          onConfirm={() => {
+            send({ type: 'end' });
+            onNew(); // nothing was played, so there is no final screen to show
+          }}
+        />
+      )}
+      {dialog === 'end' && state.phase !== 'lobby' && (
         <Confirm title={t.endTitle} body={t.endBody} action={t.end} onClose={() => setDialog(null)} onConfirm={() => send({ type: 'end' })} />
       )}
     </>

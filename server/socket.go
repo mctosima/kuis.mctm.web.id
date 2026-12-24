@@ -112,7 +112,10 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 	var session *game.Session
 	switch hello.Type {
 	case "host":
-		session, err = s.hub.Host(hello, l)
+		if session, err = s.hub.Host(hello, l); err == nil {
+			// The laptop may be on another network than when the game was opened.
+			l.Send(map[string]string{"type": "address", "join_url": s.joinURL()})
+		}
 	case "join":
 		session, err = s.hub.Join(hello, l)
 	default:

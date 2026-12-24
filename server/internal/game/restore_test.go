@@ -13,7 +13,7 @@ import (
 
 // LoadGames returns the recorded game the way a database would.
 func (r *fakeRecorder) LoadGames(_ context.Context, finishedAfter time.Time) ([]SavedGame, error) {
-	s := SavedGame{ID: 7, Title: r.game.Quiz.Title, Code: r.game.Code, HostTokenHash: r.game.HostTokenHash, Progress: r.progress}
+	s := SavedGame{ID: 7, Title: r.game.Quiz.Title, Code: r.game.Code, HostTokenHash: r.game.HostTokenHash, Progress: r.progress, LastActive: finishedAfter.Add(DefaultLimits.KeepFinished - r.idle)}
 	copyJSON(r.game.Rules, &s.Settings)
 	copyJSON(r.game.Items, &s.Items)
 	if s.Progress.Phase == "" {
@@ -175,6 +175,54 @@ func TestSecondRestartWhilePaused(t *testing.T) {
 	tb.phase(question)
 	if h := tb.host.last.Host; len(h.Players) != 2 || h.Answered != 1 {
 		t.Errorf("%+v", h)
+	}
+}
+
+func TestResumedQuestionWaitsForMissingPhones(t *testing.T) {
+	tb, _ := playRecorded(t, `{`+noWarmup+`}`, "Ani", "Budi")
+	tb.press("start")
+	tb.pick("Ani", 1, 2)
+	budi := tb.conns["Budi"]
+	delete(tb.conns, "Budi") // the phone sleeps during the restart
+	tb.restart()
+	tb.wait(time.Minute)
+	tb.press("resume")
+	tb.wait(15 * time.Second)
+	tb.phase(question)
+	tb.conns["Budi"] = &fakeConn{}
+	var err error
+	if tb.ses["Budi"], err = tb.hub.Join(Message{Code: tb.code, Token: budi.token}, tb.conns["Budi"]); err != nil {
+		t.Fatal(err)
+	}
+	tb.pick("Budi", 1, 2)
+	tb.wait(time.Second)
+	tb.phase(closed)
+	tb.press("reveal", "next") // from here on, a phone that is away does not hold up the class
+	tb.hub.Leave(tb.ses["Budi"])
+	tb.pick("Ani", 1, 2)
+	tb.wait(DefaultLimits.ReconnectGrace)
+	tb.phase(closed)
+}
+
+func TestAbandonedGameIsFinishedNotReopened(t *testing.T) {
+	tb, rec := playRecorded(t, `{`+noWarmup+`}`, "Ani")
+	tb.press("start")
+	tb.pick("Ani", 1, 2)
+	tb.press("close", "reveal")
+	hub := NewHub(DefaultLimits, rec)
+	rec.idle = DefaultLimits.HostHold - time.Second
+	if n, err := hub.Restore(t.Context()); n != 1 || err != nil || rec.progress.Finished {
+		t.Fatalf("a recent game: %d opened, %v", n, err)
+	}
+	if hub.seats(hub.now()) != 0 {
+		t.Error("players who left long ago hold seats")
+	}
+	hub, rec.idle = NewHub(DefaultLimits, rec), DefaultLimits.HostHold
+	if n, err := hub.Restore(t.Context()); n != 0 || err != nil || len(hub.games) != 0 {
+		t.Fatalf("an abandoned game: %d opened, %v", n, err)
+	}
+	if !rec.progress.Finished || !reflect.DeepEqual(rec.scores, []int{1000}) {
+		t.Errorf("the report is not kept: finished %v, scores %v", rec.progress.Finished, rec.scores)
 	}
 }
 

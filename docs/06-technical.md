@@ -66,12 +66,13 @@ after a restart: paused -> the state it was in
 - After a revote, `closed` shows both distributions, still without the correct answer.
 - Every state has a `phase_id`. Clicks carry it, and the server ignores a click meant for an earlier state.
 - A question closes early only when every connected player has answered. A phone that just dropped is waited for (8 seconds).
+  In a question that a restart interrupted, phones that are not back yet are waited for until time runs out.
 
 | Direction | Messages |
 |---|---|
 | Phone to server | `join`, `answer` (without `level` it is a draft that counts if time runs out), `bluff` |
 | Laptop to server | `start`, `close`, `add_time`, `discuss`, `revote`, `reveal`, `next`, `resume`, `skip_warmup`, `hide_bluff`, `lock`, `kick`, `end` |
-| Server to clients | `joined` (reconnect token), `state` (full snapshot after every change), `beat` (clock, every 10 seconds), `error` |
+| Server to clients | `joined` (reconnect token), `address` (where players join, for the laptop), `state` (full snapshot after every change), `beat` (clock, every 10 seconds), `error` |
 
 ## Configuration
 
@@ -95,6 +96,7 @@ development and tests keep games in memory only.
 - **After a restart** the server reads all unfinished games, and those that finished in the last 30 minutes, before it accepts connections. Otherwise
   phones would be told that their game is gone and forget their seat. A game that was being played is `paused`; the waiting room and the final screen
   simply come back. A choice without a confidence level is not saved, so that player answers again. A game that cannot be read is skipped and logged.
+- A game in which nothing happened for 30 minutes before the restart is finished instead, with its scores.
 - **Only one server per database.** Two would both continue the same games, so stop the old one before starting the new one.
 - Connect through the session pooler. The direct address is IPv6 only, which GitHub Actions cannot reach.
 - **Free plan:** 500 MB, no automatic backups, and a project is paused after about a week with little activity. The nightly backup (K-041)

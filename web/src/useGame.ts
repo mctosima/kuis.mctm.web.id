@@ -17,6 +17,7 @@ const FINAL = ['kicked', 'replaced', 'ended'];
 export function useGame(hello: Hello | null, onJoined?: (code: string, token: string) => void) {
   const [state, setState] = useState<GameState | null>(null);
   const [deadline, setDeadline] = useState<number | null>(null);
+  const [joinUrl, setJoinUrl] = useState<string | null>(null);
   const [lost, setLost] = useState(false);
   const [stopped, setStopped] = useState<Stopped | null>(null);
   const socket = useRef<WebSocket | null>(null);
@@ -34,6 +35,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
     let over = false;
 
     setState(null);
+    setJoinUrl(null);
     setStopped(null);
     setLost(false);
 
@@ -62,6 +64,8 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
           setState(m);
         } else if (m.type === 'beat' && m.phase_id === phaseId) {
           setDeadline(until);
+        } else if (m.type === 'address') {
+          setJoinUrl(m.join_url);
         } else if (m.type === 'joined') {
           // From here on, reconnect as the same player.
           current = { type: 'join', code: m.code, token: m.token };
@@ -109,7 +113,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
     }
   };
 
-  return { state, deadline, lost, stopped, send };
+  return { state, deadline, joinUrl, lost, stopped, send };
 }
 
 /** Small JSON store that survives private mode and blocked storage. */

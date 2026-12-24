@@ -11,6 +11,7 @@ import (
 )
 
 // Restore opens the recorded games again after a restart and returns how many.
+// A game that was left longer ago than a teacher may be away is finished instead.
 // Call it before browsers can connect.
 func (h *Hub) Restore(ctx context.Context) (int, error) {
 	if h.rec == nil {
@@ -26,6 +27,12 @@ func (h *Hub) Restore(ctx context.Context) (int, error) {
 	n := 0
 	for _, s := range saved {
 		g, err := restoreGame(s, h.now())
+		if err == nil && g.phase != finished && h.now().Sub(s.LastActive) >= h.limits.HostHold {
+			h.keepRecording(g)
+			g.finish(h.now())
+			g.recordProgress()
+			continue
+		}
 		if err == nil && h.games[s.Code] != nil {
 			err = fmt.Errorf("a newer game uses its code")
 		}
@@ -84,7 +91,7 @@ func restoreGame(s SavedGame, now time.Time) (*Game, error) {
 	}
 	players := map[string]*player{}
 	for _, rec := range s.Players {
-		p := &player{id: rec.ID, tokenHash: rec.TokenHash, name: rec.Name, lastSeen: now, orders: map[*item][]int{}}
+		p := &player{id: rec.ID, tokenHash: rec.TokenHash, name: rec.Name, lastSeen: s.LastActive, missing: true, orders: map[*item][]int{}}
 		players[p.id] = p
 		g.players = append(g.players, p)
 	}
