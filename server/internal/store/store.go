@@ -30,7 +30,7 @@ const (
 	connectTimeout = 4 * time.Second
 )
 
-// errOffline means that there was no connection, so no write is to blame.
+// errOffline means that there was no connection or that it broke, so no write is to blame.
 var errOffline = errors.New("no connection")
 
 // write is one statement. It may run twice when a connection breaks at the wrong
@@ -79,9 +79,22 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkRole(ctx, pool); err != nil {
-		pool.Close()
-		return nil, err
+	for {
+		err := checkRole(ctx, pool)
+		if err == nil {
+			break
+		}
+		// A slow network deserves another try. An answer from Postgres does not.
+		var offline *pgconn.ConnectError
+		var pg *pgconn.PgError
+		if !errors.As(err, &offline) || errors.As(err, &pg) || ctx.Err() != nil {
+			pool.Close()
+			return nil, err
+		}
+		select {
+		case <-time.After(firstPause):
+		case <-ctx.Done():
+		}
 	}
 	s := &Store{pool: pool, lanes: map[string][]write{}, failed: map[string]time.Duration{}}
 	s.ctx, s.giveUp = context.WithCancel(context.Background())
@@ -194,13 +207,9 @@ func (s *Store) take() map[string][]write {
 // giveBack releases the lanes. What is left in them goes first next time. When
 // blame is set, the lanes that still have work go alone from now on, each after
 // its own pause, so the one that causes the trouble cannot hold up the others.
-// Without blame the database was unreachable, which also explains earlier failures.
 func (s *Store) giveBack(taken map[string][]write, blame bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !blame && anyLeft(taken) {
-		clear(s.failed)
-	}
 	for lane, left := range taken {
 		s.lanes[lane] = append(left, s.lanes[lane]...)
 		switch {
@@ -219,15 +228,6 @@ func (s *Store) giveBack(taken map[string][]write, blame bool) {
 		}
 	}
 	s.changed.Broadcast()
-}
-
-func anyLeft(taken map[string][]write) bool {
-	for _, left := range taken {
-		if len(left) > 0 {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *Store) release(lane string) {
@@ -302,14 +302,20 @@ func (s *Store) send(writes []write) error {
 	for _, w := range writes {
 		batch.Queue(w.sql, w.args...)
 	}
-	ctx, cancel := context.WithTimeout(s.ctx, writeTimeout)
+	wait, cancel := context.WithTimeout(s.ctx, connectTimeout)
 	defer cancel()
-	conn, err := s.pool.Acquire(ctx)
+	conn, err := s.pool.Acquire(wait)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errOffline, err)
 	}
+	ctx, cancel := context.WithTimeout(s.ctx, writeTimeout)
+	defer cancel()
 	err = conn.SendBatch(ctx, batch).Close()
+	broken := conn.Conn().IsClosed() && ctx.Err() == nil // not closed by our own timeout
 	conn.Release()
+	if err != nil && broken {
+		return fmt.Errorf("%w: %w", errOffline, err)
+	}
 	if err != nil {
 		return err
 	}

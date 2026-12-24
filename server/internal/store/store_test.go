@@ -296,7 +296,7 @@ func TestHangingNetworkBlamesNobody(t *testing.T) {
 		saved.Add(1)
 		s.AddAnswer(id, game.AnswerRecord{PlayerID: p}, saved.Done)
 	}
-	time.Sleep(writeTimeout + 500*time.Millisecond)
+	time.Sleep(connectTimeout + 500*time.Millisecond)
 	s.mu.Lock()
 	if len(s.failed) > 0 || len(s.lanes) != 30 {
 		t.Errorf("%d of %d lanes blamed for the network", len(s.failed), len(s.lanes))
@@ -306,6 +306,30 @@ func TestHangingNetworkBlamesNobody(t *testing.T) {
 	all, done := signal()
 	go func() { saved.Wait(); done() }()
 	arrives(t, all, "every answer after the network came back")
+	closeStore(t, s)
+}
+
+func TestOpenWaitsForASlowStart(t *testing.T) {
+	s, _ := testStore(t)
+	closeStore(t, s)
+	free, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address, _ := url.Parse(os.Getenv("TEST_DB_URL"))
+	target := address.Host
+	address.Host = free.Addr().String()
+	free.Close() // nothing answers here yet
+	time.AfterFunc(700*time.Millisecond, func() {
+		if l, err := net.Listen("tcp", address.Host); err == nil {
+			(&relay{}).serve(l, target)
+		}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if s, err = Open(ctx, address.String(), ""); err != nil {
+		t.Fatal(err)
+	}
 	closeStore(t, s)
 }
 
