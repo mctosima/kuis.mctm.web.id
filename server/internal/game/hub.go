@@ -1,10 +1,12 @@
 package game
 
 import (
+	"context"
 	crand "crypto/rand"
 	"crypto/subtle"
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -58,14 +60,17 @@ const (
 
 // Hub holds all running games. One mutex is enough for 120 players.
 type Hub struct {
-	mu     sync.Mutex
-	games  map[string]*Game
-	limits Limits
-	now    func() time.Time
+	mu      sync.Mutex
+	games   map[string]*Game
+	opening map[string]bool // codes of games that are being recorded
+	limits  Limits
+	rec     Recorder
+	now     func() time.Time
 }
 
-func NewHub(l Limits) *Hub {
-	return &Hub{games: map[string]*Game{}, limits: l, now: time.Now}
+// NewHub starts without games. A nil recorder keeps them in memory only.
+func NewHub(l Limits, rec Recorder) *Hub {
+	return &Hub{games: map[string]*Game{}, opening: map[string]bool{}, limits: l, rec: rec, now: time.Now}
 }
 
 // Session ties one connection to a game; player is nil for the teacher.
@@ -75,23 +80,60 @@ type Session struct {
 	conn   Conn
 }
 
-func (h *Hub) Create(q Quiz) (code, token string, err error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for code == "" || h.games[code] != nil {
-		n, err := crand.Int(crand.Reader, big.NewInt(900000))
-		if err != nil {
-			return "", "", err
-		}
-		code = fmt.Sprint(n.Int64() + 100000)
+// Create opens a game. It is recorded first, without holding up running games.
+func (h *Hub) Create(ctx context.Context, q Quiz) (code, token string, err error) {
+	if code, err = h.reserveCode(); err != nil {
+		return "", "", err
 	}
+	defer h.releaseCode(code)
 	token = crand.Text()
 	g, err := newGame(q, code, token, h.now())
 	if err != nil {
 		return "", "", err
 	}
+	if h.rec != nil {
+		if g.id, err = h.rec.CreateGame(ctx, g.record(q)); err != nil {
+			return "", "", err
+		}
+		g.rec = h.rec
+		g.onSaved = func(p *player, a *answer) { h.saved(g, p, a) }
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	h.games[code] = g
 	return code, token, nil
+}
+
+func (h *Hub) reserveCode() (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for {
+		n, err := crand.Int(crand.Reader, big.NewInt(900000))
+		if err != nil {
+			return "", err
+		}
+		code := fmt.Sprint(n.Int64() + 100000)
+		if h.games[code] == nil && !h.opening[code] {
+			h.opening[code] = true
+			return code, nil
+		}
+	}
+}
+
+func (h *Hub) releaseCode(code string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.opening, code)
+}
+
+// saved tells the phone that its answer is stored.
+func (h *Hub) saved(g *Game, p *player, a *answer) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	a.saved = true
+	if p.conn != nil && slices.Contains(g.players, p) {
+		p.conn.Send(g.playerState(p, h.now()))
+	}
 }
 
 // Host attaches the teacher's laptop, replacing an older window.
@@ -145,6 +187,9 @@ func (h *Hub) Join(m Message, c Conn) (*Session, error) {
 		}
 		p = &player{id: crand.Text()[:10], token: crand.Text(), name: name, orders: map[*item][]int{}}
 		g.players = append(g.players, p)
+		if g.rec != nil {
+			g.rec.AddPlayer(g.id, PlayerRecord{ID: p.id, TokenHash: hash(p.token), Name: p.name})
+		}
 	}
 	p.conn = c
 	c.Send(map[string]string{"type": "joined", "code": g.code, "token": p.token})
@@ -208,6 +253,7 @@ func (h *Hub) Handle(s *Session, m Message) {
 	now := h.now()
 	if s.player == nil {
 		if s.g.host == s.conn && s.g.command(m, now) {
+			s.g.recordProgress()
 			s.g.broadcast(now)
 		}
 		return
@@ -246,6 +292,7 @@ func (h *Hub) Tick() {
 	now := h.now()
 	for code, g := range h.games {
 		if g.tick(now, h.limits) {
+			g.recordProgress()
 			g.broadcast(now)
 		}
 		if g.phase == finished && now.Sub(g.finishedAt) >= h.limits.KeepFinished {

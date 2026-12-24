@@ -141,6 +141,7 @@ function OwnAnswer({ state, label }: { state: GameState; label: string }) {
       <p className="text-mute">{label}</p>
       <Choice state={state} option={answer.option} className="mt-1 text-lg font-semibold" />
       {state.levels && <p className="mt-1">{state.levels[answer.level].label}</p>}
+      {!answer.saved && state.phase !== 'question' && state.phase !== 'revote' && <p className="mt-1 text-mute">{t.saving}</p>}
     </div>
   );
 }
@@ -149,10 +150,11 @@ function Locked({ state }: { state: GameState }) {
   return (
     <Centered>
       <h1 role="status" className="text-3xl font-bold text-balance">
-        {t.lockedIn}
+        {state.me!.answer!.saved ? t.lockedIn : t.saving}
       </h1>
       <OwnAnswer state={state} label={t.yourAnswer} />
-      <p className="text-lg text-mute">{t.waiting}</p>
+      {/* Keeps its space while saving, so the answer above does not jump. */}
+      <p className={cn('text-lg text-mute', !state.me!.answer!.saved && 'invisible')}>{t.waiting}</p>
     </Centered>
   );
 }
@@ -189,7 +191,7 @@ function Result({ state }: { state: GameState }) {
     return (
       <Centered>
         <h1 role="status" className="text-3xl font-bold text-balance">
-          {me.answer ? t.saved : t.missed}
+          {me.answer ? (me.answer.saved ? t.saved : t.saving) : t.missed}
         </h1>
         <p className="text-lg text-mute">{t.hiddenAnswer}</p>
       </Centered>

@@ -8,15 +8,16 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - **Phase 1, the prototype, is done:** Martin tested and approved it on 2026-12-24. See [docs/07-phases.md](docs/07-phases.md)
   for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Nothing is deployed. Two empty, private R2 buckets exist:
   `kuis-media` and `kuis-backup`.
-- Next step: phase 2, quizzes and accounts, starting with K-010. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
+- Phase 2, quizzes and accounts, has started: games can be saved in the database (K-010). Next: K-011 and K-012. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ## Code
 
-- `server/`: Go. `internal/settings` (`defaults.json`, validation), `internal/game` (state machine, scoring, views), `main.go`, `socket.go`.
+- `server/`: Go. `internal/settings` (`defaults.json`, validation), `internal/game` (state machine, scoring, views, `record.go`: what is saved),
+  `internal/store` (Postgres queue; used only when `KUIS_DB_URL` is set), `main.go`, `socket.go`.
 - `supabase/`: database migrations, applied automatically after a merge and Martin's approval.
 - `web/`: React. `src/player`, `src/host`, `src/strings.ts` (all UI text), `src/useGame.ts` (connection).
 - Run: double-click `start.command`, or `npm run build` in `web/`, then `go run .` in `server/`. Teacher page: `http://localhost:3109/host`.
-- Test: `go test ./...` in `server/`; `npm run build` in `web/` also type-checks.
+- Test: `go test ./...` in `server/` (database tests are skipped without `TEST_DB_URL`; GitHub always runs them); `npm run build` in `web/` also type-checks.
 - To add a setting: add it to `defaults.json` and to `Rules`; a test fails if they differ.
 - The colors named `good` and `bad` avoid a clash with Tailwind's `text-right`.
 

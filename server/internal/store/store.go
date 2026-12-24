@@ -1,0 +1,365 @@
+// Package store saves games in Postgres. Writes wait in a queue, so the game
+// never waits for the database.
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"kuis/internal/game"
+)
+
+const (
+	writers      = 4 // each uses one connection; the free Supabase pooler allows few
+	maxLanes     = 50
+	writeTimeout = 5 * time.Second
+	firstPause   = 250 * time.Millisecond
+	longestPause = 4 * time.Second
+)
+
+// write is one statement. It may run twice when a connection breaks at the wrong
+// moment, so every statement must be safe to repeat.
+type write struct {
+	sql  string
+	args []any
+	done func()
+}
+
+// Store queues writes in lanes: one per player and one per game. A lane keeps its
+// order. Different lanes are written side by side, so a slow one does not hold up
+// the rest, and whatever is waiting goes out together in one round trip.
+type Store struct {
+	pool   *pgxpool.Pool
+	ctx    context.Context // ends when Close gives up
+	giveUp context.CancelFunc
+	busy   sync.WaitGroup
+
+	mu      sync.Mutex
+	changed *sync.Cond
+	lanes   map[string][]write // a lane exists while it has work, queued or running
+	ready   []string           // lanes that no writer is working on
+	closing bool
+}
+
+var _ game.Recorder = (*Store)(nil)
+
+// Open connects and refuses a setup that would be unsafe.
+func Open(ctx context.Context, address, password string) (*Store, error) {
+	cfg, err := pgxpool.ParseConfig(address)
+	if err != nil {
+		return nil, errors.New("the address is not valid") // the original error may repeat it
+	}
+	if password != "" {
+		cfg.ConnConfig.Password = password
+	}
+	if err := checkEncryption(cfg.ConnConfig); err != nil {
+		return nil, err
+	}
+	cfg.MaxConns = writers + 1 // one for opening games
+	cfg.MinConns = 1
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkRole(ctx, pool); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	s := &Store{pool: pool, lanes: map[string][]write{}}
+	s.ctx, s.giveUp = context.WithCancel(context.Background())
+	s.changed = sync.NewCond(&s.mu)
+	for range writers {
+		s.busy.Go(s.work)
+	}
+	return s, nil
+}
+
+// checkEncryption refuses addresses that allow an unencrypted connection over a
+// network, which is what Postgres clients do unless sslmode says otherwise.
+func checkEncryption(c *pgx.ConnConfig) error {
+	local := func(host string) bool {
+		return host == "localhost" || host == "127.0.0.1" || host == "::1" || strings.HasPrefix(host, "/")
+	}
+	plain := c.TLSConfig == nil && !local(c.Host)
+	for _, f := range c.Fallbacks {
+		plain = plain || f.TLSConfig == nil && !local(f.Host)
+	}
+	if plain {
+		return errors.New("the connection may be unencrypted: add sslmode=require to the address")
+	}
+	return nil
+}
+
+// checkRole makes sure that the tables exist and that the server does not run
+// with a role that could change or drop them.
+func checkRole(ctx context.Context, pool *pgxpool.Pool) error {
+	var migrated, powerful bool
+	err := pool.QueryRow(ctx, `
+		select to_regclass('kuis.answers') is not null,
+			rolsuper or rolcreaterole or coalesce(has_schema_privilege(to_regnamespace('kuis')::oid, 'create'), false)
+		from pg_roles where rolname = current_user`).Scan(&migrated, &powerful)
+	switch {
+	case err != nil:
+		return err
+	case powerful:
+		return errors.New("this role has too many rights: use kuis_server")
+	case !migrated:
+		return errors.New("the tables are missing: apply supabase/migrations first")
+	}
+	return nil
+}
+
+// Close waits until everything is stored or ctx ends, and returns how many
+// writes were lost.
+func (s *Store) Close(ctx context.Context) int {
+	s.mu.Lock()
+	s.closing = true
+	s.changed.Broadcast()
+	s.mu.Unlock()
+	stop := context.AfterFunc(ctx, func() {
+		s.giveUp()
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.changed.Broadcast()
+	})
+	s.busy.Wait()
+	stop()
+	s.giveUp()
+	s.pool.Close()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	left := 0
+	for _, writes := range s.lanes {
+		left += len(writes)
+	}
+	return left
+}
+
+func (s *Store) add(lane string, w write) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, exists := s.lanes[lane]; !exists {
+		s.ready = append(s.ready, lane)
+		s.changed.Signal()
+	}
+	s.lanes[lane] = append(s.lanes[lane], w)
+}
+
+// take hands a writer all work that is ready, up to a limit. It returns nil when
+// the store is closed.
+func (s *Store) take() map[string][]write {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for len(s.ready) == 0 || s.ctx.Err() != nil {
+		if s.ctx.Err() != nil || s.closing && len(s.lanes) == 0 {
+			return nil
+		}
+		s.changed.Wait()
+	}
+	n := min(len(s.ready), maxLanes)
+	taken := make(map[string][]write, n)
+	for _, lane := range s.ready[:n] {
+		taken[lane] = s.lanes[lane]
+		s.lanes[lane] = nil
+	}
+	s.ready = s.ready[n:]
+	return taken
+}
+
+// giveBack releases the lanes. What is left in them goes first next time.
+func (s *Store) giveBack(taken map[string][]write) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for lane, left := range taken {
+		s.lanes[lane] = append(left, s.lanes[lane]...)
+		if len(s.lanes[lane]) == 0 {
+			delete(s.lanes, lane)
+		} else {
+			s.ready = append(s.ready, lane)
+		}
+	}
+	s.changed.Broadcast()
+}
+
+func (s *Store) work() {
+	pause := firstPause
+	for {
+		taken := s.take()
+		if taken == nil {
+			return
+		}
+		err := s.save(taken)
+		if err == nil {
+			pause = firstPause
+		} else {
+			log.Printf("database: %v; trying again in %v", err, pause)
+			select {
+			case <-time.After(pause):
+			case <-s.ctx.Done():
+			}
+			pause = min(2*pause, longestPause)
+		}
+		s.giveBack(taken)
+	}
+}
+
+// save stores all taken lanes at once and empties the ones that succeeded.
+func (s *Store) save(taken map[string][]write) error {
+	var all []write
+	for _, writes := range taken {
+		all = append(all, writes...)
+	}
+	err := s.send(all)
+	if err == nil {
+		for lane := range taken {
+			taken[lane] = nil
+		}
+		return nil
+	}
+	if !refused(err) {
+		return err
+	}
+	// One write can never succeed. Find it, so it does not block the others.
+	for lane, writes := range taken {
+		for i, w := range writes {
+			err := s.send([]write{w})
+			if err != nil && !refused(err) {
+				taken[lane] = writes[i:]
+				return err
+			}
+			if err != nil {
+				log.Printf("database: gave up on one write: %v", err)
+			}
+		}
+		taken[lane] = nil
+	}
+	return nil
+}
+
+// send runs the writes in one round trip and one transaction.
+func (s *Store) send(writes []write) error {
+	batch := &pgx.Batch{}
+	for _, w := range writes {
+		batch.Queue(w.sql, w.args...)
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, writeTimeout)
+	defer cancel()
+	if err := s.pool.SendBatch(ctx, batch).Close(); err != nil {
+		return err
+	}
+	for _, w := range writes {
+		if w.done != nil {
+			w.done()
+		}
+	}
+	return nil
+}
+
+// refused reports whether Postgres rejected the data itself, so that trying
+// again is useless. Class 22 is invalid data and 23 a broken constraint.
+func refused(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && (strings.HasPrefix(pg.Code, "22") || strings.HasPrefix(pg.Code, "23"))
+}
+
+// CreateGame stores the quiz as it is now, and the game with its own copy.
+func (s *Store) CreateGame(ctx context.Context, g game.GameRecord) (int64, error) {
+	quizSettings, err := object(g.Quiz.Settings)
+	if err != nil {
+		return 0, err
+	}
+	rules, err := json.Marshal(g.Rules)
+	if err != nil {
+		return 0, err
+	}
+	items, err := json.Marshal(g.Items)
+	if err != nil {
+		return 0, err
+	}
+	batch := &pgx.Batch{}
+	batch.Queue(`
+		insert into kuis.quizzes (source, title, settings) values ($1, $2, $3)
+		on conflict (source) do update set title = excluded.title, settings = excluded.settings, updated_at = now()`,
+		g.Quiz.Source, g.Quiz.Title, quizSettings)
+	batch.Queue(`delete from kuis.questions where quiz_id = (select id from kuis.quizzes where source = $1)`, g.Quiz.Source)
+	for i, q := range g.Quiz.Questions {
+		options, err := json.Marshal(q.Options)
+		if err != nil {
+			return 0, err
+		}
+		own, err := object(q.Settings)
+		if err != nil {
+			return 0, err
+		}
+		batch.Queue(`
+			insert into kuis.questions (quiz_id, position, type, text, options, correct, explanation, settings)
+			select id, $2, $3, $4, $5, $6, $7, $8 from kuis.quizzes where source = $1`,
+			g.Quiz.Source, i+1, q.Type, q.Text, options, q.Correct, q.Explanation, own)
+	}
+	var id int64
+	batch.Queue(`
+		insert into kuis.games (quiz_id, code, host_token_hash, title, settings, items)
+		select id, $2, $3, $4, $5, $6 from kuis.quizzes where source = $1 returning id`,
+		g.Quiz.Source, g.Code, g.HostTokenHash, g.Quiz.Title, rules, items,
+	).QueryRow(func(row pgx.Row) error { return row.Scan(&id) })
+	err = s.pool.SendBatch(ctx, batch).Close()
+	return id, err
+}
+
+// object writes missing settings as {} instead of null.
+func object[M ~map[string]json.RawMessage](m M) ([]byte, error) {
+	if m == nil {
+		return []byte("{}"), nil
+	}
+	return json.Marshal(m)
+}
+
+func gameLane(id int64) string                  { return fmt.Sprint(id) }
+func playerLane(id int64, player string) string { return fmt.Sprint(id, "/", player) }
+
+func (s *Store) AddPlayer(id int64, p game.PlayerRecord) {
+	s.add(playerLane(id, p.ID), write{sql: `
+		insert into kuis.players (game_id, id, token_hash, name) values ($1, $2, $3, $4) on conflict do nothing`,
+		args: []any{id, p.ID, p.TokenHash, p.Name}})
+}
+
+// RemovePlayer also removes the player's answers, through the foreign key.
+func (s *Store) RemovePlayer(id int64, player string) {
+	s.add(playerLane(id, player), write{
+		sql: `delete from kuis.players where game_id = $1 and id = $2`, args: []any{id, player}})
+}
+
+func (s *Store) AddAnswer(id int64, a game.AnswerRecord, saved func()) {
+	s.add(playerLane(id, a.PlayerID), write{sql: `
+		insert into kuis.answers (game_id, player_id, item, round, option, level, took_ms, points)
+		values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict do nothing`,
+		args: []any{id, a.PlayerID, a.Item, a.Round, a.Option, a.Level, a.Took.Milliseconds(), a.Points}, done: saved})
+}
+
+func (s *Store) SetScore(id int64, player string, score int) {
+	s.add(playerLane(id, player), write{
+		sql: `update kuis.players set score = $3 where game_id = $1 and id = $2`, args: []any{id, player, score}})
+}
+
+func (s *Store) SetProgress(id int64, p game.ProgressRecord) {
+	items, err := json.Marshal(p.Items)
+	if err != nil {
+		log.Printf("database: %v", err)
+		return
+	}
+	s.add(gameLane(id), write{sql: `
+		update kuis.games set phase = $2, item = $3, locked = $4, progress = $5, updated_at = now(),
+			finished_at = case when $6 then coalesce(finished_at, now()) end
+		where id = $1`,
+		args: []any{id, p.Phase, p.Item, p.Locked, items, p.Finished}})
+}

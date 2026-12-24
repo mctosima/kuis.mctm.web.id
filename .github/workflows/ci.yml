@@ -73,6 +73,15 @@ jobs:
         run: |
           problems=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -At -f supabase/check.sql)
           [ -z "$problems" ] || { echo "$problems"; exit 1; }
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Test saving games, with the server's own limited role
+        working-directory: server
+        run: |
+          psql "$DB_URL" -c "alter role kuis_server password 'test'"
+          TEST_DB_ADMIN_URL="$DB_URL" TEST_DB_URL="${DB_URL/postgres@/kuis_server@}" go test -race -count=1 ./internal/store
 
   # Plays one full quiz in real browsers, so every PR is checked the same way from any device.
   game:

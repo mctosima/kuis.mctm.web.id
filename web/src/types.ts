@@ -32,7 +32,7 @@ export interface Me {
   total: number;
   rank: number | null;
   of: number;
-  answer: { option: number; level: number; locked: boolean } | null;
+  answer: { option: number; level: number; locked: boolean; saved: boolean } | null;
   points: number | null;
   right: boolean | null;
   rounds?: number[];

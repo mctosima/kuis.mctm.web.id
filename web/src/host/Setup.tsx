@@ -6,7 +6,7 @@ import type { Room } from './HostApp';
 import { HostButton } from './HostButton';
 
 const t = id.host;
-type Problem = { kind: 'not_teacher' | 'quiz_invalid' | 'offline'; detail?: string };
+type Problem = { kind: 'not_teacher' | 'quiz_invalid' | 'failed' | 'offline'; detail?: string };
 
 async function call<T>(path: string, method = 'GET'): Promise<T> {
   let res: Response;
@@ -39,10 +39,11 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
 
   if (problem) {
     const notTeacher = problem.kind === 'not_teacher';
+    const title = { not_teacher: t.notTeacher, quiz_invalid: t.quizBroken, failed: t.failed, offline: t.offline }[problem.kind];
     return (
       <main className="flex min-h-dvh flex-col items-start justify-center gap-6 px-[8vw]">
         <h1 role="alert" className="max-w-[30ch] text-4xl font-bold text-balance">
-          {notTeacher ? t.notTeacher : problem.kind === 'quiz_invalid' ? t.quizBroken : t.offline}
+          {title ?? t.offline}
         </h1>
         {problem.detail && <p className="font-mono text-lg">{problem.detail}</p>}
         {notTeacher ? (

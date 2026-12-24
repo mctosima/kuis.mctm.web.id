@@ -26,12 +26,11 @@ IDs are never reused.
 
 | ID | Item | Done when | Priority | Size | Status |
 |---|---|---|---|---|---|
-| K-010 | Store quizzes and games in Supabase Postgres | An answer is saved before the phone says so, data survives a restart, one slow query does not delay other players, and the server uses its own limited database role | P1 | M | Ready |
-| K-011 | Resume a game after a restart | The game is paused at the last question until the teacher presses Lanjutkan | P1 | M | Waiting for K-010 |
-| K-012 | Google login for hosts | A host signs in and out; an unverified email is refused; the `ADMIN_EMAIL` account is the admin | P1 | M | Waiting for K-010 |
+| K-011 | Resume a game after a restart | The game is paused at the last question until the teacher presses Lanjutkan | P1 | M | Ready |
+| K-012 | Google login for hosts | A host signs in and out; an unverified email is refused; the `ADMIN_EMAIL` account is the admin | P1 | M | Ready |
 | K-045 | Release workflow | GitHub builds once, waits for Martin's approval, and deploys the static files to Cloudflare | P1 | M | Waiting for K-012 |
 | K-046 | Server image | Each approved release has exactly one published image | P1 | M | Waiting for K-012 |
-| K-047 | The VM fetches releases | It runs only the approved image, checks its health, and goes back if it fails | P1 | M | Waiting for K-046 |
+| K-047 | The VM fetches releases | It runs only the approved image, checks its health, goes back if it fails, and saves games to Supabase as `kuis_server` | P1 | M | Waiting for K-046 |
 | K-042 | Page that explains what data is stored | It is linked from the login page and matches what the app really stores | P1 | S | Waiting for K-012 |
 | K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, and Martin has played it from the tablet and real phones | P1 | M | Waiting for K-042, K-045, K-047 |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |

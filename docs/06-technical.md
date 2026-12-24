@@ -42,7 +42,8 @@ merge PRs --> GitHub Actions: test, build --> Martin presses Approve --+--> Clou
 | `GOOGLE_CLIENT_ID`, `ADMIN_EMAIL` | Settings file on the VM, readable only by root | K-012 |
 | `RESEND_API_KEY` | Same file | K-013 |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, limited to the two Khuizzz buckets | Same file | K-019 |
-| `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | GitHub environment `production` for migrations (set on 2026-12-24); the settings file on the VM for the server | K-010 |
+| `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | GitHub environment `production`, only for migrations (set on 2026-12-24) | Now |
+| `KUIS_DB_URL`, `KUIS_DB_PASSWORD`, for the limited role `kuis_server` | Settings file on the VM, readable only by root | K-047 |
 
 Never put any of these in the repo, in a Claude project, or in a cloud environment's variables. Development and tests must work without them.
 
@@ -77,15 +78,29 @@ settings. See [09-configuration.md](09-configuration.md) for the schema and prec
 
 ## Database
 
-Martin chose Supabase instead of SQLite on 2026-12-24. The database is still empty; the prototype keeps games in memory until K-010.
+Martin chose Supabase instead of SQLite on 2026-12-24. The Go server saves to it when `KUIS_DB_URL` is set. Without that,
+development and tests keep games in memory only.
 
 - **Only the Go server connects.** Browsers never use Supabase directly, so the publishable key is not needed. Otherwise a player could read
   the correct answers.
 - **Every table goes in the schema `kuis`, never in `public`,** because Supabase serves `public` to browsers. A check fails if this is broken.
-- **Expect about 0.1 second per query** from Indonesia. Write answers without blocking the game for other players, and group writes when possible.
+- **The server logs in as `kuis_server`,** which can use the rows but cannot change or drop tables. The server refuses to start with a stronger role
+  or with an address that allows an unencrypted connection.
+- **The game never waits for the database** (about 0.1 second per query from Indonesia). Writes queue per player, go out grouped over four
+  connections, and are retried until they succeed. A phone shows "Menyimpan…" until its answer is stored, then "Jawaban terkunci".
+- When the database is down, a running game continues and is saved afterwards, but a new game cannot be opened. If the server itself stops
+  during that time, answers that still say "Menyimpan" are lost. A normal stop first waits up to 8 seconds for the queue.
 - Connect through the session pooler. The direct address is IPv6 only, which GitHub Actions cannot reach.
 - **Free plan:** 500 MB, no automatic backups, and a project is paused after about a week with little activity. The nightly backup (K-041)
   therefore matters more, and also keeps the project active.
+
+### Connecting the server
+
+Needed once, before the first release (K-047):
+
+1. In the Supabase SQL editor, run `alter role kuis_server password '…'` with a new long password.
+2. Set `KUIS_DB_PASSWORD` to it, and `KUIS_DB_URL` to the session pooler address with `?sslmode=require`. The user in that address should be
+   `kuis_server.<project ref>`, in the same form as `postgres.<project ref>`. This has not been tried against Supabase yet.
 
 ### Migrations
 
@@ -103,13 +118,15 @@ Mac and from a Claude project, which needs no database password.
 | `users` | Email, name, photo, role (player, host, admin) |
 | `host_requests` | Requester, institution, status |
 | `sessions` | Login sessions (only a hash of the token is stored) |
-| `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation, backup distractors |
+| `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation; backup distractors come with K-031. For now the quiz file is copied here each time a game opens |
 | `presets` | A host's own defaults and saved presets |
 | `images` | R2 key, size, owner |
-| `games` | Code, host, state, snapshot of questions and settings at play time |
-| `players` | Nickname, student ID if requested, account if logged in, score |
-| `answers` | Question, round, option, confidence, time, points |
+| `games` | Code, state, progress, snapshot of questions and settings at play time; the host comes with K-012 |
+| `players` | Nickname and final score; student ID and account come later. Reconnect tokens are stored only as a hash |
+| `answers` | Question, round, option, confidence, time, points of that round |
 | `bluffs` | Author, text, number fooled, hidden or not |
+
+Drafts, meaning a choice without a confidence level, are stored only when they become answers because time ran out.
 
 Questions are copied when a game starts, so editing a quiz never breaks old reports. Each answer is saved to the database
 before the phone is told it was saved.

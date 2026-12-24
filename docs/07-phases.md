@@ -12,7 +12,7 @@ The detailed work items are in the [backlog](BACKLOG.md).
 
 **Phase 1 status (2026-12-24):** done. Martin tested it with a real phone and approved it. Not included yet:
 
-- Games live in memory, so restarting the server ends them. Database storage and the pause after a restart come in phase 2.
+- Games live in memory, so restarting the server ends them. Phase 2 saves them in the database; continuing one after a restart is K-011.
 - Instead of login, only the computer that runs the server can open the teacher page.
 - Settings can be changed only in `server/sample-quiz.json`. These keys are not in `defaults.json` yet: `bluff.*`, `filter.*`,
   `report.*`, `sound.enabled`, `join.identity`, `join.student_id*`, `join.login`, `join.email_domains`, `guest_data_days`.
