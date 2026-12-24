@@ -27,6 +27,8 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
   text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass.
 - **In the cloud** (Claude project or web), Martin presses **Create PR** instead of running a `!` command, and `CLAUDE.local.md` is not available:
   [differences](docs/10-development.md#working-in-the-cloud).
+- **Models:** the main session uses Opus at `high` effort. Give routine subagent work to `helper` or `Explore` (Sonnet, `high`). Subagents for design,
+  game rules, scoring, security, or reviews keep the main session's model.
 - **Never publish online artifacts** (claude.ai pages, docs, or designs). On the Mac, show mockups and pages on `localhost`. In the cloud, show
   them as images (screenshot, PNG, JPEG) or a PDF.
 - **Run `/verify` before giving a PR command,** and say in the PR what was tried. Changes to docs only can skip it.

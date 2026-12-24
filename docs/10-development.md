@@ -48,6 +48,7 @@ This repo can also be used from a Claude project or Claude Code on the web. Thos
 | Private notes | `CLAUDE.local.md` | Not available. Ask Martin, and never guess or commit the values |
 | Opening a PR | Martin runs the `!` command | The agent works on a branch, and Martin presses **Create PR** |
 | Showing mockups, pages, and reports | On `localhost`, bound to `127.0.0.1` | As images (screenshot, PNG, JPEG) or a PDF. Never as an online artifact, in either place |
+| Model and effort | `.claude/settings.json` sets `high` effort | Set the model to Opus and the effort to `high` once in the project settings, under Threads |
 | Setup | Already installed | Run `npm ci` in `web/`; Go downloads its modules by itself |
 | Testing on real phones | Same Wi-Fi | Not possible. Say so in the PR |
 
