@@ -151,8 +151,8 @@ development, only the computer that runs the server can open the teacher page.
 
 ## Editing questions
 
-Only the owner of a quiz can use these two requests, because they contain the correct answers. For everyone else, and for the sample quiz, the answer
-is `quiz_not_found`.
+Only the owner of a quiz can use these two requests, because they contain the correct answers. For another host the quiz does not exist: the answer is
+`quiz_not_found` (404), as it is for the sample quiz. Without a login it is `login_required` (401), and for an account that may not host `not_host` (403).
 
 | Request | Sends | Answer |
 |---|---|---|
@@ -171,12 +171,15 @@ is `quiz_not_found`.
 | `text_missing`, `options_too_few`, `option_empty`, `correct_missing` (`correct` is 0) | Saved, but no game can be opened |
 | `type_unknown`, `options_too_many`, `correct_invalid`, `setting_invalid`, `text_too_long`, `option_too_long`, `explanation_too_long` | Not saved |
 
+The list stays short whatever is sent: only as many options are checked as the type can have, and settings that do not belong on a question are
+reported once per question.
+
 | Error | Status | Meaning |
 |---|---|---|
 | `questions_invalid`, with `issues` | 422 | At least one code of the second group |
 | `question_limit` | 422 | Too many questions |
 | `quiz_changed` | 409 | Saved from another window in the meantime |
-| `quiz_too_large` | 413 | The request is larger than a full quiz can be |
+| `quiz_too_large` | 413 | The request is larger, or has more separate values, than a full quiz can have. It is refused before it is decoded, because a few megabytes of tiny values would fill the server's memory |
 | `bad_request` | 400 | Not the expected format, or no `questions` at all |
 
 ## Configuration
@@ -247,9 +250,9 @@ before the phone is told it was saved.
 
 ## Security
 
-- The correct answer is never sent to phones or the laptop before the reveal, so it cannot be read from the browser. The one exception is the
-  [question editor](#editing-questions), which sends it only to the owner of the quiz.
-- Only the owning host can control a game, and see, change, open, or delete a quiz. For anyone else that quiz does not exist.
+- In a live game, the correct answer is never sent to phones or the laptop before the reveal, so it cannot be read from the browser. The
+  [question editor](#editing-questions) is separate from the game, and sends it only to the logged-in owner of the quiz.
+- Only the owning host can control a game, and see, change, open, or delete a quiz. For another host that quiz does not exist.
 - A host can have 200 quizzes, and the size of a quiz is limited, to protect the free database. This is server configuration, not a host setting.
 - The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Rate-limit code attempts and connections per IP address, but loosely, because a whole class usually shares one Wi-Fi address.

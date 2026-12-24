@@ -22,7 +22,10 @@ const sampleID = 0
 const (
 	maxQuizBody = 16 << 10
 	// Room for a quiz that uses all of library.MaxContent in any language.
-	maxQuestionsBody = 3 << 20
+	maxQuestionsBody = 5 << 19
+	// A full quiz has about 2,000 values. Small ones, such as empty options, take
+	// many times their size once they are decoded, so the bytes alone are no limit.
+	maxQuestionsValues = 10_000
 )
 
 // sample reads the file each time, so edits apply to the next game.
@@ -83,6 +86,35 @@ func quizID(r *http.Request) (int64, error) {
 		return 0, library.ErrNotFound
 	}
 	return id, nil
+}
+
+var errTooManyValues = errors.New("the request has too many values")
+
+// valueLimit reads JSON and stops when it has more than left values, before they are decoded.
+type valueLimit struct {
+	io.Reader
+	left            int
+	quoted, escaped bool
+}
+
+func (l *valueLimit) Read(p []byte) (int, error) {
+	n, err := l.Reader.Read(p)
+	for _, c := range p[:n] {
+		switch {
+		case l.escaped:
+			l.escaped = false
+		case l.quoted && c == '\\':
+			l.escaped = true
+		case c == '"':
+			l.quoted = !l.quoted
+		case !l.quoted && (c == ',' || c == '[' || c == '{'): // one before every value, or more
+			l.left--
+		}
+	}
+	if l.left < 0 {
+		return 0, errTooManyValues
+	}
+	return n, err
 }
 
 // readBody accepts a missing body as an empty one.
@@ -192,11 +224,13 @@ func (s *server) saveQuestions(w http.ResponseWriter, r *http.Request, host int6
 		Revision  string               `json:"revision"`
 		Questions *[]settings.Question `json:"questions"` // a missing list must not empty the quiz
 	}
-	body := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxQuestionsBody))
+	body := json.NewDecoder(&valueLimit{Reader: http.MaxBytesReader(w, r.Body, maxQuestionsBody), left: maxQuestionsValues})
 	body.DisallowUnknownFields() // better refused than lost
 	err := body.Decode(&ask)
 	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
+	if errors.As(err, &tooLarge) || errors.Is(err, errTooManyValues) {
+		// A browser that is cut off while it still sends reports a lost connection instead of this answer.
+		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 4*maxQuestionsBody))
 		reply(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "quiz_too_large"})
 		return
 	}

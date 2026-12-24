@@ -29,7 +29,7 @@ IDs are never reused.
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |
 | K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview. Split into K-074 to K-076 | P1 | L | In progress |
 | K-074 | Question editor, part 1: server | The owner of a quiz can read its questions and save edited ones, drafts included; a save from an outdated window is refused: [design](06-technical.md#editing-questions) | P1 | M | In review |
-| K-075 | Question editor, part 2: screen | A host can add, edit, reorder, delete, and save questions; problems show beside their question, a refused save loses no typing, and an unfinished quiz says what is missing before a game is opened | P1 | M | Waiting for K-074 |
+| K-075 | Question editor, part 2: screen | A host can add, edit, reorder, delete, and save questions; problems show beside their question, a refused save loses no typing, and an unfinished quiz says what is missing before a game is opened. Removing the correct option must set `correct` to 0, or the save is refused or marks another option as correct | P1 | M | Waiting for K-074 |
 | K-076 | Question editor, part 3: live phone preview | The question being edited is shown as players will see it, while typing | P1 | S | Waiting for K-075 |
 | K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code | P1 | M | Ready |
 | K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Waiting for K-016 |
@@ -67,6 +67,7 @@ IDs are never reused.
 | K-050 | On a phone-sized screen, the columns of the points table on the teacher's start page touch each other | P3 | S | Ready |
 | K-051 | In the prototype test, a phone on the same Wi-Fi kept loading at first and connected later. The cause is unknown, and classroom Wi-Fi may block phones from reaching the laptop | P2 | S | Waiting for K-040. Check it again on the internet address |
 | K-052 | Login and join requests have no limit per IP address yet. Made-up sessions never reach the database, but a flood could still slow the server down, fill its log, and make it fetch Google's keys again and again. The limit must be loose, because a class shares one address: [security](06-technical.md#security) | P2 | S | Ready. Best before K-048 |
+| K-077 | At the end of a game every phone gets a recap with the full text of all questions. For a quiz near the [limits](09-configuration.md#not-host-settings) that is about 200 KB to 1 MB per phone, which may not arrive within the 5 seconds that the server allows per message. Shorten the question text in the recap (`recap` in `server/internal/game/view.go`) | P3 | S | Ready |
 
 ## Ideas, not approved
 

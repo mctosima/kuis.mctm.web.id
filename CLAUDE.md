@@ -62,7 +62,8 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 
 - Docs, code, identifiers, and commits in English. App text in Indonesian. Talk to Martin in Indonesian.
 - Never hard-code gameplay rules. Read them from the resolved settings: [docs/09-configuration.md](docs/09-configuration.md).
-- The server decides time, score, and state. Never send the correct answer to any client before the reveal (not even when the question closes, because a discussion may follow).
+- The server decides time, score, and state. In a live game, never send the correct answer to any client, phone or laptop, before the reveal (not even when the question closes, because a discussion may follow).
+  The only place that may send it otherwise is the question editor, and only to the logged-in owner of the quiz.
 - Front end is static files only, with no Worker script, to stay in the Cloudflare free tier.
 - Back end is one Go container on Kiri with Supabase Postgres. Only the server connects to it, all tables go in the schema `kuis`, and every
   change is a migration: [docs/06-technical.md](docs/06-technical.md#database). Deployment notes are in `CLAUDE.local.md`.

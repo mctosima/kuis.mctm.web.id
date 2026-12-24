@@ -124,7 +124,7 @@ func CleanQuestions(questions []settings.Question) {
 
 // CheckQuestions lists the problems of all questions. A question that misses
 // something is a draft, which can be saved but not played. A value that is never
-// right, or too long, makes ok false.
+// right, or too long, makes ok false. However bad the questions are, the list stays short.
 func CheckQuestions(questions []settings.Question) (issues []Issue, ok bool, err error) {
 	if len(questions) > MaxContent.Questions {
 		return nil, false, ErrTooMany
@@ -138,7 +138,7 @@ func CheckQuestions(questions []settings.Question) (issues []Issue, ok bool, err
 			}
 		}
 		length("text_too_long", q.Text, MaxContent.Text, 0)
-		for j, o := range q.Options {
+		for j, o := range q.Options[:min(len(q.Options), settings.Types[q.Type].Max)] {
 			length("option_too_long", o, MaxContent.Option, j+1)
 		}
 		length("explanation_too_long", q.Explanation, MaxContent.Explanation, 0)

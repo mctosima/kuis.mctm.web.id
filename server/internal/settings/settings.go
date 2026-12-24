@@ -219,7 +219,10 @@ type Problem struct {
 
 func (p Problem) Error() string { return p.detail }
 
-// Problems lists everything that is wrong with the content of a question.
+// Problems lists what is wrong with the content of a question. The question comes
+// from a browser, so the list stays short whatever is in it: only as many options
+// are looked at as the type can have, and settings that do not belong on a
+// question are one problem together.
 func (q Question) Problems() []Problem {
 	var list []Problem
 	missing := func(code string, option int, detail string) {
@@ -236,7 +239,7 @@ func (q Question) Problems() []Problem {
 	}
 	switch {
 	case !known:
-		wrong("type_unknown", "", fmt.Sprintf("unsupported question type %q", q.Type))
+		wrong("type_unknown", "", fmt.Sprintf("unsupported question type %q", short(q.Type)))
 	case n < size.Min:
 		missing("options_too_few", 0, needs)
 	case n > size.Max:
@@ -245,7 +248,7 @@ func (q Question) Problems() []Problem {
 	if strings.TrimSpace(q.Text) == "" {
 		missing("text_missing", 0, "needs a text")
 	}
-	for i, o := range q.Options {
+	for i, o := range q.Options[:min(n, size.Max)] {
 		if strings.TrimSpace(o) == "" {
 			missing("option_empty", i+1, "has an empty option")
 		}
@@ -256,14 +259,31 @@ func (q Question) Problems() []Problem {
 	case q.Correct < 0 || q.Correct > n:
 		wrong("correct_invalid", "", between)
 	}
-	for _, key := range slices.Sorted(maps.Keys(q.Settings)) {
-		if d, ok := definitions[key]; !ok || !d.PerQuestion {
-			wrong("setting_invalid", key, key+" cannot be set on a question")
-		} else if err := validate(key, q.Settings[key]); err != nil {
+	var own, foreign []string
+	for key := range q.Settings {
+		if definitions[key].PerQuestion {
+			own = append(own, key)
+		} else if len(foreign) == 0 || key < foreign[0] {
+			foreign = []string{key} // always the same one
+		}
+	}
+	for _, key := range foreign {
+		wrong("setting_invalid", short(key), short(key)+" cannot be set on a question")
+	}
+	slices.Sort(own)
+	for _, key := range own {
+		if err := validate(key, q.Settings[key]); err != nil {
 			wrong("setting_invalid", key, err.Error())
 		}
 	}
 	return list
+}
+
+// short keeps a name that someone else made up from filling an answer.
+func short(name string) string {
+	const longest = 60
+	r := []rune(name[:min(len(name), 4*longest)])
+	return string(r[:min(len(r), longest)])
 }
 
 // Check reports the first problem.

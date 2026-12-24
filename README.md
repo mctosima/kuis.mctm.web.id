@@ -93,7 +93,7 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 ```
 
 - **The server decides everything.** Time, score, and state live in Go; browsers only display them.
-- **No peeking.** The correct answer is not sent to any browser before the reveal, so it cannot be found in the developer tools.
+- **No peeking.** During a game, the correct answer is not sent to any browser before the reveal, so it cannot be found in the developer tools. Only the owner of a quiz can read its answers, to edit them.
 - **Saved means saved.** With a database connected, a phone confirms an answer only after it is stored. Without one, games stay in memory.
 - **Reconnects are safe.** A phone that drops or reloads returns to the same question with the same score.
 - **Teachers log in with Google.** When the server has a Google client ID, only the admin can open a game. Without one, only the computer that runs it can.

@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -75,14 +76,23 @@ func TestQuestionProblems(t *testing.T) {
 		"correct below 0":  {func(q *Question) { q.Correct = -1 }, []Problem{{Code: "correct_invalid"}}},
 		"settings": {func(q *Question) {
 			q.Settings = Values{"time_limit": json.RawMessage("4"), "leaderboard.size": json.RawMessage("5"), "nope": json.RawMessage("1")}
-		}, []Problem{{Code: "setting_invalid", Setting: "leaderboard.size"}, {Code: "setting_invalid", Setting: "nope"}, {Code: "setting_invalid", Setting: "time_limit"}}},
+		}, []Problem{{Code: "setting_invalid", Setting: "leaderboard.size"}, {Code: "setting_invalid", Setting: "time_limit"}}},
+		"many mistakes": {func(q *Question) {
+			q.Options = make([]string, 5000)
+			q.Settings = Values{}
+			for i := range 5000 {
+				q.Settings[fmt.Sprintf("%04d", i)+strings.Repeat("é", 5000)] = json.RawMessage("1")
+			}
+		}, append([]Problem{{Code: "options_too_many"}, missing("option_empty", 1), missing("option_empty", 2), missing("option_empty", 3),
+			missing("option_empty", 4), missing("option_empty", 5), missing("option_empty", 6)},
+			Problem{Code: "setting_invalid", Setting: "0000" + strings.Repeat("é", 56)})},
 	} {
 		q := good
 		c.change(&q)
 		got := q.Problems()
 		for i := range got {
-			if got[i].Error() == "" {
-				t.Errorf("%s: %s has no explanation", name, got[i].Code)
+			if n := len(got[i].Error()); n == 0 || n > 300 {
+				t.Errorf("%s: the explanation of %s has %d bytes", name, got[i].Code, n)
 			}
 			got[i].detail = ""
 		}
