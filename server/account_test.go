@@ -139,7 +139,7 @@ func TestAdminLogsInAndOut(t *testing.T) {
 	b.want("GET", "/api/quiz", 401, "login_required")
 	b.want("POST", "/api/games", 401, "login_required")
 
-	if q := b.start(); q.Get("redirect_uri") != testSite+"/masuk" || q.Get("response_type") != "id_token" || q.Get("client_id") != "client" {
+	if q := b.start(); q.Get("redirect_uri") != testSite+"/masuk" || q.Get("response_type") != "id_token" || q.Get("client_id") != "client" || q.Get("hl") != "id" {
 		t.Errorf("sent to Google: %v", q)
 	}
 	b.logIn(google, "admin@example.com")

@@ -8,7 +8,7 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - **Phase 1, the prototype, is done:** Martin tested and approved it on 2026-12-24. See [docs/07-phases.md](docs/07-phases.md)
   for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Nothing is deployed. Two empty, private R2 buckets exist:
   `kuis-media` and `kuis-backup`.
-- Phase 2, quizzes and accounts, has started: games are saved in the database (K-010) and continue after a restart (K-011), and teachers log in with Google (K-012). Next: K-042. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
+- Phase 2, quizzes and accounts, has started: games are saved in the database (K-010) and continue after a restart (K-011), and teachers log in with Google (K-012), tried with real accounts. Next: K-042. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ## Code
 

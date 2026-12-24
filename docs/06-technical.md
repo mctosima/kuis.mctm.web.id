@@ -135,7 +135,9 @@ development, only the computer that runs the server can open the teacher page.
 ```
 
 - **Google must know the exact address.** In the Google client under "Authorized redirect URIs": `https://kuis.mctm.web.id/masuk`, and
-  `http://localhost:3109/masuk` for development. Google accepts no addresses on the Wi-Fi.
+  `http://localhost:3109/masuk` for development. Both were added on 2026-12-24. Google accepts no addresses on the Wi-Fi. A new address can be refused
+  now and then in the first minutes, until all of Google's servers know it.
+- **Google shows the name `mctm.web.id` on the real address,** but its own app name on `localhost` (K-073).
 - **There is no client secret.** Google sends only an ID token, in the part of the address that servers and logs never see, and the page removes it at once.
 - **An answer from Google counts once, within 10 minutes, and only in the browser that asked for it.** State and nonce come from a secret in a cookie.
 - **An account is recognized by Google's own number,** because an email address can change. Only the admin is recognized by a verified address.
