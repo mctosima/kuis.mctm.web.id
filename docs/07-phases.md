@@ -5,10 +5,10 @@ The detailed work items are in the [backlog](BACKLOG.md).
 | Phase | Result | Where |
 |---|---|---|
 | 1. Prototype | One sample quiz: join, answer, confidence, discussion, revote, result; rules read from the settings file | Mac, tested from phones on the same Wi-Fi |
-| 2. Quizzes and accounts | Login, host requests, editor, settings screen, presets, paste from AI, images | Mac |
-| 3. Bluffs | Complete bluff questions | Mac |
-| 4. Reports | Misconception map, exports, follow-up quiz, profile | Mac |
-| 5. Release | VM, Tunnel, R2, public address, backups | Production, **only after Martin approves** |
+| 2. Quizzes and accounts | Database and login, then a **first private release** for Martin only, then host requests, editor, settings screen, presets, paste from AI, images | Mac, then production **after Martin approves each release** |
+| 3. Bluffs | Complete bluff questions | Same |
+| 4. Reports | Misconception map, exports, follow-up quiz, profile | Same |
+| 5. Open to other hosts | Backups with a tested restore, trademark check, license | Production |
 
 **Phase 1 status (2026-12-22):** built. Not included yet:
 
@@ -17,10 +17,12 @@ The detailed work items are in the [backlog](BACKLOG.md).
 - Settings can be changed only in `server/sample-quiz.json`. These keys are not in `defaults.json` yet: `bluff.*`, `filter.*`,
   `report.*`, `sound.enabled`, `join.identity`, `join.student_id*`, `join.login`, `join.email_domains`, `guest_data_days`.
 
+The first release moved from phase 5 to right after login (Martin, 2026-12-24), so the app can be tried from the tablet and real phones.
+
 - Every phase ends with a version Martin can try.
 - Game rules and scoring have automated tests. Do not run load tests; Martin asked to skip them.
 
-**Needs Martin:** adding the Kuis address to the existing Google login (phase 2) and release approval (phase 5).
+**Needs Martin:** adding the Kuis address to the existing Google login (phase 2) and approval of each release.
 
 **Not in version 1:** team mode, public quiz catalog, spaced review in the profile, open-ended questions, English UI,
 phone as a remote, homework with a deadline, polls, multiple correct answers. See the

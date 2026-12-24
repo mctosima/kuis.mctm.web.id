@@ -18,7 +18,6 @@ IDs are never reused.
 | ID | Item | Priority | Size | Status |
 |---|---|---|---|---|
 | K-001 | Test the prototype with real phones on classroom Wi-Fi | P0 | S | Waiting for Martin |
-| K-003 | Block direct changes and failing PRs on `main` in the GitHub settings | P1 | S | Ready |
 | K-004 | Khuizzz logo and brand identity: colors, type, illustrations, voice; Texas cowboy desert style, suitable for schools | P1 | L | Ready |
 | K-005 | Rename the app from Kuis to Khuizzz, with the tagline "The smartest draw in the West." | P1 | S | Waiting for K-004 |
 | K-006 | Apply the brand to the phone and projector screens without making them harder to use | P1 | L | Waiting for K-005 |
@@ -30,7 +29,12 @@ IDs are never reused.
 | K-010 | Store quizzes and games in Supabase Postgres | An answer is saved before the phone says so, data survives a restart, one slow query does not delay other players, and the server uses its own limited database role | P1 | M | Waiting for K-001 |
 | K-011 | Resume a game after a restart | The game is paused at the last question until the teacher presses Lanjutkan | P1 | M | Waiting for K-010 |
 | K-012 | Google login for hosts | A host signs in and out; an unverified email is refused; the `ADMIN_EMAIL` account is the admin | P1 | M | Waiting for K-010 |
-| K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-012 |
+| K-045 | Release workflow | GitHub builds once, waits for Martin's approval, and deploys the static files to Cloudflare | P1 | M | Waiting for K-012 |
+| K-046 | Server image | Each approved release has exactly one published image | P1 | M | Waiting for K-012 |
+| K-047 | The VM fetches releases | It runs only the approved image, checks its health, and goes back if it fails | P1 | M | Waiting for K-046 |
+| K-042 | Page that explains what data is stored | It is linked from the login page and matches what the app really stores | P1 | S | Waiting for K-012 |
+| K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, and Martin has played it from the tablet and real phones | P1 | M | Waiting for K-042, K-045, K-047 |
+| K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |
 | K-014 | My quizzes | A host can create, rename, duplicate, and delete their own quizzes only | P1 | M | Waiting for K-012 |
 | K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview | P1 | L | Waiting for K-014 |
 | K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code | P1 | M | Waiting for K-014 |
@@ -54,14 +58,10 @@ IDs are never reused.
 | K-034 | Follow-up quiz from difficult questions | 4 | P2 | M |
 | K-035 | Player profile, history, and account deletion | 4 | P2 | M |
 | K-036 | Automatic deletion of old guest data | 4 | P1 | S |
-| K-040 | Public site: first release of the server, tunnel, and static files | 5 | P1 | L |
+| K-048 | Open the site to other hosts | 5 | P1 | S |
 | K-041 | Nightly backups to the `kuis-backup` bucket and one tested restore | 5 | P1 | M |
-| K-042 | Page that explains what data is stored | 5 | P1 | S |
 | K-043 | Official trademark check for the name | 5 | P2 | S |
 | K-044 | Choose a license for the public repo | 5 | P2 | S |
-| K-045 | Release workflow: build once, wait for Martin's approval, deploy the static files to Cloudflare | 5 | P1 | M |
-| K-046 | Build and publish the server image, tied to the approved release | 5 | P1 | M |
-| K-047 | VM fetches the approved image, checks its health, and goes back if it fails | 5 | P1 | M |
 
 ## Known issues
 
