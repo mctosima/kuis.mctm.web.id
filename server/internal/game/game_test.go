@@ -62,7 +62,7 @@ func playWith(t *testing.T, rec Recorder, overrides string, names ...string) *ta
 	limits.MaxPlayers = 5
 	tb := &table{t: t, hub: NewHub(limits, rec), clock: time.Unix(1000, 0), host: &fakeConn{}, conns: map[string]*fakeConn{}, ses: map[string]*Session{}}
 	tb.hub.now = func() time.Time { return tb.clock }
-	tb.code, tb.token, err = tb.hub.Create(t.Context(), q)
+	tb.code, tb.token, err = tb.hub.Create(t.Context(), q, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

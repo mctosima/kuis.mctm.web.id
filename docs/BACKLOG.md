@@ -26,12 +26,12 @@ IDs are never reused.
 
 | ID | Item | Done when | Priority | Size | Status |
 |---|---|---|---|---|---|
-| K-012 | Google login for hosts | A host signs in and out; an unverified email is refused; the `ADMIN_EMAIL` account is the admin; the teacher page works when the site and the server have different addresses | P1 | M | Ready |
-| K-045 | Release workflow | GitHub builds once, waits for Martin's approval, and deploys the static files to Cloudflare | P1 | M | In review. Code only, switched off |
-| K-046 | Server image | Each approved release has exactly one published image | P1 | M | In review. Code only, switched off |
-| K-047 | The VM fetches releases | It runs only the approved image, checks its health, goes back if it fails, stops the old server before starting the new one, and saves games to Supabase as `kuis_server` | P1 | M | In review. Code only, not on the VM |
+| K-012 | Google login for hosts | A host signs in and out; an unverified email is refused; the `ADMIN_EMAIL` account is the admin; the teacher page works when the site and the server have different addresses | P1 | M | In review. Not tried with the real Google yet |
+| K-045 | Release workflow | GitHub builds once, waits for Martin's approval, and deploys the static files to Cloudflare | P1 | M | Merged, switched off until K-040 |
+| K-046 | Server image | Each approved release has exactly one published image | P1 | M | Merged, switched off until K-040 |
+| K-047 | The VM fetches releases | It runs only the approved image, checks its health, goes back if it fails, stops the old server before starting the new one, and saves games to Supabase as `kuis_server` | P1 | M | Merged, not on the VM yet |
 | K-042 | Page that explains what data is stored | It is linked from the login page and matches what the app really stores | P1 | S | Waiting for K-012 |
-| K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, releases are [turned on](06-technical.md#turning-releases-on), and Martin has played it from the tablet and real phones | P1 | M | Waiting for K-012, K-042, K-045 to K-047 |
+| K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, releases are [turned on](06-technical.md#turning-releases-on), and Martin has played it from the tablet and real phones | P1 | M | Waiting for K-012 and K-042 |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |
 | K-014 | My quizzes | A host can create, rename, duplicate, and delete their own quizzes only | P1 | M | Waiting for K-012 |
 | K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview | P1 | L | Waiting for K-014 |
@@ -70,6 +70,7 @@ IDs are never reused.
 |---|---|---|---|---|
 | K-050 | On a phone-sized screen, the columns of the points table on the teacher's start page touch each other | P3 | S | Ready |
 | K-051 | In the prototype test, a phone on the same Wi-Fi kept loading at first and connected later. The cause is unknown, and classroom Wi-Fi may block phones from reaching the laptop | P2 | S | Waiting for K-040. Check it again on the internet address |
+| K-052 | Login and join requests have no limit per IP address yet. Made-up sessions never reach the database, but a flood could still slow the server down, fill its log, and make it fetch Google's keys again and again. The limit must be loose, because a class shares one address: [security](06-technical.md#security) | P2 | S | Ready. Best before K-048 |
 
 ## Ideas, not approved
 

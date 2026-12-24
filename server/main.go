@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"kuis/internal/game"
+	"kuis/internal/login"
 	"kuis/internal/settings"
 	"kuis/internal/store"
 )
@@ -26,11 +27,14 @@ import (
 // commit is the version that this server was built from; the release build sets it.
 var commit = "dev"
 
+const requestTimeout = 10 * time.Second
+
 type server struct {
 	hub       *game.Hub
 	quizFile  string
 	publicURL string
 	port      string
+	login     *login.Login // nil when Google login is off
 }
 
 func main() {
@@ -56,7 +60,11 @@ func main() {
 	if err := restore(hub); err != nil {
 		log.Fatalf("continue saved games: %v", err)
 	}
-	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port}
+	accounts, err := openLogin(loginSite(*public, port), db)
+	if err != nil {
+		log.Fatalf("login: %v", err)
+	}
+	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port, login: accounts}
 	if _, err := s.loadQuiz(); err != nil {
 		log.Fatalf("%s: %v", *quiz, err)
 	}
@@ -70,7 +78,8 @@ func main() {
 			s.hub.Beat(s.address())
 		}
 	}()
-	srv := &http.Server{Addr: *addr, Handler: s.routes(*web), ReadHeaderTimeout: 5 * time.Second}
+	srv := httpServer(s.routes(*web), requestTimeout)
+	srv.Addr = *addr
 	log.Printf("Khuizzz: teacher http://localhost:%s/host, players %s", port, s.joinURL())
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // closing the Terminal window sends SIGHUP
 	defer cancel()
@@ -83,6 +92,12 @@ func main() {
 			log.Printf("stopped with %d writes not saved", left)
 		}
 	}
+}
+
+// httpServer cuts off browsers that send slower than the limit. Sockets have no
+// limit once they are open; they are pinged instead.
+func httpServer(h http.Handler, limit time.Duration) *http.Server {
+	return &http.Server{Handler: h, ReadHeaderTimeout: limit / 2, ReadTimeout: limit, IdleTimeout: 12 * limit}
 }
 
 // openStore connects to the database named in the environment. Without one,
@@ -123,8 +138,18 @@ func version(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) routes(web string) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/quiz", teacherOnly(s.quizInfo))
-	mux.HandleFunc("POST /api/games", teacherOnly(s.createGame))
+	api := http.NewServeMux()
+	api.HandleFunc("GET /api/me", s.me)
+	api.HandleFunc("GET /api/quiz", s.hostOnly(s.quizInfo))
+	api.HandleFunc("POST /api/games", s.hostOnly(s.createGame))
+	if s.login != nil {
+		api.HandleFunc("POST /api/login/start", s.startLogin)
+		api.HandleFunc("POST /api/login", s.finishLogin)
+		api.HandleFunc("POST /api/logout", s.endLogin)
+	}
+	for _, method := range []string{"GET", "POST", "OPTIONS"} {
+		mux.Handle(method+" /api/", s.api(api))
+	}
 	mux.HandleFunc("GET /ws", s.socket)
 	mux.HandleFunc("GET /version", version)
 	page := func(w http.ResponseWriter, r *http.Request) {
@@ -133,6 +158,7 @@ func (s *server) routes(web string) http.Handler {
 	}
 	mux.HandleFunc("GET /{$}", page)
 	mux.HandleFunc("GET /host", page)
+	mux.HandleFunc("GET /masuk", page) // Google sends the teacher back here
 	mux.Handle("GET /", http.FileServer(http.Dir(web)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -143,7 +169,7 @@ func (s *server) routes(web string) http.Handler {
 	})
 }
 
-// teacherOnly stands in for host login until phase 2: games can be opened only
+// teacherOnly stands in for host login while Google login is off: games can be opened only
 // from the computer that runs the server, and only by the Khuizzz page itself.
 func teacherOnly(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -180,7 +206,7 @@ func (s *server) loadQuiz() (game.Quiz, error) {
 	return q, err
 }
 
-func (s *server) quizInfo(w http.ResponseWriter, r *http.Request) {
+func (s *server) quizInfo(w http.ResponseWriter, r *http.Request, _ int64) {
 	q, err := s.loadQuiz()
 	if err != nil {
 		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "quiz_invalid", "detail": err.Error()})
@@ -206,7 +232,7 @@ func (s *server) quizInfo(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
+func (s *server) createGame(w http.ResponseWriter, r *http.Request, host int64) {
 	q, err := s.loadQuiz()
 	if err != nil {
 		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "quiz_invalid", "detail": err.Error()})
@@ -214,7 +240,7 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	code, token, err := s.hub.Create(ctx, q)
+	code, token, err := s.hub.Create(ctx, q, host)
 	if err != nil {
 		log.Printf("open a game: %v", err)
 		reply(w, http.StatusInternalServerError, map[string]string{"error": "failed"})

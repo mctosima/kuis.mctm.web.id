@@ -120,7 +120,7 @@ func TestAnswerWithoutBettingHasNoLevel(t *testing.T) {
 func TestGameDoesNotOpenUnrecorded(t *testing.T) {
 	hub := NewHub(DefaultLimits, &fakeRecorder{err: errors.New("down")})
 	q, _ := ParseQuiz([]byte(`{"title":"x","questions":[{"type":"true_false","text":"x","options":["a","b"],"correct":1}]}`))
-	if _, _, err := hub.Create(t.Context(), q); err == nil || len(hub.games)+len(hub.opening) != 0 {
+	if _, _, err := hub.Create(t.Context(), q, 0); err == nil || len(hub.games)+len(hub.opening) != 0 {
 		t.Errorf("err %v, %d games", err, len(hub.games))
 	}
 }

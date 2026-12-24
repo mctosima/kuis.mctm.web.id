@@ -5,7 +5,7 @@ import './index.css';
 import { PlayerApp } from './player/PlayerApp';
 
 const HostApp = lazy(() => import('./host/HostApp'));
-const isHost = location.pathname === '/host';
+const isHost = ['/host', '/masuk'].includes(location.pathname);
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const applyTheme = () => document.documentElement.classList.toggle('dark', dark.matches);

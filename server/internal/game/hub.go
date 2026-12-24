@@ -82,8 +82,8 @@ type Session struct {
 	conn   Conn
 }
 
-// Create opens a game. It is recorded first, without holding up running games.
-func (h *Hub) Create(ctx context.Context, q Quiz) (code, token string, err error) {
+// Create opens a game for a host, or 0 when login is off. It is recorded first, without holding up running games.
+func (h *Hub) Create(ctx context.Context, q Quiz, host int64) (code, token string, err error) {
 	if code, err = h.reserveCode(); err != nil {
 		return "", "", err
 	}
@@ -94,7 +94,7 @@ func (h *Hub) Create(ctx context.Context, q Quiz) (code, token string, err error
 		return "", "", err
 	}
 	if h.rec != nil {
-		if g.id, err = h.rec.CreateGame(ctx, g.record(q)); err != nil {
+		if g.id, err = h.rec.CreateGame(ctx, g.record(q, host)); err != nil {
 			return "", "", err
 		}
 		h.keepRecording(g)

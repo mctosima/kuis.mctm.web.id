@@ -26,6 +26,7 @@ type Recorder interface {
 
 type GameRecord struct {
 	Quiz          Quiz
+	Host          int64 // user id; 0 when login is off
 	Code          string
 	HostTokenHash []byte
 	Rules         settings.Rules
@@ -93,8 +94,8 @@ func hash(token string) []byte {
 	return sum[:]
 }
 
-func (g *Game) record(quiz Quiz) GameRecord {
-	r := GameRecord{Quiz: quiz, Code: g.code, HostTokenHash: g.hostTokenHash, Rules: g.rules}
+func (g *Game) record(quiz Quiz, host int64) GameRecord {
+	r := GameRecord{Quiz: quiz, Host: host, Code: g.code, HostTokenHash: g.hostTokenHash, Rules: g.rules}
 	for _, it := range g.items {
 		r.Items = append(r.Items, ItemRecord{Question: it.q, Warmup: it.warmup, Order: it.order})
 	}

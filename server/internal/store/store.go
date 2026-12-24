@@ -50,9 +50,12 @@ type write struct {
 // the rest, and whatever is waiting goes out together in one round trip.
 type Store struct {
 	pool   *pgxpool.Pool
+	desk   *pgxpool.Pool   // logging in and out, see accounts.go
 	ctx    context.Context // ends when Close gives up
 	giveUp context.CancelFunc
 	busy   sync.WaitGroup
+
+	accounts *accounts
 
 	mu      sync.Mutex
 	changed *sync.Cond
@@ -84,8 +87,12 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 		return nil, err
 	}
 	var reason error
+	var known *accounts
 	for {
 		err := checkRole(ctx, pool)
+		if err == nil {
+			known, err = loadAccounts(ctx, pool)
+		}
 		if err == nil {
 			break
 		}
@@ -102,7 +109,14 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 		case <-ctx.Done():
 		}
 	}
-	s := &Store{pool: pool, lanes: map[string][]write{}, failed: map[string]time.Duration{}}
+	cfg = cfg.Copy()
+	cfg.MaxConns, cfg.MinConns = 2, 0
+	desk, err := pgxpool.NewWithConfig(context.WithoutCancel(ctx), cfg)
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+	s := &Store{pool: pool, lanes: map[string][]write{}, failed: map[string]time.Duration{}, accounts: known, desk: desk}
 	s.ctx, s.giveUp = context.WithCancel(context.Background())
 	s.changed = sync.NewCond(&s.mu)
 	for range writers {
@@ -145,7 +159,7 @@ func checkTLS(c *pgx.ConnConfig) error {
 func checkRole(ctx context.Context, pool *pgxpool.Pool) error {
 	var migrated, powerful bool
 	err := pool.QueryRow(ctx, `
-		select to_regclass('kuis.answers') is not null,
+		select to_regclass('kuis.sessions') is not null,
 			rolsuper or rolcreaterole or coalesce(has_schema_privilege(to_regnamespace('kuis')::oid, 'create'), false)
 		from pg_roles where rolname = current_user`).Scan(&migrated, &powerful)
 	switch {
@@ -176,6 +190,7 @@ func (s *Store) Close(ctx context.Context) int {
 	stop()
 	s.giveUp()
 	s.pool.Close()
+	s.desk.Close()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	left := 0
@@ -392,9 +407,9 @@ func (s *Store) CreateGame(ctx context.Context, g game.GameRecord) (int64, error
 	}
 	var id int64
 	batch.Queue(`
-		insert into kuis.games (quiz_id, code, host_token_hash, title, settings, items)
-		select id, $2, $3, $4, $5, $6 from kuis.quizzes where source = $1 returning id`,
-		g.Quiz.Source, g.Code, g.HostTokenHash, g.Quiz.Title, rules, items,
+		insert into kuis.games (quiz_id, code, host_token_hash, title, settings, items, host_id)
+		select id, $2, $3, $4, $5, $6, nullif($7::bigint, 0) from kuis.quizzes where source = $1 returning id`,
+		g.Quiz.Source, g.Code, g.HostTokenHash, g.Quiz.Title, rules, items, g.Host,
 	).QueryRow(func(row pgx.Row) error { return row.Scan(&id) })
 	err = s.pool.SendBatch(ctx, batch).Close()
 	return id, err
