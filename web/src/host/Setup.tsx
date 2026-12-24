@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiOrigin } from '../api';
 import { Logo } from '../Logo';
 import { gain, id } from '../strings';
 import type { QuizInfo } from '../types';
@@ -11,7 +12,7 @@ type Problem = { kind: 'not_teacher' | 'quiz_invalid' | 'failed' | 'offline'; de
 async function call<T>(path: string, method = 'GET'): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, { method });
+    res = await fetch(apiOrigin + path, { method });
   } catch {
     throw { kind: 'offline' } satisfies Problem;
   }

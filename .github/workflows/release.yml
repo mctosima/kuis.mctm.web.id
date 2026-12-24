@@ -1,0 +1,126 @@
+# After CI passes on main: builds once, waits for Martin's approval, and then releases exactly that build.
+# Does nothing until the repository variable RELEASE_ENABLED is "true". Setup and secrets:
+# docs/06-technical.md, "Turning releases on".
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+env:
+  COMMIT: ${{ github.event.workflow_run.head_sha }}
+  API: https://kuis-api.mctm.web.id
+  SITE: https://kuis.mctm.web.id
+
+jobs:
+  build:
+    # "push" keeps out pull requests from a fork whose branch is also called main.
+    if: >-
+      vars.RELEASE_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - name: Cancel older releases that still wait for approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?status=waiting"
+          for id in $(gh api "$runs" --jq ".workflow_runs[] | select(.id < $GITHUB_RUN_ID) | .id"); do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
+          done
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the front end
+        working-directory: web
+        run: |
+          npm ci
+          VITE_API_ORIGIN="$API" npm run build
+          printf '{"commit":"%s"}' "$COMMIT" > dist/version.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: web/dist
+          if-no-files-found: error
+      - name: Build and publish the server image
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image=ghcr.io/mctosima/kuis-server
+          docker build --build-arg COMMIT="$COMMIT" -t "$image:$COMMIT" server
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image:$COMMIT"
+          exact=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$COMMIT" | grep "^$image@")
+          echo "image=$exact" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+      url: https://kuis.mctm.web.id
+    concurrency:
+      group: release-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v7
+        with:
+          name: web
+          path: web/dist
+      - name: Check that the database is ready
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: deploy/check-migrations.sh
+      - name: Tell the VM which image is approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          IMAGE: ${{ needs.build.outputs.image }}
+        run: |
+          cd "$RUNNER_TEMP"
+          (umask 077 && printf '%s\n' "$KEY" > key)
+          printf 'released_at=%s\ncommit=%s\nimage=%s\n' "$(date +%s)" "$COMMIT" "$IMAGE" > release.txt
+          ssh-keygen -Y sign -f key -n kuis-release release.txt
+          rm key
+          gh release view production > /dev/null 2>&1 ||
+            gh release create production --latest=false --title 'Approved server' \
+              --notes 'The VM reads these files to learn which server image was approved. Do not edit them.'
+          gh release upload production release.txt release.txt.sig --clobber
+      - name: Wait until the server runs this version
+        run: deploy/wait-for-version.sh "$API/version" "$COMMIT" 600
+      - name: Release the front end
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.177.0 deploy
+      - name: Wait until the site shows this version
+        run: deploy/wait-for-version.sh "$SITE/version.json" "$COMMIT" 300

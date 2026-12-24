@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Runs on the VM every minute (kuis-update.timer). Starts the release that Martin approved, and goes
+# back to the previous server when the new one is not healthy. It touches only its own containers.
+# Setup: docs/06-technical.md, "Turning releases on".
+set -euo pipefail
+
+conf=${KUIS_CONF_DIR:-/etc/kuis}
+state=${KUIS_STATE_DIR:-/var/lib/kuis}
+
+RELEASE_URL=https://github.com/mctosima/kuis.mctm.web.id/releases/download/production
+IMAGE=ghcr.io/mctosima/kuis-server
+NAME=kuis
+PORT=3109
+MEMORY=256m
+HEALTH_SECONDS=60
+# shellcheck disable=SC1091
+[ ! -f "$conf/deploy.conf" ] || . "$conf/deploy.conf"
+previous=$NAME-previous
+
+fail() { echo "$*" >&2; exit 1; }
+exists() { docker container inspect "$1" >/dev/null 2>&1; }
+
+# healthy waits until the server answers with the commit its container was started for, twice in a row.
+healthy() {
+  exists "$NAME" || return 1
+  local want seen=0 end=$((SECONDS + HEALTH_SECONDS))
+  want=$(docker container inspect -f '{"commit":"{{index .Config.Labels "kuis.commit"}}"}' "$NAME")
+  while [ "$SECONDS" -lt "$end" ]; do
+    if [ "$(curl -fsS --max-time 3 "http://127.0.0.1:$PORT/version" 2>/dev/null)" = "$want" ]; then
+      seen=$((seen + 1))
+      [ "$seen" -lt 2 ] || return 0
+    else
+      seen=0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+# settle ends an update: it keeps the new server, or puts the previous one back.
+settle() {
+  if healthy; then
+    ! exists "$previous" || docker rm "$previous" >/dev/null
+    return 0
+  fi
+  if exists "$NAME"; then
+    echo "The new server is not healthy. Its last lines:" >&2
+    docker logs --tail 30 "$NAME" >&2 || true
+    docker stop -t 20 "$NAME" >/dev/null
+    docker rm "$NAME" >/dev/null
+  fi
+  if exists "$previous"; then
+    docker start "$previous" >/dev/null
+    docker rename "$previous" "$NAME"
+    if healthy; then echo "The previous server is running again." >&2; else echo "The previous server is not healthy either." >&2; fi
+  fi
+  return 1
+}
+
+mkdir -p "$state"
+exec 9>"$state/lock"
+flock -n 9 || exit 0
+
+# A previous server that is still here means that the last update was interrupted, for example by a reboot.
+! exists "$previous" || settle || true
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+for f in release.txt release.txt.sig; do
+  curl -fsSL --max-time 30 -o "$work/$f" "$RELEASE_URL/$f" || fail "Cannot fetch $f."
+done
+
+# Only the approved job on GitHub can sign, so a release that someone else uploaded is refused here.
+ssh-keygen -Y verify -f "$conf/allowed_signers" -I kuis-release -n kuis-release \
+  -s "$work/release.txt.sig" <"$work/release.txt" >/dev/null || fail "The signature is not valid."
+format=$'^released_at=([0-9]{10})\ncommit=([0-9a-f]{40})\nimage=([^[:space:]@]+)(@sha256:[0-9a-f]{64})$'
+[[ $(<"$work/release.txt") =~ $format ]] || fail "The release file is not valid."
+released_at=${BASH_REMATCH[1]} commit=${BASH_REMATCH[2]} digest=${BASH_REMATCH[4]}
+[ "${BASH_REMATCH[3]}" = "$IMAGE" ] || fail "The release is for another image."
+
+# Each release is tried once, and an older one never replaces a newer one.
+handled=$(cat "$state/handled" 2>/dev/null || echo 0)
+[ "$released_at" -gt "$handled" ] || exit 0
+
+grep -q '^KUIS_DB_URL=.' "$conf/server.env" || fail "KUIS_DB_URL is missing: games would not be saved."
+docker pull -q "$IMAGE$digest" >/dev/null || fail "Cannot fetch the image."
+
+echo "Starting $commit."
+echo "$released_at" >"$state/handled.new"
+mv "$state/handled.new" "$state/handled"
+
+# Two servers would continue the same games, so the old one stops first. It needs 8 seconds to save.
+if exists "$NAME"; then
+  docker rename "$NAME" "$previous"
+  docker stop -t 20 "$previous" >/dev/null
+fi
+certificate=()
+[ ! -f "$conf/supabase-ca.crt" ] || certificate=(-v "$conf/supabase-ca.crt:/supabase-ca.crt:ro")
+docker run -d --name "$NAME" --label "kuis.commit=$commit" --restart unless-stopped \
+  --env-file "$conf/server.env" "${certificate[@]}" -p "127.0.0.1:$PORT:3109" \
+  --read-only --cap-drop ALL --security-opt no-new-privileges --memory "$MEMORY" --pids-limit 200 \
+  --log-opt max-size=10m --log-opt max-file=3 "$IMAGE$digest" >/dev/null || true
+settle || fail "$commit was not kept."
+echo "$commit is running."
+
+docker images --digests --format '{{.Repository}}@{{.Digest}}' "$IMAGE" | while read -r old; do
+  [ "$old" = "$IMAGE$digest" ] || docker rmi "$old" >/dev/null 2>&1 || true
+done

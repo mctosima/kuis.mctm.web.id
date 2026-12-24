@@ -102,6 +102,7 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 | [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket, saving to Postgres |
 | [`web/`](web) | React front end: `src/player` for phones, `src/host` for the projector |
 | [`supabase/`](supabase) | Database migrations |
+| [`deploy/`](deploy) | Automatic releases, not switched on yet: [how they work](docs/06-technical.md#deployment) |
 | [`docs/`](docs/README.md) | Design documents, from gameplay to every setting |
 
 Run the tests with `go test ./...` in `server/`. `npm run build` in `web/` also checks the types.

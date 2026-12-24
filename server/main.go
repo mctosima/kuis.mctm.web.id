@@ -23,6 +23,9 @@ import (
 	"kuis/internal/store"
 )
 
+// commit is the version that this server was built from; the release build sets it.
+var commit = "dev"
+
 type server struct {
 	hub       *game.Hub
 	quizFile  string
@@ -111,11 +114,19 @@ func restore(hub *game.Hub) error {
 	return err
 }
 
+// version proves which release is running. The VM and GitHub check it after a release.
+func version(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	fmt.Fprintf(w, `{"commit":%q}`, commit)
+}
+
 func (s *server) routes(web string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/quiz", teacherOnly(s.quizInfo))
 	mux.HandleFunc("POST /api/games", teacherOnly(s.createGame))
 	mux.HandleFunc("GET /ws", s.socket)
+	mux.HandleFunc("GET /version", version)
 	page := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFile(w, r, filepath.Join(web, "index.html"))

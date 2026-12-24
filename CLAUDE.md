@@ -15,6 +15,7 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - `server/`: Go. `internal/settings` (`defaults.json`, validation), `internal/game` (state machine, scoring, views, `record.go`: what is saved, `restore.go`: continuing after a restart),
   `internal/store` (Postgres queue; used only when `KUIS_DB_URL` is set), `main.go`, `socket.go`.
 - `supabase/`: database migrations, applied automatically after a merge and Martin's approval.
+- `deploy/`, `.github/workflows/release.yml`: automatic releases after Martin's approval. Switched off until K-040. Test: `deploy/test.sh` (needs Docker).
 - `web/`: React. `src/player`, `src/host`, `src/strings.ts` (all UI text), `src/useGame.ts` (connection).
 - Run: double-click `start.command`, or `npm run build` in `web/`, then `go run .` in `server/`. Teacher page: `http://localhost:3109/host`.
 - Test: `go test ./...` in `server/` (database tests are skipped without `TEST_DB_URL`; GitHub always runs them); `npm run build` in `web/` also type-checks.

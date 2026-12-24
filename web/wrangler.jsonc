@@ -1,0 +1,9 @@
+{
+  // Static files only. Without a "main" script every request is free.
+  "name": "kuis",
+  "compatibility_date": "2026-12-24",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" },
+  "routes": [{ "pattern": "kuis.mctm.web.id", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

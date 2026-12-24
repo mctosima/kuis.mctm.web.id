@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -91,10 +92,15 @@ func (l *link) write() {
 	}
 }
 
-// socket accepts same-origin connections only (the library's default). The first
+// socket accepts connections only from its own address and from the site in
+// -public-url, which has another address than the server in a release. The first
 // message says who is connecting; everything after it goes to the hub.
 func (s *server) socket(w http.ResponseWriter, r *http.Request) {
-	ws, err := websocket.Accept(w, r, nil)
+	var site []string
+	if u, err := url.Parse(s.publicURL); err == nil && u.Host != "" {
+		site = []string{u.Scheme + "://" + u.Host}
+	}
+	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: site})
 	if err != nil {
 		return
 	}
