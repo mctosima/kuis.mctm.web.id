@@ -49,7 +49,8 @@ phones held sideways, so the form and text stay in view.
 | Leaderboard after a question | None, only the player's own rank | A strip of desert above the list. The question beside it stays plain |
 | Final result | The score on the sky, with the answers on a plain sheet below | The top three on rocks, the winner in front of the sun |
 
-- **First place wears the hat** from the logo: in the leaderboard, on the rocks, and on the winner's phone. It never replaces the rank number or the word "Peringkat".
+- **First place wears the hat** from the logo: in the leaderboard, on the rocks, and on the winner's phone. Nobody wears it before
+  someone has points. It never replaces the rank number or the word "Peringkat".
 - Text on the scene is always on the sky or the sun, where it has enough contrast, never in front of a mesa, the ground, or a cactus. Longer text goes on a
   plain sheet or board.
 - The scenes do not move.

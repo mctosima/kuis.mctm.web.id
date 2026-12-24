@@ -2,7 +2,7 @@ import { Button } from 'konsta/react';
 import { Check, X } from 'lucide-react';
 import { Desert } from '../Desert';
 import { Hat } from '../Logo';
-import { cn } from '../shared';
+import { cn, wearsHat } from '../shared';
 import { gain, id, score } from '../strings';
 import type { GameState, RecapEntry } from '../types';
 
@@ -18,7 +18,7 @@ export function Recap({ state, onLeave }: { state: GameState; onLeave: () => voi
         <Desert sun={80} className="absolute inset-x-0 bottom-0 h-40 w-full" />
         <div className="relative mx-auto max-w-md px-5">
           <p className="text-mute">{t.done}</p>
-          {me.rank === 1 && <Hat className="mt-3 w-20" />}
+          {wearsHat(me.rank, me.total) && <Hat className="mt-3 w-20" />}
           <h1 className="text-3xl font-bold break-words text-balance">{me.name}</h1>
           <p className="mt-4 text-6xl font-bold tabular-nums">{score(me.total)}</p>
           {me.rank !== null && (

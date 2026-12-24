@@ -1,6 +1,6 @@
 import { Desert } from '../Desert';
 import { Hat } from '../Logo';
-import { cn } from '../shared';
+import { cn, wearsHat } from '../shared';
 import { id, score } from '../strings';
 import type { GameState } from '../types';
 
@@ -29,8 +29,8 @@ export function Finish({ state }: { state: GameState }) {
           <ol className="relative mx-auto mt-auto grid w-full max-w-[150vh] grid-cols-3 items-end gap-x-[2vw] pb-[2vh]">
             {places.map((row, i) => (
               <li key={row.name} className={cn('row-start-1 min-w-0 text-center', PLACES[i].column)}>
-                {row.rank === 1 && <Hat className="mx-auto w-28" />}
-                <p className={cn('mb-2 line-clamp-2 font-bold break-words text-balance', row.name.length > 10 ? PLACES[i].long : PLACES[i].name)}>{row.name}</p>
+                {wearsHat(row.rank, row.total) && <Hat className="mx-auto w-28" />}
+                <p className={cn('mb-1 line-clamp-2 leading-tight font-bold break-words text-balance', row.name.length > 10 ? PLACES[i].long : PLACES[i].name)}>{row.name}</p>
                 <div
                   className={cn(
                     'flex flex-col items-center justify-center bg-ground text-ember tabular-nums [clip-path:polygon(7%_0,93%_0,100%_100%,0_100%)]',

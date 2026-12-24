@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { Desert } from '../Desert';
 import { Hat } from '../Logo';
-import { Clock, cn, Letter } from '../shared';
+import { Clock, cn, Letter, wearsHat } from '../shared';
 import { gain, id, score } from '../strings';
 import type { GameState, ScoreRow } from '../types';
 
@@ -164,7 +164,7 @@ function Leaderboard({ rows }: { rows: ScoreRow[] }) {
           <li key={row.name} className="flex items-baseline gap-4 py-3 text-2xl">
             <span className="relative w-[2ch] text-mute tabular-nums">
               {row.rank}
-              {row.rank === 1 && <Hat className="absolute bottom-[1.2em] left-[0.3em] w-[1.5em] -translate-x-1/2" />}
+              {wearsHat(row.rank, row.total) && <Hat className="absolute bottom-[1.2em] left-[0.3em] w-[1.5em] -translate-x-1/2" />}
             </span>
             <span className="min-w-0 flex-1 truncate font-semibold">{row.name}</span>
             <span className="text-right tabular-nums">
