@@ -3,6 +3,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -30,7 +31,7 @@ const (
 	connectTimeout = 4 * time.Second
 )
 
-// errOffline means that there was no connection or that it broke, so no write is to blame.
+// errOffline means that there was no connection, so no write is to blame.
 var errOffline = errors.New("no connection")
 
 // write is one statement. It may run twice when a connection breaks at the wrong
@@ -79,6 +80,7 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	var lastOffline error
 	for {
 		err := checkRole(ctx, pool)
 		if err == nil {
@@ -87,10 +89,21 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 		// A slow network deserves another try. An answer from Postgres does not.
 		var offline *pgconn.ConnectError
 		var pg *pgconn.PgError
-		if !errors.As(err, &offline) || errors.As(err, &pg) || ctx.Err() != nil {
+		switch {
+		case errors.As(err, &pg):
+			pool.Close()
+			return nil, err
+		case errors.As(err, &offline):
+			lastOffline = err
+		case ctx.Err() == nil:
 			pool.Close()
 			return nil, err
 		}
+		if ctx.Err() != nil {
+			pool.Close()
+			return nil, cmp.Or(lastOffline, err) // the reason, not "deadline exceeded"
+		}
+		log.Printf("database: %v; trying again", err)
 		select {
 		case <-time.After(firstPause):
 		case <-ctx.Done():
@@ -230,6 +243,14 @@ func (s *Store) giveBack(taken map[string][]write, blame bool) {
 	s.changed.Broadcast()
 }
 
+// forgive lets all lanes go in groups again. An unreachable database explains
+// most failures just before it. A lane that is really bad is soon found again.
+func (s *Store) forgive() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.failed)
+}
+
 func (s *Store) release(lane string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -259,6 +280,7 @@ func (s *Store) work() {
 		case <-s.ctx.Done():
 		}
 		pause = min(2*pause, longestPause)
+		s.forgive()
 		s.giveBack(taken, false)
 	}
 }
@@ -311,11 +333,7 @@ func (s *Store) send(writes []write) error {
 	ctx, cancel := context.WithTimeout(s.ctx, writeTimeout)
 	defer cancel()
 	err = conn.SendBatch(ctx, batch).Close()
-	broken := conn.Conn().IsClosed() && ctx.Err() == nil // not closed by our own timeout
 	conn.Release()
-	if err != nil && broken {
-		return fmt.Errorf("%w: %w", errOffline, err)
-	}
 	if err != nil {
 		return err
 	}

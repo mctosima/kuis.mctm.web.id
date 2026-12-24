@@ -172,6 +172,18 @@ func TestSlowQueryDoesNotDelayOthers(t *testing.T) {
 	closeStore(t, s)
 }
 
+// together queues all writes of plan at once, so that one writer takes them as a group.
+func together(s *Store, plan func(*Store)) {
+	p := &Store{lanes: map[string][]write{}}
+	p.changed = sync.NewCond(&p.mu)
+	plan(p)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.Copy(s.lanes, p.lanes)
+	s.ready = append(s.ready, p.ready...)
+	s.changed.Signal()
+}
+
 // The same, when the slow write and the others left in one round trip.
 func TestSlowWriteLeavesItsGroup(t *testing.T) {
 	s, db := testStore(t)
@@ -191,19 +203,14 @@ func TestSlowWriteLeavesItsGroup(t *testing.T) {
 	if _, err := tx.Exec(t.Context(), `select 1 from kuis.players where game_id = $1 and id = 'slow' for update`, id); err != nil {
 		t.Fatal(err)
 	}
-	plan := &Store{lanes: map[string][]write{}}
-	plan.changed = sync.NewCond(&plan.mu)
 	saved := map[string]chan struct{}{}
-	for _, p := range names {
-		c, done := signal()
-		saved[p] = c
-		plan.AddAnswer(id, game.AnswerRecord{PlayerID: p, Item: 1}, done)
-	}
-	s.mu.Lock() // hand over all three at once, so one writer takes them together
-	maps.Copy(s.lanes, plan.lanes)
-	s.ready = append(s.ready, plan.ready...)
-	s.changed.Signal()
-	s.mu.Unlock()
+	together(s, func(plan *Store) {
+		for _, p := range names {
+			c, done := signal()
+			saved[p] = c
+			plan.AddAnswer(id, game.AnswerRecord{PlayerID: p, Item: 1}, done)
+		}
+	})
 	arrives(t, saved["fast1"], "an answer from the same group")
 	arrives(t, saved["fast2"], "an answer from the same group")
 	select {
@@ -307,6 +314,33 @@ func TestHangingNetworkBlamesNobody(t *testing.T) {
 	go func() { saved.Wait(); done() }()
 	arrives(t, all, "every answer after the network came back")
 	closeStore(t, s)
+}
+
+func TestUnsendableWriteLeavesItsGroup(t *testing.T) {
+	s, _ := testStore(t)
+	id := newGame(t, s)
+	saved := []chan struct{}{}
+	together(s, func(plan *Store) {
+		for i := range 6 {
+			p := fmt.Sprint("p", i)
+			c, done := signal()
+			plan.AddPlayer(id, game.PlayerRecord{ID: p, TokenHash: []byte("t"), Name: p})
+			if i == 3 { // does not fit in the column, so it never reaches Postgres
+				plan.AddAnswer(id, game.AnswerRecord{PlayerID: p, Item: 1 << 20}, func() { t.Error("confirmed") })
+				continue
+			}
+			plan.AddAnswer(id, game.AnswerRecord{PlayerID: p}, done)
+			saved = append(saved, c)
+		}
+	})
+	for _, c := range saved {
+		arrives(t, c, "a good answer")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if left := s.Close(ctx); left != 2 {
+		t.Errorf("%d writes left, want only the bad player's 2", left)
+	}
 }
 
 func TestOpenWaitsForASlowStart(t *testing.T) {
