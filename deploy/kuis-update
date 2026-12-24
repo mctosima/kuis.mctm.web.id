@@ -158,6 +158,10 @@ echo "$commit is running."
 
 find "$state" -name 'ca-*.crt' ! -name "ca-$settings.crt" -delete
 
-docker images --digests --format '{{.Repository}}@{{.Digest}}' "$IMAGE" | while read -r old; do
-  [ "$old" = "$IMAGE$digest" ] || docker rmi "$old" >/dev/null 2>&1 || true
+# Kiri finds no images without a tag when asked for one repository, so this looks through all of them.
+docker images --digests --format '{{.Repository}}@{{.Digest}}' | while read -r old; do
+  case $old in
+    "$IMAGE$digest") ;;
+    "$IMAGE@sha256:"*) docker rmi "$old" >/dev/null 2>&1 || true ;;
+  esac
 done

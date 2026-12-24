@@ -7,9 +7,10 @@ cd "$(dirname "$0")"
 t=$(mktemp -d)
 registry=kuis-test-registry image=localhost:5051/kuis-server name=kuis-test
 export KUIS_CONF_DIR=$t/conf KUIS_STATE_DIR=$t/state
+images() { docker images --digests --format '{{.Repository}}@{{.Digest}}' | grep "^$image@sha256:" || true; }
 clean() {
   docker rm -f "$registry" "$name" "$name-previous" >/dev/null 2>&1 || true
-  docker images -q "$image" | sort -u | xargs -r docker rmi -f >/dev/null 2>&1 || true
+  images | xargs -r docker rmi -f >/dev/null 2>&1 || true
   rm -rf "$t"
 }
 trap clean EXIT
@@ -142,6 +143,7 @@ rm -r "$t/state"
 release 4 $((now - 1000))
 expect 'a new VM does not start an old release by itself' fail none
 expect 'but it does when someone asks' ok 4 --now
+[ "$(images)" = "${digest[4]}" ] || { echo "FAILED: old images are still here: $(images)"; exit 1; }
 # The defaults are for the real VM, so this tries a copy with the test's values in their place.
 script=$t/kuis-update
 cp kuis-update "$script"
