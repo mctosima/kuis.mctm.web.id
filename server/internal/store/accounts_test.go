@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -97,17 +98,14 @@ func TestSessionsSurviveARestart(t *testing.T) {
 	name := t.Name() + time.Now().String()
 	stays, left := []byte(name+"1"), []byte(name+"2")
 	p := login.Profile{Sub: name, Email: "a@example.com", Name: "Ani"}
-	// A browser that leaves too early must not break the login.
-	gone, cancel := context.WithCancel(t.Context())
-	cancel()
-	u, err := s.SignIn(gone, p, stays, time.Hour)
+	u, err := s.SignIn(t.Context(), p, stays, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.SignIn(t.Context(), p, left, time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SignOut(gone, left); err != nil {
+	if err := s.SignOut(t.Context(), left); err != nil {
 		t.Fatal(err)
 	}
 	closeStore(t, s)
@@ -119,5 +117,41 @@ func TestSessionsSurviveARestart(t *testing.T) {
 	}
 	if _, err := s.Session(t.Context(), left); !errors.Is(err, login.ErrNoSession) {
 		t.Errorf("a closed session came back: %v", err)
+	}
+}
+
+func TestLoginsDoNotHoldUpAnswers(t *testing.T) {
+	s, db := testStore(t)
+	defer closeStore(t, s)
+	id := newGame(t, s)
+	tx, err := db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
+	if _, err := tx.Exec(t.Context(), `lock table kuis.sessions`); err != nil {
+		t.Fatal(err)
+	}
+	var logins sync.WaitGroup
+	defer logins.Wait()
+	for i := range 20 {
+		// Browsers that leave must not free their place while the query still runs.
+		gone, cancel := context.WithTimeout(t.Context(), time.Duration(i)*20*time.Millisecond)
+		logins.Go(func() {
+			defer cancel()
+			_, _ = s.SignIn(gone, login.Profile{Sub: "busy", Email: "a@example.com", Name: "Ani"}, []byte{byte(i)}, time.Second)
+		})
+	}
+	time.Sleep(500 * time.Millisecond)
+	s.AddPlayer(id, game.PlayerRecord{ID: "a", TokenHash: []byte("t"), Name: "Ani"})
+	saved, done := signal()
+	s.AddAnswer(id, game.AnswerRecord{PlayerID: "a"}, done)
+	select {
+	case <-saved:
+	case <-time.After(2 * time.Second):
+		t.Error("the answer waited for logins")
+	}
+	if err := tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }

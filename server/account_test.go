@@ -6,8 +6,11 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/cookiejar"
@@ -116,7 +119,7 @@ func (b *teacher) start() url.Values {
 func claimsFor(q url.Values, email string) map[string]any {
 	return map[string]any{
 		"iss": "https://accounts.google.com", "aud": "client", "sub": "id-" + email, "nonce": q.Get("nonce"),
-		"exp": time.Now().Add(time.Hour).Unix(), "email": email, "email_verified": true, "name": "Guru",
+		"iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(), "email": email, "email_verified": true, "name": "Guru",
 	}
 }
 
@@ -174,6 +177,8 @@ func TestLoginRefusesWrongTokens(t *testing.T) {
 		"for another app":         {change: map[string]any{"aud": "other"}, want: "login_failed"},
 		"from another issuer":     {change: map[string]any{"iss": "https://evil.example"}, want: "login_failed"},
 		"too old":                 {change: map[string]any{"exp": time.Now().Add(-time.Hour).Unix()}, want: "login_failed"},
+		"signed long ago":         {change: map[string]any{"iat": time.Now().Add(-11 * time.Minute).Unix()}, want: "login_expired"},
+		"no time of signing":      {change: map[string]any{"iat": 0}, want: "login_expired"},
 		"not signed by Google":    {signer: newFakeGoogle(t), want: "login_failed"},
 		"another nonce":           {change: map[string]any{"nonce": "x"}, want: "login_expired"},
 		"another state":           {state: "x", want: "login_expired"},
@@ -208,9 +213,12 @@ func TestLoginBelongsToOneBrowserAndOneAttempt(t *testing.T) {
 	if status, body, _ := other.do("POST", "/api/login", answer); status != 400 || !strings.Contains(body, "login_expired") {
 		t.Errorf("another browser: %d %s", status, body)
 	}
+	u, _ := url.Parse(srv.URL)
+	attempt := a.c.Jar.Cookies(u)
 	if status, _, _ := a.do("POST", "/api/login", answer); status != 200 {
 		t.Errorf("first use: %d", status)
 	}
+	a.c.Jar.SetCookies(u, attempt) // a script that ignores the order to forget the attempt
 	if status, _, _ := a.do("POST", "/api/login", answer); status != 400 {
 		t.Errorf("second use: %d", status)
 	}
@@ -287,5 +295,23 @@ func TestLoginSettings(t *testing.T) {
 		if got := loginSite(public, "3109"); got != want {
 			t.Errorf("site for %q: %q, want %q", public, got, want)
 		}
+	}
+}
+
+// Anyone may send a login, so a body that never ends must not keep its connection.
+func TestSlowBodyIsCutOff(t *testing.T) {
+	normal := accountTimeout
+	accountTimeout = 200 * time.Millisecond
+	srv, _ := loginServer(t)
+	t.Cleanup(func() { srv.Close(); accountTimeout = normal })
+	c, err := tls.Dial("tcp", srv.Listener.Addr().String(), &tls.Config{InsecureSkipVerify: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	fmt.Fprint(c, "POST /api/login HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\n{")
+	_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
+	if _, err := io.ReadAll(c); err != nil {
+		t.Errorf("still open: %v", err)
 	}
 }

@@ -78,7 +78,7 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 	if err := checkTLS(cfg.ConnConfig); err != nil {
 		return nil, err
 	}
-	cfg.MaxConns = writers + 1 // one for opening games and logging in
+	cfg.MaxConns = writers + 2 // one for opening games, one for accounts
 	cfg.MinConns = 1
 	cfg.ConnConfig.ConnectTimeout = connectTimeout
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

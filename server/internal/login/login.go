@@ -13,9 +13,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -82,6 +84,9 @@ type Login struct {
 	cfg      Config
 	accounts Accounts
 	verifier *oidc.IDTokenVerifier
+
+	mu   sync.Mutex
+	used map[string]time.Time // attempts that count no more, until their token is too old
 }
 
 func New(cfg Config, accounts Accounts) *Login {
@@ -90,7 +95,7 @@ func New(cfg Config, accounts Accounts) *Login {
 		ctx := oidc.ClientContext(context.Background(), &http.Client{Timeout: keysTimeout})
 		cfg.Keys = oidc.NewRemoteKeySet(ctx, keysURL)
 	}
-	return &Login{cfg: cfg, accounts: accounts, verifier: oidc.NewVerifier(issuer, cfg.Keys, &oidc.Config{ClientID: cfg.ClientID})}
+	return &Login{cfg: cfg, accounts: accounts, verifier: oidc.NewVerifier(issuer, cfg.Keys, &oidc.Config{ClientID: cfg.ClientID}), used: map[string]time.Time{}}
 }
 
 // cookie names a cookie for this server only. Over HTTPS, the __Host- prefix keeps
@@ -165,6 +170,9 @@ func (l *Login) Finish(w http.ResponseWriter, r *http.Request, idToken, state st
 	if err := token.Claims(&claims); err != nil {
 		return User{}, fmt.Errorf("%w: %w", ErrToken, err)
 	}
+	if !l.use(token) {
+		return User{}, ErrAttempt
+	}
 	if claims.Email == "" || !claims.Verified {
 		return User{}, ErrUnverified
 	}
@@ -182,6 +190,21 @@ func (l *Login) Finish(w http.ResponseWriter, r *http.Request, idToken, state st
 	}
 	http.SetCookie(w, l.cookie("session", session, sessionFor))
 	return l.withRole(u), nil
+}
+
+// use reports whether an answer from Google is recent and was not used before. The
+// browser is told to forget each attempt, but a script need not listen.
+func (l *Login) use(token *oidc.IDToken) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	maps.DeleteFunc(l.used, func(_ string, until time.Time) bool { return !now.Before(until) })
+	until := token.IssuedAt.Add(attemptFor)
+	if _, again := l.used[token.Nonce]; again || !now.Before(until) {
+		return false
+	}
+	l.used[token.Nonce] = until
+	return true
 }
 
 // User returns who sent this request, or ErrNoSession.
