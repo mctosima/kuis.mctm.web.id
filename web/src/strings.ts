@@ -108,6 +108,7 @@ export const id = {
     again: 'Masuk lagi',
     notHost: 'Akun ini belum bisa membuka kuis',
     notHostBody: (email: string) => `Kamu masuk sebagai ${email}. Untuk sekarang, hanya pengelola Khuizzz yang bisa membuka kuis.`,
+    wrongAddress: (address: string) => `Login Google hanya jalan di ${address}. Buka alamat itu di laptop yang menjalankan Khuizzz.`,
     problems: {
       failed: 'Server belum bisa memeriksa akunmu. Coba lagi sebentar lagi.',
       login_failed: 'Google belum bisa memastikan akunmu. Coba masuk lagi.',

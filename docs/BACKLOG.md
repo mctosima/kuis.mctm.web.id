@@ -70,7 +70,7 @@ IDs are never reused.
 |---|---|---|---|---|
 | K-050 | On a phone-sized screen, the columns of the points table on the teacher's start page touch each other | P3 | S | Ready |
 | K-051 | In the prototype test, a phone on the same Wi-Fi kept loading at first and connected later. The cause is unknown, and classroom Wi-Fi may block phones from reaching the laptop | P2 | S | Waiting for K-040. Check it again on the internet address |
-| K-052 | Login and join requests have no limit per IP address yet. Made-up sessions never reach the database, but a flood could still slow the server down. The limit must be loose, because a class shares one address: [security](06-technical.md#security) | P2 | S | Ready. Best before K-048 |
+| K-052 | Login and join requests have no limit per IP address yet. Made-up sessions never reach the database, but a flood could still slow the server down, fill its log, and make it fetch Google's keys again and again. The limit must be loose, because a class shares one address: [security](06-technical.md#security) | P2 | S | Ready. Best before K-048 |
 
 ## Ideas, not approved
 

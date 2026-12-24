@@ -133,6 +133,15 @@ func (s *server) me(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) startLogin(w http.ResponseWriter, r *http.Request) {
+	// Google always sends the browser back to one address. The cookie of this attempt
+	// would be missing there if the page was opened at another one, such as 127.0.0.1.
+	site := loginSite(s.publicURL, s.port)
+	here, err := url.Parse(r.Header.Get("Origin"))
+	want, _ := url.Parse(site)
+	if err != nil || here.Host != "" && here.Hostname() != want.Hostname() {
+		reply(w, http.StatusBadRequest, map[string]string{"error": "wrong_address", "detail": site + "/host"})
+		return
+	}
 	reply(w, http.StatusOK, map[string]string{"url": s.login.Start(w)})
 }
 

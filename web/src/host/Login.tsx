@@ -6,6 +6,9 @@ import { HostButton } from './HostButton';
 
 const t = id.login;
 
+const describe = ({ kind, detail }: Problem) =>
+  kind === 'wrong_address' && detail ? t.wrongAddress(detail) : (t.problems[kind] ?? id.host.offline);
+
 interface Account {
   login: boolean;
   user?: { email: string; name: string; role: 'player' | 'host' | 'admin' };
@@ -59,7 +62,7 @@ export function Login({ children }: { children: ReactNode }) {
 
   const alert = problem && (
     <p role="alert" className="mt-6 max-w-[40ch] text-xl font-semibold text-bad">
-      {t.problems[problem.kind] ?? id.host.offline}
+      {describe(problem)}
     </p>
   );
 
@@ -101,7 +104,7 @@ export function Login({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="flex flex-wrap items-center justify-end gap-x-2 px-6 py-3 sm:absolute sm:inset-x-0 sm:top-0">
-        {problem && <p role="alert" className="font-semibold text-bad">{t.problems[problem.kind] ?? id.host.offline}</p>}
+        {problem && <p role="alert" className="font-semibold text-bad">{describe(problem)}</p>}
         <p className="min-w-0 truncate text-mute">{account.user.name}</p>
         <HostButton aria-disabled={busy} onClick={leave}>
           {t.logout}

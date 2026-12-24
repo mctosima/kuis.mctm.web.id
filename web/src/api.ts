@@ -4,7 +4,7 @@ export const apiOrigin: string = import.meta.env.VITE_API_ORIGIN || location.ori
 export type Problem = {
   kind:
     | 'not_teacher' | 'quiz_invalid' | 'failed' | 'offline'
-    | 'login_required' | 'not_host' | 'login_failed' | 'login_expired' | 'email_unverified';
+    | 'login_required' | 'not_host' | 'login_failed' | 'login_expired' | 'email_unverified' | 'wrong_address';
   detail?: string;
 };
 

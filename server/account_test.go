@@ -335,3 +335,17 @@ func TestSlowRequestsAreCutOff(t *testing.T) {
 		t.Errorf("the socket was cut off too: %s, %v", raw, err)
 	}
 }
+
+func TestLoginStartsOnlyWhereGoogleComesBack(t *testing.T) {
+	s := &server{port: "3109", login: login.New(login.Config{ClientID: "client", AdminEmail: "a@example.com", Site: "http://localhost:3109"}, login.NewMemory())}
+	for origin, want := range map[string]int{
+		"http://localhost:3109": 200, "http://localhost:5173": 200, "http://127.0.0.1:3109": 400, "http://192.168.1.5:3109": 400,
+	} {
+		req := httptest.NewRequest("POST", "/api/login/start", nil)
+		req.Header.Set("Origin", origin)
+		rec := httptest.NewRecorder()
+		if s.startLogin(rec, req); rec.Code != want || want == 400 && !strings.Contains(rec.Body.String(), "http://localhost:3109/host") {
+			t.Errorf("%s: %d %s, want %d", origin, rec.Code, rec.Body, want)
+		}
+	}
+}
