@@ -1,5 +1,6 @@
 import { Button } from 'konsta/react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Desert } from '../Desert';
 import { Logo } from '../Logo';
 import { accentFill } from '../shared';
 import { id } from '../strings';
@@ -42,54 +43,61 @@ export function JoinForm({ error, last, onJoin }: Props) {
   );
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-10">
-      <Logo className="w-52" />
-      <h1 className="mt-8 text-3xl font-bold text-balance">{id.join.intro}</h1>
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 space-y-5">
-        <div className="space-y-2">
-          <label htmlFor="code" className="block font-medium">
-            {id.join.code}
-          </label>
-          <input
-            id="code"
-            name="code"
-            inputMode="numeric"
-            autoComplete="off"
-            spellCheck={false}
-            required
-            defaultValue={last?.code ?? asked}
-            aria-invalid={Boolean(shown) && !onName}
-            aria-describedby={shown && !onName ? 'join-error' : 'code-hint'}
-            className={`${field} font-semibold tabular-nums`}
-          />
-          {shown && !onName ? message : (
-            <p id="code-hint" className="text-mute">
-              {id.join.codeHint}
-            </p>
-          )}
+    <main className="flex min-h-dvh flex-col">
+      <div className="on-sky relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-sky short:pb-20 flat:hidden px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-24">
+        <Desert className="absolute inset-x-0 bottom-0 h-46 w-full" />
+        <Logo className="relative w-60 text-center short:w-40 short:[&>p]:hidden" />
+      </div>
+      <div className="relative -mt-6 rounded-t-3xl flat:mt-0 bg-surface">
+        <div className="mx-auto max-w-md px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <h1 className="text-3xl font-bold text-balance">{id.join.intro}</h1>
+          <form ref={form} onSubmit={submit} noValidate className="mt-4 space-y-4">
+            <div className="space-y-2">
+              <label htmlFor="code" className="block font-medium">
+                {id.join.code}
+              </label>
+              <input
+                id="code"
+                name="code"
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                required
+                defaultValue={last?.code ?? asked}
+                aria-invalid={Boolean(shown) && !onName}
+                aria-describedby={shown && !onName ? 'join-error' : 'code-hint'}
+                className={`${field} font-semibold tabular-nums`}
+              />
+              {shown && !onName ? message : (
+                <p id="code-hint" className="text-mute">
+                  {id.join.codeHint}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="nickname" className="block font-medium">
+                {id.join.name}
+              </label>
+              <input
+                id="nickname"
+                name="nickname"
+                autoComplete="nickname"
+                spellCheck={false}
+                maxLength={20}
+                required
+                defaultValue={last?.type === 'join' ? last.name : ''}
+                aria-invalid={onName}
+                aria-describedby={onName ? 'join-error' : undefined}
+                className={field}
+              />
+              {onName && message}
+            </div>
+            <Button large rounded colors={accentFill} type="submit">
+              {id.join.submit}
+            </Button>
+          </form>
         </div>
-        <div className="space-y-2">
-          <label htmlFor="nickname" className="block font-medium">
-            {id.join.name}
-          </label>
-          <input
-            id="nickname"
-            name="nickname"
-            autoComplete="nickname"
-            spellCheck={false}
-            maxLength={20}
-            required
-            defaultValue={last?.type === 'join' ? last.name : ''}
-            aria-invalid={onName}
-            aria-describedby={onName ? 'join-error' : undefined}
-            className={field}
-          />
-          {onName && message}
-        </div>
-        <Button large rounded colors={accentFill} type="submit">
-          {id.join.submit}
-        </Button>
-      </form>
+      </div>
     </main>
   );
 }
