@@ -1,7 +1,7 @@
 import { Check, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { Clock, cn } from '../shared';
-import { gain, id, letter, score, spacedCode } from '../strings';
+import { Clock, cn, Letter } from '../shared';
+import { gain, id, score, spacedCode } from '../strings';
 import type { GameState } from '../types';
 
 interface Props {
@@ -25,7 +25,7 @@ export function Play({ state, deadline, send }: Props) {
           {state.phase === 'revote' && <>, {id.revoteTag.toLowerCase()}</>}
           {multiplier && <strong className="ml-2 font-semibold text-ink">{id.multiplier(state.question!.multiplier)}</strong>}
         </p>
-        <Clock deadline={state.phase === 'result' ? null : deadline} className="text-2xl text-ink" />
+        <Clock deadline={state.phase === 'result' ? null : deadline} className="-mr-[0.3em] text-2xl" />
       </header>
       {(state.phase === 'question' || state.phase === 'revote') && <Answer state={state} send={send} />}
       {state.phase === 'paused' && <Paused />}
@@ -71,11 +71,11 @@ function Answer({ state, send }: Omit<Props, 'deadline'>) {
                   send({ type: 'answer', option: i });
                 }}
                 className={cn(
-                  'flex min-h-16 w-full items-center gap-4 rounded-2xl bg-tile px-4 py-3 text-left text-lg shadow-sm hover:bg-tile/70 active:bg-line',
-                  hidden && 'min-h-28 justify-center text-4xl',
+                  'flex w-full items-center gap-4 rounded-2xl bg-tile px-4 py-3 text-left shadow-sm hover:bg-tile/70 active:bg-line',
+                  hidden ? 'min-h-28 justify-center text-4xl' : 'min-h-16 text-lg',
                 )}
               >
-                <span className="font-bold text-accent">{letter(i)}</span>
+                <Letter option={i} />
                 {!hidden && <span className="min-w-0 break-words">{text}</span>}
               </button>
             </li>
@@ -123,8 +123,8 @@ function Answer({ state, send }: Omit<Props, 'deadline'>) {
 
 function Choice({ state, option, className }: { state: GameState; option: number; className?: string }) {
   return (
-    <p className={cn('flex gap-3 break-words', className)}>
-      <span className="text-accent">{letter(option)}</span>
+    <p className={cn('flex items-center gap-3 break-words', className)}>
+      <Letter option={option} />
       <span className="min-w-0">{state.question!.options[option]}</span>
     </p>
   );

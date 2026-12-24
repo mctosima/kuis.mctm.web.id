@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
-import { Clock, cn } from '../shared';
-import { gain, id, letter, score } from '../strings';
+import { Clock, cn, Letter } from '../shared';
+import { gain, id, score } from '../strings';
 import type { GameState, ScoreRow } from '../types';
 
 const t = id.host;
@@ -32,7 +32,7 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
               </strong>{' '}
               {t.answered}
             </span>
-            <Clock deadline={deadline} className="min-w-[4ch] text-right text-6xl" />
+            <Clock deadline={deadline} className="-mr-[0.3em] text-right text-6xl" />
           </p>
         )}
         {phase === 'closed' && <p className="pt-2">{t.closed}</p>}
@@ -46,7 +46,7 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
             </h1>
             {state.revote_scoring && <p className="mt-3 text-xl text-mute">{id.revoteScoring[state.revote_scoring]}</p>}
           </div>
-          <Clock deadline={deadline} done={t.timeUp} className="text-8xl" />
+          <Clock deadline={deadline} done={t.timeUp} className="-mr-[0.3em] text-8xl" />
         </section>
       )}
 
@@ -102,11 +102,11 @@ function Options({ state }: { state: GameState }) {
             key={i}
             className={cn(
               'flex min-w-0 items-center gap-5 rounded-2xl bg-tile px-6',
-              rounds ? 'min-h-[4.5rem] py-1.5 text-2xl' : 'py-6 text-4xl',
+              rounds ? 'min-h-[4.5rem] py-1.5 text-2xl' : 'min-h-[5.5rem] py-4 text-4xl',
               correct === i && 'ring-4 ring-good',
             )}
           >
-            {letters && <span className="font-bold text-accent">{letter(i)}</span>}
+            {letters && <Letter option={i} />}
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 break-words">
               <span className="min-w-0">{text}</span>
               {correct === i && (

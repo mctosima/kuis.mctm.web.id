@@ -18,6 +18,12 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 - The product is now called Khuizzz, with a new logo, app icon, and tagline on the join page and the teacher's start page.
 - The app has the Khuizzz colors, warm brown and orange instead of blue and gray, in light and dark mode (K-070).
 - The join page opens with a desert at dusk, and the whole form fits on small phones (K-071).
+- Answer letters are filled badges, the same on phones and the projector. The last five seconds of a countdown are highlighted in the accent
+  color, because red now only means a wrong answer (K-072).
+
+### Fixed
+
+- When the question is hidden on phones, the answer letters are large again (K-072).
 
 ## 0.1.0 (prototype, not deployed)
 
