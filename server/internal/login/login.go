@@ -147,6 +147,7 @@ func (l *Login) Start(w http.ResponseWriter) string {
 		"response_type": {"id_token"}, "scope": {"openid email profile"},
 		"state": {derive("state", secret)}, "nonce": {derive("nonce", secret)},
 		"prompt": {"select_account"}, // a classroom laptop may still know someone else's account
+		"hl":     {"id"},             // Google's page in Indonesian, like the app
 	}.Encode()
 }
 
