@@ -17,7 +17,7 @@ phone / laptop --> kuis.mctm.web.id         Cloudflare, static files (React)
 | Back end | Go, one Kiri container, on a free local port chosen at release |
 | Live game | WebSocket (`coder/websocket`) |
 | Database | Supabase Postgres 17 (Seoul, free plan), used only by the Go server |
-| Login | Redirect to Google and back to `/masuk` with state and nonce; Go verifies the ID token and `email_verified`, then sets a session cookie. Reuses the existing Google setup of mctm.web.id |
+| Login | Redirect to Google and back to `/masuk` with state and nonce; Go verifies the ID token and `email_verified`, then sets a session cookie. Reuses the existing Google setup of mctm.web.id: [details](#login) |
 | Email | Resend, only for host requests |
 
 ## Deployment
@@ -71,7 +71,7 @@ Needed once, from the laptop, after K-012. Until step 5 every **Release** run is
    install -d -m 755 /etc/kuis
    echo "kuis-release namespaces=\"kuis-release\" $(cat kuis-release.pub)" > /etc/kuis/allowed_signers
    echo 'PORT=3109' > /etc/kuis/deploy.conf      # a free port; MEMORY can be set here too
-   install -m 600 /dev/null /etc/kuis/server.env # then add KUIS_DB_URL and KUIS_DB_PASSWORD, without quotes
+   install -m 600 /dev/null /etc/kuis/server.env # then add KUIS_DB_URL, KUIS_DB_PASSWORD, GOOGLE_CLIENT_ID, and ADMIN_EMAIL, without quotes
    ```
 
    Save Supabase's certificate as `/etc/kuis/supabase-ca.crt`; the server sees it as `/supabase-ca.crt`, so `KUIS_DB_URL` ends in
@@ -125,6 +125,25 @@ after a restart: paused -> the state it was in
 | Laptop to server | `start`, `close`, `add_time`, `discuss`, `revote`, `reveal`, `next`, `resume`, `skip_warmup`, `hide_bluff`, `lock`, `kick`, `end` |
 | Server to clients | `joined` (reconnect token), `address` (where players join, for the laptop), `state` (full snapshot after every change), `beat` (clock, every 10 seconds), `error` |
 
+## Login
+
+Login is on when `GOOGLE_CLIENT_ID` and `ADMIN_EMAIL` are both set; with only one of them the server does not start. Without them, as in
+development, only the computer that runs the server can open the teacher page.
+
+```
+/host --> button --> Google --> /masuk#id_token=… --> page sends the token to Go --> session cookie --> /host
+```
+
+- **Google must know the exact address.** In the Google client under "Authorized redirect URIs": `https://kuis.mctm.web.id/masuk`, and
+  `http://localhost:3109/masuk` for development. Google accepts no addresses on the Wi-Fi.
+- **There is no client secret.** Google sends only an ID token, in the part of the address that servers and logs never see, and the page removes it at once.
+- **An answer from Google counts once, within 10 minutes, and only in the browser that asked for it.** State and nonce come from a secret in a cookie.
+- **An account is recognized by Google's own number,** because an email address can change. Only the admin is recognized by a verified address.
+- A new account is a `player` and cannot open games. The role `host` comes with host requests (K-013); the server's database role cannot give it yet.
+- **A session lasts 14 days** or until "Keluar". Only a hash of its token is stored. The cookie belongs to the API address and scripts cannot read it.
+- A game that is already open is controlled with its own token, so an expired session never stops a class.
+- To try it on a computer: `GOOGLE_CLIENT_ID=… ADMIN_EMAIL=… go run .` in `server/`, then open `http://localhost:3109/host`.
+
 ## Configuration
 
 Gameplay code reads every rule from the game's resolved settings, never from constants. Tests must include non-default
@@ -175,13 +194,13 @@ Mac and from a Claude project, which needs no database password.
 
 | Table | Content |
 |---|---|
-| `users` | Email, name, photo, role (player, host, admin) |
+| `users` | Google account number, email, name, role (player or host; the admin is only in `ADMIN_EMAIL`), last login |
 | `host_requests` | Requester, institution, status |
-| `sessions` | Login sessions (only a hash of the token is stored) |
+| `sessions` | Login sessions (only a hash of the token is stored) and when they end |
 | `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation; backup distractors come with K-031. For now the quiz file is copied here each time a game opens |
 | `presets` | A host's own defaults and saved presets |
 | `images` | R2 key, size, owner |
-| `games` | Code, state, progress, snapshot of questions and settings at play time; the host comes with K-012 |
+| `games` | Code, state, progress, snapshot of questions and settings at play time, and the host when login is on |
 | `players` | Nickname and final score; student ID and account come later. Reconnect tokens are stored only as a hash |
 | `answers` | Question, round, option, confidence, time, points of that round |
 | `bluffs` | Author, text, number fooled, hidden or not |
@@ -197,8 +216,8 @@ before the phone is told it was saved.
 - Only the owning host can control a game. The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Rate-limit code attempts and connections per IP address, but loosely, because a whole class usually shares one Wi-Fi address.
 - The server checks image type and size. User text is always rendered as text, never as HTML or code.
-- WebSocket and API requests are accepted only from the Khuizzz origin. The site and the server have different addresses, so the teacher page needs
-  CORS for exactly that site; it comes with login (K-012).
+- WebSocket and API requests are accepted only from the Khuizzz origin. The site and the server have different addresses, so the server allows
+  exactly that site (CORS) to send the session cookie.
 - The container runs without extra privileges and with a memory limit, per the VM rules.
 
 ## Privacy

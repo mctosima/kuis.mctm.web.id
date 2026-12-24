@@ -170,7 +170,7 @@ func TestGameContinuesAfterRestart(t *testing.T) {
 	}
 	quiz.Source = "restart.json"
 	hub := game.NewHub(game.DefaultLimits, s)
-	code, token, err := hub.Create(t.Context(), quiz)
+	code, token, err := hub.Create(t.Context(), quiz, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

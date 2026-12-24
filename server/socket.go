@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/url"
 	"sync"
 	"time"
 
@@ -97,8 +96,8 @@ func (l *link) write() {
 // message says who is connecting; everything after it goes to the hub.
 func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 	var site []string
-	if u, err := url.Parse(s.publicURL); err == nil && u.Host != "" {
-		site = []string{u.Scheme + "://" + u.Host}
+	if origin := s.siteOrigin(); origin != "" {
+		site = []string{origin}
 	}
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: site})
 	if err != nil {

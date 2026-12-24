@@ -98,6 +98,24 @@ export const id = {
     another: 'Masuk ke kuis lain',
   },
 
+  login: {
+    title: 'Masuk sebagai pengajar',
+    intro: 'Pakai akun Google untuk membuka kuis. Peserta tidak perlu masuk di sini.',
+    withGoogle: 'Masuk dengan Google',
+    opening: 'Membuka Google…',
+    logout: 'Keluar',
+    ended: 'Sesi masukmu sudah berakhir.',
+    again: 'Masuk lagi',
+    notHost: 'Akun ini belum bisa membuka kuis',
+    notHostBody: (email: string) => `Kamu masuk sebagai ${email}. Untuk sekarang, hanya pengelola Khuizzz yang bisa membuka kuis.`,
+    problems: {
+      failed: 'Server belum bisa memeriksa akunmu. Coba lagi sebentar lagi.',
+      login_failed: 'Google belum bisa memastikan akunmu. Coba masuk lagi.',
+      login_expired: 'Proses masuk terlalu lama atau dimulai di jendela lain. Coba masuk lagi.',
+      email_unverified: 'Alamat email akun Google ini belum terverifikasi. Verifikasi dulu di Google, atau pakai akun lain.',
+    } as Record<string, string>,
+  },
+
   host: {
     notTeacher: 'Halaman pengajar hanya bisa dibuka di laptop yang menjalankan aplikasi Khuizzz.',
     joinInstead: 'Masuk sebagai peserta',

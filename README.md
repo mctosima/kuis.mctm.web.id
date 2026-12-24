@@ -95,11 +95,12 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 - **No peeking.** The correct answer is not sent to any browser before the reveal, so it cannot be found in the developer tools.
 - **Saved means saved.** With a database connected, a phone confirms an answer only after it is stored. Without one, games stay in memory.
 - **Reconnects are safe.** A phone that drops or reloads returns to the same question with the same score.
+- **Teachers log in with Google.** When the server has a Google client ID, only the admin can open a game. Without one, only the computer that runs it can.
 - **Restarts are safe too.** With a database connected, a game is paused when the server restarts, and the teacher continues it with one button.
 
 | Folder | What is inside |
 |---|---|
-| [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket, saving to Postgres |
+| [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket, Google login, saving to Postgres |
 | [`web/`](web) | React front end: `src/player` for phones, `src/host` for the projector |
 | [`supabase/`](supabase) | Database migrations |
 | [`deploy/`](deploy) | Automatic releases, not switched on yet: [how they work](docs/06-technical.md#deployment) |

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiOrigin } from '../api';
+import { call, type Problem } from '../api';
 import { Logo } from '../Logo';
 import { gain, id } from '../strings';
 import type { QuizInfo } from '../types';
@@ -7,19 +7,6 @@ import type { Room } from './HostApp';
 import { HostButton } from './HostButton';
 
 const t = id.host;
-type Problem = { kind: 'not_teacher' | 'quiz_invalid' | 'failed' | 'offline'; detail?: string };
-
-async function call<T>(path: string, method = 'GET'): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(apiOrigin + path, { method });
-  } catch {
-    throw { kind: 'offline' } satisfies Problem;
-  }
-  const body = await res.json().catch(() => ({ error: 'offline' }));
-  if (!res.ok) throw { kind: body.error, detail: body.detail } as Problem;
-  return body;
-}
 
 export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
   const [quiz, setQuiz] = useState<QuizInfo | null>(null);
@@ -47,7 +34,10 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
 
   if (problem) {
     const notTeacher = problem.kind === 'not_teacher';
-    const title = { not_teacher: t.notTeacher, quiz_invalid: t.quizBroken, failed: t.failed, offline: t.offline }[problem.kind];
+    const titles: Partial<Record<Problem['kind'], string>> = {
+      not_teacher: t.notTeacher, quiz_invalid: t.quizBroken, failed: t.failed, login_required: id.login.ended, not_host: id.login.notHost,
+    };
+    const title = titles[problem.kind];
     return (
       <main className="flex min-h-dvh flex-col items-start justify-center gap-6 px-[8vw]">
         <h1 role="alert" className="max-w-[30ch] text-4xl font-bold text-balance">
@@ -59,8 +49,8 @@ export function Setup({ onOpen }: { onOpen: (room: Room) => void }) {
             {t.joinInstead}
           </a>
         ) : (
-          <HostButton primary onClick={load}>
-            {t.retry}
+          <HostButton primary onClick={problem.kind === 'login_required' || problem.kind === 'not_host' ? () => location.reload() : load}>
+            {problem.kind === 'login_required' ? id.login.again : t.retry}
           </HostButton>
         )}
       </main>

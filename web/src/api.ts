@@ -1,2 +1,27 @@
 /** Where the Go server is. In a release it has its own address; otherwise it also serves this page. */
 export const apiOrigin: string = import.meta.env.VITE_API_ORIGIN || location.origin;
+
+export type Problem = {
+  kind:
+    | 'not_teacher' | 'quiz_invalid' | 'failed' | 'offline'
+    | 'login_required' | 'not_host' | 'login_failed' | 'login_expired' | 'email_unverified';
+  detail?: string;
+};
+
+/** Calls the server as the logged-in teacher. Rejects with a Problem. */
+export async function call<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: object): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(apiOrigin + path, {
+      method,
+      credentials: 'include', // the server has its own address in a release
+      headers: body && { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+  } catch {
+    throw { kind: 'offline' } satisfies Problem;
+  }
+  const answer = await res.json().catch(() => ({ error: 'offline' }));
+  if (!res.ok) throw { kind: answer.error, detail: answer.detail } as Problem;
+  return answer;
+}

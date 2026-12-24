@@ -145,7 +145,7 @@ func checkTLS(c *pgx.ConnConfig) error {
 func checkRole(ctx context.Context, pool *pgxpool.Pool) error {
 	var migrated, powerful bool
 	err := pool.QueryRow(ctx, `
-		select to_regclass('kuis.answers') is not null,
+		select to_regclass('kuis.sessions') is not null,
 			rolsuper or rolcreaterole or coalesce(has_schema_privilege(to_regnamespace('kuis')::oid, 'create'), false)
 		from pg_roles where rolname = current_user`).Scan(&migrated, &powerful)
 	switch {
@@ -392,9 +392,9 @@ func (s *Store) CreateGame(ctx context.Context, g game.GameRecord) (int64, error
 	}
 	var id int64
 	batch.Queue(`
-		insert into kuis.games (quiz_id, code, host_token_hash, title, settings, items)
-		select id, $2, $3, $4, $5, $6 from kuis.quizzes where source = $1 returning id`,
-		g.Quiz.Source, g.Code, g.HostTokenHash, g.Quiz.Title, rules, items,
+		insert into kuis.games (quiz_id, code, host_token_hash, title, settings, items, host_id)
+		select id, $2, $3, $4, $5, $6, nullif($7::bigint, 0) from kuis.quizzes where source = $1 returning id`,
+		g.Quiz.Source, g.Code, g.HostTokenHash, g.Quiz.Title, rules, items, g.Host,
 	).QueryRow(func(row pgx.Row) error { return row.Scan(&id) })
 	err = s.pool.SendBatch(ctx, batch).Close()
 	return id, err

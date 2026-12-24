@@ -6,6 +6,7 @@ import { ControlBar } from './ControlBar';
 import { Finish } from './Finish';
 import { HostButton } from './HostButton';
 import { Lobby } from './Lobby';
+import { Login } from './Login';
 import { Paused } from './Paused';
 import { Setup } from './Setup';
 import { Stage } from './Stage';
@@ -37,7 +38,13 @@ export default function HostApp() {
       </main>
     );
   }
-  if (!room || (stopped && state?.phase !== 'finished')) return <Setup onOpen={enter} />;
+  if (!room || (stopped && state?.phase !== 'finished')) {
+    return (
+      <Login>
+        <Setup onOpen={enter} />
+      </Login>
+    );
+  }
   if (!state?.host) {
     return (
       <main className="flex min-h-dvh items-center justify-center text-2xl text-mute">
