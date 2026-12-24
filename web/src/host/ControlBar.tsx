@@ -26,6 +26,8 @@ function mainAction(state: GameState): { type: string; label: string } | null {
       return host.suggest_discuss ? { type: 'discuss', label: t.discuss } : { type: 'reveal', label: t.reveal };
     case 'discussion':
       return { type: 'revote', label: t.revote };
+    case 'paused':
+      return { type: 'resume', label: t.resume };
     case 'result':
       return { type: 'next', label: host.last ? t.finish : t.next };
     default:
@@ -75,11 +77,9 @@ export function ControlBar({ state, send, onNew }: Props) {
             </HostButton>
           ) : (
             <>
-              {state.phase !== 'lobby' && (
-                <HostButton onClick={() => setDialog('end')} className="text-mute">
-                  {t.end}
-                </HostButton>
-              )}
+              <HostButton onClick={() => setDialog('end')} className="text-mute">
+                {state.phase === 'lobby' ? t.closeRoom : t.end}
+              </HostButton>
               <HostButton onClick={() => setDialog('players')}>
                 <Users aria-hidden className="size-5" />
                 {t.players}
@@ -91,7 +91,7 @@ export function ControlBar({ state, send, onNew }: Props) {
                 </HostButton>
               )}
               {timed && <HostButton onClick={() => send({ type: 'add_time' })}>{t.addTime(host.add_time_step)}</HostButton>}
-              {state.warmup && <HostButton onClick={() => send({ type: 'skip_warmup' })}>{t.skipWarmup}</HostButton>}
+              {state.warmup && state.phase !== 'paused' && <HostButton onClick={() => send({ type: 'skip_warmup' })}>{t.skipWarmup}</HostButton>}
               {state.phase === 'closed' && host.suggest_discuss && <HostButton onClick={() => send({ type: 'reveal' })}>{t.reveal}</HostButton>}
               {host.can_discuss && !host.suggest_discuss && <HostButton onClick={() => send({ type: 'discuss' })}>{t.discuss}</HostButton>}
               {main && (
@@ -119,7 +119,16 @@ export function ControlBar({ state, send, onNew }: Props) {
       {dialog === 'players' && (
         <Players seats={host.players} answering={answering} onClose={() => setDialog(null)} onRemove={(player_id) => send({ type: 'kick', player_id })} />
       )}
-      {dialog === 'end' && (
+      {dialog === 'end' && state.phase === 'lobby' && (
+        <Confirm
+          title={t.closeRoomTitle}
+          body={t.closeRoomBody}
+          action={t.closeRoom}
+          onClose={() => setDialog(null)}
+          onConfirm={() => send({ type: 'end' })}
+        />
+      )}
+      {dialog === 'end' && state.phase !== 'lobby' && (
         <Confirm title={t.endTitle} body={t.endBody} action={t.end} onClose={() => setDialog(null)} onConfirm={() => send({ type: 'end' })} />
       )}
     </>

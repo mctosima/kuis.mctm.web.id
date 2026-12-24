@@ -8,6 +8,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 - Quizzes, games, players, and answers are saved in a database when one is connected (K-010). A phone says "Jawaban terkunci" only after the answer
   is saved, and "Menyimpan…" until then.
+- A saved game continues after a server restart (K-011). It is paused, everyone returns by themselves with their score, and the teacher presses Lanjutkan.
+- A waiting room can be closed with "Tutup ruang".
 
 ### Changed
 

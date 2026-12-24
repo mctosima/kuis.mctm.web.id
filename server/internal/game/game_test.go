@@ -14,13 +14,17 @@ type fakeConn struct {
 	last   State
 	all    []string // every message as JSON, to look for leaks
 	closed string
+	token  string // what a real phone would remember
 }
 
 func (c *fakeConn) Send(v any) {
 	raw, _ := json.Marshal(v)
 	c.all = append(c.all, string(raw))
-	if s, ok := v.(State); ok {
-		c.last = s
+	switch m := v.(type) {
+	case State:
+		c.last = m
+	case map[string]string:
+		c.token = m["token"]
 	}
 }
 func (c *fakeConn) Close(reason string) { c.closed = reason }
@@ -347,7 +351,7 @@ func TestReconnectKeepsScoreAndClosingWaits(t *testing.T) {
 	tb.phase(closed)
 	tb.press("reveal")
 
-	token := tb.ses["Ani"].player.token
+	token := tb.conns["Ani"].token
 	old, fresh := tb.conns["Ani"], &fakeConn{}
 	s, err := tb.hub.Join(Message{Code: tb.code, Token: token}, fresh)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	crand "crypto/rand"
 	"crypto/subtle"
 	"fmt"
+	"maps"
 	"math/big"
 	"slices"
 	"strings"
@@ -19,13 +20,14 @@ type Limits struct {
 	SeatHold       time.Duration // how long a disconnected player keeps a seat
 	HostHold       time.Duration // how long a game waits for its teacher
 	KeepFinished   time.Duration
+	ResumeWithin   time.Duration // how old a game may be to continue after a restart
 	ReconnectGrace time.Duration
 	MaxNameLength  int
 }
 
 var DefaultLimits = Limits{
 	MaxPlayers: 120, SeatHold: 5 * time.Minute, HostHold: 30 * time.Minute,
-	KeepFinished: 30 * time.Minute, ReconnectGrace: 8 * time.Second, MaxNameLength: 20,
+	KeepFinished: 30 * time.Minute, ResumeWithin: 6 * time.Hour, ReconnectGrace: 8 * time.Second, MaxNameLength: 20,
 }
 
 // Message is anything a browser sends.
@@ -95,13 +97,17 @@ func (h *Hub) Create(ctx context.Context, q Quiz) (code, token string, err error
 		if g.id, err = h.rec.CreateGame(ctx, g.record(q)); err != nil {
 			return "", "", err
 		}
-		g.rec = h.rec
-		g.onSaved = func(p *player, a *answer) { h.saved(g, p, a) }
+		h.keepRecording(g)
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.games[code] = g
 	return code, token, nil
+}
+
+func (h *Hub) keepRecording(g *Game) {
+	g.rec = h.rec
+	g.onSaved = func(p *player, a *answer) { h.saved(g, p, a) }
 }
 
 func (h *Hub) reserveCode() (string, error) {
@@ -141,7 +147,7 @@ func (h *Hub) Host(m Message, c Conn) (*Session, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	g := h.games[m.Code]
-	if g == nil || subtle.ConstantTimeCompare([]byte(g.hostToken), []byte(m.Token)) != 1 {
+	if g == nil || subtle.ConstantTimeCompare(g.hostTokenHash, hash(m.Token)) != 1 {
 		return nil, ErrExpired
 	}
 	if g.host != nil {
@@ -165,9 +171,11 @@ func (h *Hub) Join(m Message, c Conn) (*Session, error) {
 		return nil, ErrNotFound
 	}
 	var p *player
-	if m.Token != "" {
+	token := m.Token
+	if token != "" {
+		known := hash(token)
 		for _, q := range g.players {
-			if subtle.ConstantTimeCompare([]byte(q.token), []byte(m.Token)) == 1 {
+			if subtle.ConstantTimeCompare(q.tokenHash, known) == 1 {
 				p = q
 			}
 		}
@@ -185,14 +193,15 @@ func (h *Hub) Join(m Message, c Conn) (*Session, error) {
 		if err != nil {
 			return nil, err
 		}
-		p = &player{id: crand.Text()[:10], token: crand.Text(), name: name, orders: map[*item][]int{}}
+		token = crand.Text()
+		p = &player{id: crand.Text()[:10], tokenHash: hash(token), name: name, orders: map[*item][]int{}}
 		g.players = append(g.players, p)
 		if g.rec != nil {
-			g.rec.AddPlayer(g.id, PlayerRecord{ID: p.id, TokenHash: hash(p.token), Name: p.name})
+			g.rec.AddPlayer(g.id, PlayerRecord{ID: p.id, TokenHash: p.tokenHash, Name: p.name})
 		}
 	}
-	p.conn = c
-	c.Send(map[string]string{"type": "joined", "code": g.code, "token": p.token})
+	p.conn, p.missing = c, false
+	c.Send(map[string]string{"type": "joined", "code": g.code, "token": token})
 	c.Send(g.playerState(p, now))
 	g.sendHost(now)
 	return &Session{g: g, player: p, conn: c}, nil
@@ -252,6 +261,10 @@ func (h *Hub) Handle(s *Session, m Message) {
 	defer h.mu.Unlock()
 	now := h.now()
 	if s.player == nil {
+		if s.g.host == s.conn && s.g.phase == lobby && m.Type == "end" {
+			h.cancel(s.g, now)
+			return
+		}
 		if s.g.host == s.conn && s.g.command(m, now) {
 			s.g.recordProgress()
 			s.g.broadcast(now)
@@ -266,6 +279,19 @@ func (h *Hub) Handle(s *Session, m Message) {
 	}
 	// Always answer, so a rejected click falls back to the server's state.
 	s.conn.Send(s.g.playerState(s.player, now))
+}
+
+// cancel closes a waiting room. Nothing was played, so nobody gets a final screen.
+func (h *Hub) cancel(g *Game, now time.Time) {
+	g.finish(now)
+	g.recordProgress()
+	for _, p := range g.players {
+		if p.conn != nil {
+			p.conn.Close("cancelled")
+		}
+	}
+	g.host.Close("cancelled")
+	delete(h.games, g.code)
 }
 
 // Leave is called when a connection is gone.
@@ -310,7 +336,8 @@ func (h *Hub) Tick() {
 }
 
 // Beat resends the clock, so browsers can correct drift and notice dead links.
-func (h *Hub) Beat() {
+// Laptops also get the address for players, unless it is empty (unknown).
+func (h *Hub) Beat(joinURL string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.now()
@@ -322,6 +349,10 @@ func (h *Hub) Beat() {
 			}
 		}
 		if g.host != nil {
+			beat := maps.Clone(beat) // the phones' copy is already on its way
+			if joinURL != "" {
+				beat["join_url"] = joinURL
+			}
 			g.host.Send(beat)
 		}
 	}

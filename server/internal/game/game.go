@@ -22,6 +22,7 @@ const (
 	revote     phase = "revote"
 	result     phase = "result"
 	finished   phase = "finished"
+	paused     phase = "paused" // after a restart, until the teacher resumes
 )
 
 // Quiz is a quiz file: content plus the settings that differ from the defaults.
@@ -62,24 +63,28 @@ type Conn interface {
 }
 
 type player struct {
-	id, token, name string
-	conn            Conn
-	lastSeen        time.Time // when conn was lost
-	orders          map[*item][]int
+	id, name  string
+	tokenHash []byte
+	conn      Conn
+	lastSeen  time.Time // when conn was lost
+	missing   bool      // has not come back since the server restarted
+	orders    map[*item][]int
 }
 
 // Game is guarded by the Hub's mutex.
 type Game struct {
-	code, hostToken string
-	title           string
-	rules           settings.Rules
-	items           []*item
-	at              int // index into items
-	players         []*player
-	locked          bool
+	code          string
+	hostTokenHash []byte
+	title         string
+	rules         settings.Rules
+	items         []*item
+	at            int // index into items
+	players       []*player
+	locked        bool
 
 	phase      phase
-	phaseID    int // changes with every phase, so late clicks can be ignored
+	phaseID    int   // changes with every phase, so late clicks can be ignored
+	resumeTo   phase // where a paused game continues
 	openedAt   time.Time
 	deadline   time.Time // zero means no deadline
 	limit      time.Duration
@@ -98,13 +103,9 @@ func newGame(quiz Quiz, code, token string, now time.Time) (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &Game{code: code, hostToken: token, title: quiz.Title, rules: rules, phase: lobby, hostLastSeen: now}
+	g := &Game{code: code, hostTokenHash: hash(token), title: quiz.Title, rules: rules, phase: lobby, hostLastSeen: now}
 	if rules.WarmupEnabled {
-		r := rules
-		r.Multiplier = 1 // only used to show what the answer would have earned
-		r.DiscussionEnabled = false
-		r.RevealCorrect = "after_each"
-		g.items = append(g.items, &item{q: rules.WarmupQuestion, rules: r, warmup: true})
+		g.items = append(g.items, &item{q: rules.WarmupQuestion, rules: warmupRules(rules), warmup: true})
 	}
 	questions := slices.Clone(quiz.Questions)
 	if rules.ShuffleQuestions {
@@ -127,6 +128,13 @@ func newGame(quiz Quiz, code, token string, now time.Time) (*Game, error) {
 		}
 	}
 	return g, nil
+}
+
+func warmupRules(r settings.Rules) settings.Rules {
+	r.Multiplier = 1 // only used to show what the answer would have earned
+	r.DiscussionEnabled = false
+	r.RevealCorrect = "after_each"
+	return r
 }
 
 func shuffled(it *item) []int {
@@ -167,25 +175,50 @@ func (g *Game) enter(p phase, now time.Time, seconds *int) {
 	g.openedAt = now
 	g.deadline = time.Time{}
 	g.limit = 0
-	if seconds != nil {
-		g.limit = time.Duration(*seconds) * time.Second
-		g.deadline = now.Add(g.limit)
+	g.startClock(duration(seconds), now)
+}
+
+// startClock sets the deadline; 0 means that there is none.
+func (g *Game) startClock(limit time.Duration, now time.Time) {
+	if limit > 0 {
+		g.limit, g.deadline = limit, now.Add(limit)
 	}
+}
+
+func duration(seconds *int) time.Duration {
+	if seconds == nil {
+		return 0
+	}
+	return time.Duration(*seconds) * time.Second
+}
+
+// timeLimit is the time to answer in the first vote or the revote.
+func (it *item) timeLimit(p phase) time.Duration {
+	if p == revote && it.rules.RevoteTimeLimit != nil {
+		return duration(it.rules.RevoteTimeLimit)
+	}
+	return duration(it.rules.TimeLimit)
 }
 
 func (g *Game) open(p phase, now time.Time) {
 	it := g.current()
-	limit := it.rules.TimeLimit
-	if p == revote && it.rules.RevoteTimeLimit != nil {
-		limit = it.rules.RevoteTimeLimit
+	g.enter(p, now, nil)
+	g.startClock(it.timeLimit(p), now)
+	for _, p := range g.players {
+		p.missing = false // waited for only in the question that was interrupted
 	}
-	g.enter(p, now, limit)
 	it.rounds = append(it.rounds, &round{answers: map[*player]*answer{}, limit: g.limit})
+}
+
+// sinceOpened uses whole milliseconds, as the recorder does, so that a game
+// continued after a restart has exactly the same scores.
+func (g *Game) sinceOpened(now time.Time) time.Duration {
+	return now.Sub(g.openedAt).Truncate(time.Millisecond)
 }
 
 func (g *Game) closeRound(now time.Time) {
 	r := g.currentRound()
-	r.elapsed = now.Sub(g.openedAt)
+	r.elapsed = g.sinceOpened(now)
 	for p, a := range r.answers {
 		if a.locked {
 			continue
@@ -266,7 +299,9 @@ func (g *Game) command(m Message, now time.Time) bool {
 	switch {
 	case m.Type == "start" && g.phase == lobby && len(g.players) > 0:
 		g.open(question, now)
-	case m.Type == "skip_warmup" && g.phase != lobby && g.phase != finished && g.current().warmup:
+	case m.Type == "resume" && g.phase == paused:
+		g.resume(now)
+	case m.Type == "skip_warmup" && g.phase != lobby && g.phase != finished && g.phase != paused && g.current().warmup:
 		g.next(now)
 	case m.Type == "close" && g.answering():
 		g.closeRound(now)
@@ -306,7 +341,7 @@ func (g *Game) answer(p *player, m Message, now time.Time) bool {
 	if a := r.answers[p]; a != nil && a.locked {
 		return false
 	}
-	a := &answer{option: order[m.Option], took: now.Sub(g.openedAt)}
+	a := &answer{option: order[m.Option], took: g.sinceOpened(now)}
 	if !it.rules.ConfidenceEnabled {
 		a.locked = true
 	} else if m.Level != nil {
@@ -332,14 +367,15 @@ func (g *Game) lockedCount() int {
 	return n
 }
 
-// allAnswered waits a moment for phones that just dropped off the Wi-Fi.
+// allAnswered waits a moment for phones that just dropped off the Wi-Fi, and
+// until time runs out for those that a server restart cut off.
 func (g *Game) allAnswered(now time.Time, grace time.Duration) bool {
 	answers := g.currentRound().answers
 	for _, p := range g.players {
 		if a := answers[p]; a != nil && a.locked {
 			continue
 		}
-		if p.conn != nil || now.Sub(p.lastSeen) < grace {
+		if p.conn != nil || p.missing || now.Sub(p.lastSeen) < grace {
 			return false
 		}
 	}

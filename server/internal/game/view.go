@@ -133,6 +133,9 @@ func (g *Game) baseState(p *player, now time.Time) State {
 	}
 	it := g.current()
 	s.Warmup, s.Number, s.Round = it.warmup, number, len(it.rounds)
+	if g.phase == paused { // the question comes back when the clock runs again
+		return s
+	}
 	order := g.orderFor(it, p)
 	q := &QuestionView{
 		Text: it.q.Text, Options: make([]string, len(order)),
@@ -190,7 +193,7 @@ func (g *Game) playerState(p *player, now time.Time) State {
 		}
 	}
 	switch g.phase {
-	case lobby:
+	case lobby, paused:
 	case finished:
 		me.Recap = g.recap(p)
 	default:
@@ -256,7 +259,7 @@ func (g *Game) hostState(now time.Time) State {
 		}
 		h.Players = append(h.Players, seat)
 	}
-	if g.phase == lobby {
+	if g.phase == lobby || g.phase == paused {
 		return s
 	}
 	if g.phase == finished {

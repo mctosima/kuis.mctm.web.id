@@ -49,7 +49,11 @@ func main() {
 	if db != nil {
 		rec = db
 	}
-	s := &server{hub: game.NewHub(game.DefaultLimits, rec), quizFile: *quiz, publicURL: *public, port: port}
+	hub := game.NewHub(game.DefaultLimits, rec)
+	if err := restore(hub); err != nil {
+		log.Fatalf("continue saved games: %v", err)
+	}
+	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port}
 	if _, err := s.loadQuiz(); err != nil {
 		log.Fatalf("%s: %v", *quiz, err)
 	}
@@ -60,7 +64,7 @@ func main() {
 	}()
 	go func() {
 		for range time.Tick(10 * time.Second) {
-			s.hub.Beat()
+			s.hub.Beat(s.address())
 		}
 	}()
 	srv := &http.Server{Addr: *addr, Handler: s.routes(*web), ReadHeaderTimeout: 5 * time.Second}
@@ -93,6 +97,18 @@ func openStore() (*store.Store, error) {
 		log.Print("games are saved to the database")
 	}
 	return db, err
+}
+
+// restore must finish before the first browser connects: a phone that asks for a
+// game that is not there yet would forget its seat.
+func restore(hub *game.Hub) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	n, err := hub.Restore(ctx)
+	if n > 0 {
+		log.Printf("%d saved games are open again", n)
+	}
+	return err
 }
 
 func (s *server) routes(web string) http.Handler {
@@ -197,12 +213,20 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) joinURL() string {
+	if address := s.address(); address != "" {
+		return address
+	}
+	return "http://localhost:" + s.port
+}
+
+// address is where phones can join, or empty while there is no network.
+func (s *server) address() string {
 	if s.publicURL != "" {
 		return s.publicURL
 	}
 	ip, err := wifiAddress()
 	if err != nil {
-		return "http://localhost:" + s.port
+		return ""
 	}
 	return fmt.Sprintf("http://%s:%s", ip, s.port)
 }

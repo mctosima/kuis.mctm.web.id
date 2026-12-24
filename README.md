@@ -95,6 +95,7 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 - **No peeking.** The correct answer is not sent to any browser before the reveal, so it cannot be found in the developer tools.
 - **Saved means saved.** With a database connected, a phone confirms an answer only after it is stored. Without one, games stay in memory.
 - **Reconnects are safe.** A phone that drops or reloads returns to the same question with the same score.
+- **Restarts are safe too.** With a database connected, a game is paused when the server restarts, and the teacher continues it with one button.
 
 | Folder | What is inside |
 |---|---|

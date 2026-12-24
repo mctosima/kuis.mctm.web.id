@@ -11,12 +11,13 @@ export interface Stopped {
 
 // The server sends a beat every 10 seconds; longer silence means a dead link.
 const SILENCE_MS = 25_000;
-const FINAL = ['kicked', 'replaced', 'ended'];
+const FINAL = ['kicked', 'replaced', 'ended', 'cancelled'];
 
 /** Keeps one browser attached to a game and reconnects until told to stop. */
 export function useGame(hello: Hello | null, onJoined?: (code: string, token: string) => void) {
   const [state, setState] = useState<GameState | null>(null);
   const [deadline, setDeadline] = useState<number | null>(null);
+  const [joinUrl, setJoinUrl] = useState<string | null>(null);
   const [lost, setLost] = useState(false);
   const [stopped, setStopped] = useState<Stopped | null>(null);
   const socket = useRef<WebSocket | null>(null);
@@ -34,6 +35,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
     let over = false;
 
     setState(null);
+    setJoinUrl(null);
     setStopped(null);
     setLost(false);
 
@@ -53,6 +55,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
         if (ws !== mine) return;
         heard = performance.now();
         const m = JSON.parse(event.data);
+        if (m.join_url) setJoinUrl(m.join_url);
         const until = m.remaining_ms == null ? null : performance.now() + m.remaining_ms;
         if (m.type === 'state') {
           retry = 0;
@@ -109,7 +112,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
     }
   };
 
-  return { state, deadline, lost, stopped, send };
+  return { state, deadline, joinUrl, lost, stopped, send };
 }
 
 /** Small JSON store that survives private mode and blocked storage. */

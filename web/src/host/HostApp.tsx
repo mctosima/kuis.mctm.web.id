@@ -6,6 +6,7 @@ import { ControlBar } from './ControlBar';
 import { Finish } from './Finish';
 import { HostButton } from './HostButton';
 import { Lobby } from './Lobby';
+import { Paused } from './Paused';
 import { Setup } from './Setup';
 import { Stage } from './Stage';
 
@@ -19,7 +20,7 @@ export interface Room {
 
 export default function HostApp() {
   const [room, setRoom] = useState(() => saved.get<Room>(KEY));
-  const { state, deadline, lost, stopped, send } = useGame(room);
+  const { state, deadline, joinUrl, lost, stopped, send } = useGame(room);
 
   const enter = (next: Room | null) => {
     saved.set(KEY, next);
@@ -50,9 +51,11 @@ export default function HostApp() {
       <LostBanner show={lost} />
       <main className="flex flex-1 flex-col px-[4vw] pt-[3vh] pb-24">
         {state.phase === 'lobby' ? (
-          <Lobby state={state} joinUrl={room.joinUrl} />
+          <Lobby state={state} joinUrl={joinUrl ?? room.joinUrl} />
         ) : state.phase === 'finished' ? (
           <Finish state={state} />
+        ) : state.phase === 'paused' ? (
+          <Paused state={state} />
         ) : (
           <Stage state={state} deadline={deadline} />
         )}

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -131,6 +132,134 @@ func TestEverythingIsStored(t *testing.T) {
 	}
 	if !one[bool](t, db, `select phase = 'finished' and finished_at is not null and (progress->0->>'revealed')::bool from kuis.games where id = $1`, id) {
 		t.Error("progress was not stored")
+	}
+}
+
+// browser is a phone or laptop that remembers the last thing it was told.
+type browser struct {
+	mu    sync.Mutex
+	last  game.State
+	token string
+}
+
+func (b *browser) Close(string) {}
+func (b *browser) Send(v any) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	switch m := v.(type) {
+	case game.State:
+		b.last = m
+	case map[string]string:
+		b.token = m["token"]
+	}
+}
+
+func (b *browser) state() game.State {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.last
+}
+
+func TestGameContinuesAfterRestart(t *testing.T) {
+	s, db := testStore(t)
+	quiz, err := game.ParseQuiz([]byte(`{"title":"Uji","settings":{"warmup.enabled":false,"speed_bonus.max":997,"time_limit":null},"questions":[
+		{"type":"multiple_choice","text":"Satu","options":["a","b","c"],"correct":2,"settings":{"time_limit":40}},
+		{"type":"true_false","text":"Dua","options":["Benar","Salah"],"correct":1}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	quiz.Source = "restart.json"
+	hub := game.NewHub(game.DefaultLimits, s)
+	code, token, err := hub.Create(t.Context(), quiz)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, ani, budi := &browser{}, &browser{}, &browser{}
+	var hostSes, aniSes, budiSes *game.Session
+	attach := func(aniName, budiName string) {
+		t.Helper()
+		var errs [3]error
+		hostSes, errs[0] = hub.Host(game.Message{Code: code, Token: token}, host)
+		aniSes, errs[1] = hub.Join(game.Message{Code: code, Name: aniName, Token: ani.token}, ani)
+		budiSes, errs[2] = hub.Join(game.Message{Code: code, Name: budiName, Token: budi.token}, budi)
+		if err := errors.Join(errs[:]...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	press := func(kind string) { hub.Handle(hostSes, game.Message{Type: kind, PhaseID: host.state().PhaseID}) }
+	restart := func() {
+		t.Helper()
+		closeStore(t, s)
+		s, _ = testStore(t)
+		hub = game.NewHub(game.DefaultLimits, s)
+		if _, err := hub.Restore(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		attach("", "")
+	}
+	level := 2
+	answer := func(ses *game.Session, option int) {
+		hub.Handle(ses, game.Message{Type: "answer", PhaseID: host.state().PhaseID, Option: option, Level: &level})
+	}
+
+	attach("Ani", "Budi")
+	press("start")
+	answer(aniSes, 1)
+	restart()
+	if p := host.state(); p.Phase != "paused" || len(p.Host.Players) != 2 || p.Question != nil {
+		t.Fatalf("after the restart: %+v", p)
+	}
+	press("resume")
+	if a := ani.state().Me.Answer; a == nil || !a.Locked || !a.Saved || a.Option != 1 || budi.state().Me.Answer != nil {
+		t.Fatalf("answers after the restart: %+v, %+v", a, budi.state().Me.Answer)
+	}
+	if ms := host.state().RemainingMS; ms == nil || *ms < 39_000 {
+		t.Errorf("%v ms left of 40 seconds", ms)
+	}
+	answer(budiSes, 0)
+	press("close")
+	press("reveal")
+	total := ani.state().Me.Total
+	if total < 1900 || budi.state().Me.Total != -800 {
+		t.Errorf("totals %d and %d", total, budi.state().Me.Total)
+	}
+	restart()
+	if got := ani.state().Me.Total; got != total {
+		t.Errorf("total %d after the restart, was %d", got, total)
+	}
+	press("resume")
+	press("next")
+	press("end")
+	restart() // the final screen is still there
+	if p := host.state(); p.Phase != "finished" || len(p.Host.Podium) != 2 || p.Host.Podium[0].Total != total {
+		t.Errorf("final screen: %+v", p.Host)
+	}
+	closeStore(t, s)
+	s, _ = testStore(t)
+	defer closeStore(t, s)
+	for _, c := range []struct {
+		after time.Time
+		want  int
+	}{{time.Now().Add(-time.Hour), 1}, {time.Now().Add(time.Hour), 0}} {
+		games, err := s.LoadGames(t.Context(), c.after)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, g := range games {
+			if g.Code == code {
+				n++
+				if g.Idle < 0 || g.Idle > time.Minute {
+					t.Errorf("idle for %v", g.Idle)
+				}
+			}
+		}
+		if n != c.want {
+			t.Errorf("finished game loaded %d times, want %d", n, c.want)
+		}
+	}
+	if n := one[int](t, db, `select count(*) from kuis.answers a join kuis.games g on g.id = game_id where code = $1`, code); n != 2 {
+		t.Errorf("%d answers stored, want 2", n)
 	}
 }
 
