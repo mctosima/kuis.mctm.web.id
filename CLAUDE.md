@@ -40,6 +40,9 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
   text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass.
 - **In the cloud** (Claude project or web), Martin presses **Create PR** instead of running a `!` command, and `CLAUDE.local.md` is not available:
   [differences](docs/10-development.md#working-in-the-cloud).
+- **Subagents do all actual work:** reading code, building, testing, reviewing, watching releases. The main session only splits and briefs the work,
+  checks reports, asks Martin, and gives him the PR and merge commands. Subagents commit locally but never push, open or merge a PR, and two never edit
+  the same working folder at the same time: [who does the work](docs/10-development.md#who-does-the-work).
 - **Models:** the main session uses Opus at `high` effort. Give routine subagent work to `helper` or `Explore` (Sonnet, `high`). Subagents for design,
   game rules, scoring, security, or reviews keep the main session's model.
 - **Never publish online artifacts** (claude.ai pages, docs, or designs). On the Mac, show mockups and pages on `localhost`. In the cloud, show

@@ -5,6 +5,8 @@ description: Mengantar perubahan Khuizzz dari commit sampai benar-benar tayang, 
 
 # Kirim: Khuizzz
 
+Subagen mengerjakan verifikasi, commit, pemeriksaan kode, dan memantau rilis. Push, serta memberi Martin perintah PR dan merge, hanya dari sesi utama.
+
 ## 1. Izin mengikuti kata Martin
 
 | Martin berkata | Yang boleh dilakukan |
@@ -34,7 +36,7 @@ Kata "lanjut", "oke", "bagus", atau CI yang hijau bukan perintah merge atau depl
 Wajib untuk setiap PR yang mengubah kode. Aturan lengkap: `docs/10-development.md`, bagian "Code review".
 
 1. Baca ulasan dan komentar di PR. Codex atau Copilot selesai memeriksa: tangani temuannya.
-2. Keduanya gagal, kena limit, atau tidak menjawab dalam 15 menit: jalankan skill `code-review` dengan argumen `high origin/main...HEAD`.
+2. Keduanya gagal, kena limit, atau tidak menjawab dalam 15 menit: subagen yang tidak menulis kodenya menjalankan skill `code-review` dengan argumen `high origin/main...HEAD`.
 3. Buktikan tiap temuan, perbaiki yang benar di PR yang sama, jalankan `verify` lagi, dan periksa ulang perbaikan yang mengubah cara kerja.
 4. Lapor ke Martin: siapa yang memeriksa, temuannya, dan yang sengaja tidak diperbaiki. Baru sesudah itu katakan PR boleh di-merge.
 

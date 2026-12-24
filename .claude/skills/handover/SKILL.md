@@ -19,7 +19,8 @@ git status -sb && git branch -vv && git log --branches --not --remotes --oneline
 gh pr list --state open
 ```
 
-- Pekerjaan setengah jadi: commit di cabangnya, lalu push cabang itu (bukan `main`, dan tanpa membuka PR), karena yang tidak ada di GitHub
+- Tunggu atau hentikan dulu subagen yang masih bekerja, supaya tidak ada perubahan yang tertinggal.
+- Pekerjaan setengah jadi: commit di cabangnya, lalu sesi utama mem-push cabang itu (bukan `main`, dan tanpa membuka PR), karena yang tidak ada di GitHub
   tidak ikut pindah. Cek dulu tidak ada kunci atau data pribadi: repo ini publik.
 - Isi pesan commit terakhir dengan catatan serah terima: **Done**, **Next**, dan **Open questions**. `/mulai` membacanya di perangkat lain.
 - Matikan server yang dinyalakan sesi ini.
