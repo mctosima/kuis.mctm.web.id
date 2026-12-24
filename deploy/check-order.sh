@@ -8,7 +8,7 @@ case $order in
   ahead | identical) ;;
   *)
     [ "$3" != true ] || { echo "Going back from $1 to $2."; exit 0; }
-    echo "$2 is older than $1, which was approved last. To go back on purpose, choose \"Re-run all jobs\"."
+    echo "$2 is older than $1, which was approved last. To go back on purpose, re-run a release that was green."
     exit 1
     ;;
 esac

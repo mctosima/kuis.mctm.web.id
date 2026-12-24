@@ -1,19 +1,27 @@
 #!/usr/bin/env bash
 # Runs on the VM every minute (kuis-update.timer). Starts the release that Martin approved, and goes
 # back to the previous server when the new one is not healthy. It touches only its own containers.
+# "kuis-update --now" starts the release that was approved last again, for example after a change to server.env.
 # Setup: docs/06-technical.md, "Turning releases on".
 set -euo pipefail
+
+now=
+case ${1:-} in
+  '') ;;
+  --now) now=1 ;;
+  *) echo "Usage: kuis-update [--now]" >&2; exit 2 ;;
+esac
 
 conf=${KUIS_CONF_DIR:-/etc/kuis}
 state=${KUIS_STATE_DIR:-/var/lib/kuis}
 
-RELEASE_URL=https://github.com/mctosima/kuis.mctm.web.id/releases/download/production
-IMAGE=ghcr.io/mctosima/kuis-server
-NAME=kuis
-PORT=3109
-MEMORY=256m
-HEALTH_SECONDS=60
-MAX_AGE_SECONDS=420
+: "${RELEASE_URL:=https://github.com/mctosima/kuis.mctm.web.id/releases/download/production}"
+: "${IMAGE:=ghcr.io/mctosima/kuis-server}"
+: "${NAME:=kuis}"
+: "${PORT:=3109}"
+: "${MEMORY:=256m}"
+: "${HEALTH_SECONDS:=60}"
+: "${MAX_AGE_SECONDS:=420}"
 # shellcheck disable=SC1091
 [ ! -f "$conf/deploy.conf" ] || . "$conf/deploy.conf"
 previous=$NAME-previous
@@ -46,6 +54,7 @@ handle() {
 
 # fresh refuses a release that GitHub no longer waits for: its run is red, and the site was not updated.
 fresh() {
+  [ -z "$now" ] || return 0
   [ $(($(date +%s) - released_at)) -le "$MAX_AGE_SECONDS" ] && return 0
   handle
   fail "$commit was approved too long ago. Approve it again. If it was just approved, check this machine's clock."
@@ -73,7 +82,7 @@ settle() {
 
 mkdir -p "$state"
 exec 9>"$state/lock"
-flock -n 9 || exit 0
+if [ -n "$now" ]; then flock 9; else flock -n 9 || exit 0; fi
 
 # A previous server that is still here means that the last update was interrupted, for example by a reboot.
 ! exists "$previous" || settle || true
@@ -94,7 +103,7 @@ released_at=${BASH_REMATCH[1]} commit=${BASH_REMATCH[2]} digest=${BASH_REMATCH[4
 
 # Each release is tried once, and an older one never replaces a newer one.
 handled=$(cat "$state/handled" 2>/dev/null || echo 0)
-[ "$released_at" -gt "$handled" ] || exit 0
+[ -n "$now" ] || [ "$released_at" -gt "$handled" ] || exit 0
 fresh
 
 grep -q '^KUIS_DB_URL=.' "$conf/server.env" || fail "KUIS_DB_URL is missing: games would not be saved."
@@ -102,7 +111,7 @@ docker pull -q "$IMAGE$digest" >/dev/null || fail "Cannot fetch the image."
 fresh
 
 # Do not interrupt running games when only the front end has to be released again.
-settings=$(cat "$conf/server.env" "$conf/deploy.conf" 2>/dev/null | sha256sum | cut -d' ' -f1)
+settings=$({ cat "$conf/server.env"; [ ! -f "$conf/deploy.conf" ] || cat "$conf/deploy.conf"; } | sha256sum | cut -d' ' -f1)
 running=$(docker container inspect -f '{{.Config.Image}} {{index .Config.Labels "kuis.settings"}}' "$NAME" 2>/dev/null || true)
 if [ "$running" = "$IMAGE$digest $settings" ] && healthy; then
   handle

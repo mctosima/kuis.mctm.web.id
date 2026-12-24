@@ -49,11 +49,11 @@ release() {
   rm -f "$t/release/release.txt.sig"
   ssh-keygen -q -Y sign -f "${3:-$t/key}" -n kuis-release "$t/release/release.txt" 2>/dev/null
 }
-update() { ./kuis-update >"$t/log" 2>&1; }
-# expect <what> <ok|fail> <digit that must be running>
+update() { ./kuis-update "$@" >"$t/log" 2>&1; }
+# expect <what> <ok|fail> <digit that must be running> [--now]
 expect() {
   local result=ok answer
-  update || result=fail
+  update "${@:4}" || result=fail
   answer=$(curl -fsS --max-time 3 http://127.0.0.1:3199/version 2>/dev/null | grep -o '[0-9a-f]\{40\}' || echo none)
   if [ "$result" != "$2" ] || [ "$answer" != "$( [ "$3" = none ] && echo none || commit "$3")" ] ||
     docker container inspect "$name-previous" >/dev/null 2>&1; then
@@ -115,7 +115,16 @@ release 4 $((now + 6))
 expect 'the same release again does not interrupt the server' ok 4
 [ "$container" = "$(docker inspect -f '{{.Id}}' "$name")" ] || { echo 'FAILED: it restarted'; exit 1; }
 echo 'NEW_SETTING=1' >>"$t/conf/server.env"
-release 4 $((now + 7))
-expect 'unless the settings changed' ok 4
+expect 'unless the settings changed, and someone asks for it' ok 4 --now
 grep -q NEW_SETTING=1 <<<"$(docker inspect -f '{{.Config.Env}}' "$name")" || { echo 'FAILED: old settings'; exit 1; }
+
+docker rm -f "$name" >/dev/null
+rm -r "$t/state"
+release 4 $((now - 1000))
+expect 'a new VM does not start an old release by itself' fail none
+expect 'but it does when someone asks' ok 4 --now
+rm "$t/conf/deploy.conf"
+release 2 $((now + 8))
+export RELEASE_URL=file://$t/release IMAGE=$image NAME=$name PORT=3199 HEALTH_SECONDS=8
+expect 'it works without deploy.conf' ok 2
 echo 'All passed.'

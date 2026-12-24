@@ -30,7 +30,6 @@ jobs:
       actions: write
     outputs:
       image: ${{ steps.image.outputs.image }}
-      attempt: ${{ github.run_attempt }}
     steps:
       - name: Cancel older releases that still wait for approval
         env:
@@ -82,6 +81,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -94,18 +94,24 @@ jobs:
         with:
           name: web
           path: web/dist
-      # "Re-run all jobs" builds again, so the build has this attempt's number. "Re-run failed jobs" keeps the old one.
+      # Going back is on purpose only when a run that was green before is run again.
       - name: Check that this is not older than the last release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          ROLLBACK: ${{ github.run_attempt > 1 && needs.build.outputs.attempt == github.run_attempt }}
+        shell: bash # with pipefail, so an error at GitHub never looks like "nothing was released yet"
         run: |
+          rollback=false
+          for ((n = 1; n < GITHUB_RUN_ATTEMPT; n++)); do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$n" --jq .conclusion)
+            [ "$result" != success ] || rollback=true
+          done
           approved=
-          if gh release view production > /dev/null 2>&1; then
+          releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qx production <<< "$releases"; then
             approved=$(gh release download production -p release.txt -O - | sed -n 's/^commit=//p')
           fi
-          deploy/check-order.sh "$approved" "$COMMIT" "$ROLLBACK"
+          deploy/check-order.sh "$approved" "$COMMIT" "$rollback"
       - name: Check that the database is ready
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
