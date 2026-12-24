@@ -1,7 +1,8 @@
 # Khuizzz brand
 
 Chosen by Martin on 2026-12-24 from three directions, four typefaces, and four layouts. The app has the name, logo, icon, and
-colors. The scenes follow in K-071 and K-008 in the [backlog](BACKLOG.md).
+colors. The join page has the desert scene, and the other
+scenes follow in K-008 in the [backlog](BACKLOG.md).
 
 **Idea:** a speech bubble wearing a cowboy hat, at dusk in the desert. The bubble stands for the class discussion, which is what makes this quiz different.
 No guns, alcohol, or gambling images, because schools use it.
@@ -35,6 +36,9 @@ Scene and logo:
 | Sky | Sun | Far mesa | Middle ground | Near ground | Cactus | Hat and name | Bubble | Hat band | Icon |
 |---|---|---|---|---|---|---|---|---|---|
 | `#f08a2c` | `#ffd27a` | `#b3431a` | `#7a2a14` | `#4b1a0f` | `#2d0f09` | `#3b130a` | `#fff3df` | `#ffb84d` | `#e2701d` |
+
+In dark mode the sun has almost set: sky `#8f2f14`, sun `#b3431a`, far mesa `#5e1f0f`, a cream tagline, and the hat from `logo-on-dark.svg`.
+`web/src/Desert.tsx` draws the scene. It shows less on small phones, and nothing on very small phones or phones held sideways, so the form stays in view.
 
 Interface, using the names in `web/src/index.css`:
 

@@ -9,7 +9,7 @@ Set by Martin on 2026-12-24. When two conflict, the higher one wins.
 3. **Fun and fancy, in a Texas cowboy desert style.** The theme never makes a screen harder to read, slower, or harder to navigate.
    (Amended by Martin the same day; it was "clean looks".)
 
-The colors and logo come from the [Khuizzz brand](11-brand.md), and its desert scenes follow (K-071 and K-008 in the [backlog](BACKLOG.md)).
+The colors and logo come from the [Khuizzz brand](11-brand.md), and its desert scenes follow (K-008 in the [backlog](BACKLOG.md)).
 They never replace the [visual rules](#visual-rules) about accessibility, solid question backgrounds, or not imitating Kahoot.
 
 ## Player phone

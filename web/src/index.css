@@ -2,6 +2,10 @@
 @import '@fontsource-variable/inter';
 @import 'konsta/react/theme.css';
 
+/* A smaller scene on small phones, and none on very small ones or phones on their side, so the form stays in view. */
+@custom-variant short (@media (max-height: 639px));
+@custom-variant flat (@media (max-height: 549px));
+
 @theme {
   --color-brand-primary: #8a3f00;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', sans-serif;
@@ -20,6 +24,12 @@
   --color-good: var(--good);
   --color-bad: var(--bad);
   --color-bar: var(--bar);
+  --color-sky: var(--sky);
+  --color-sun: var(--sun);
+  --color-mesa: var(--mesa);
+  --color-dune: #7a2a14;
+  --color-ground: #4b1a0f;
+  --color-cactus: #2d0f09;
   --color-logo-bubble: var(--logo-bubble);
   --color-logo-name: var(--logo-name);
   --color-logo-hat: var(--logo-hat);
@@ -38,6 +48,9 @@
   --good: #1a7533;
   --bad: #c1221a;
   --bar: #eadfd8;
+  --sky: #f08a2c;
+  --sun: #ffd27a;
+  --mesa: #b3431a;
   --logo-bubble: #3b130a;
   --logo-name: #fff3df;
   --logo-hat: #8a3f00;
@@ -56,10 +69,28 @@
   --good: #45d468;
   --bad: #ff7a70;
   --bar: #4a332a;
+  --sky: #8f2f14;
+  --sun: #b3431a;
+  --mesa: #5e1f0f;
   --logo-bubble: #fff3df;
   --logo-name: #3b130a;
   --logo-hat: #e2701d;
   --logo-band: #3b130a;
+}
+
+/* The logo and tagline on the desert sky. */
+.on-sky {
+  --logo-bubble: #fff3df;
+  --logo-name: #3b130a;
+  --logo-hat: #3b130a;
+  --logo-band: #ffb84d;
+  --mute: #3b130a;
+}
+
+.dark .on-sky {
+  --logo-hat: #e2701d;
+  --logo-band: #3b130a;
+  --mute: #fff3df;
 }
 
 html {
