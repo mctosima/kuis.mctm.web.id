@@ -57,11 +57,13 @@ players who **understand**, not the fastest ones, and tells the teacher what the
 - The database is Supabase Postgres instead of SQLite, with automatic migrations: [06-technical.md](06-technical.md#database).
 - The first private release comes right after login instead of at the end: [07-phases.md](07-phases.md).
 - Deployment will be automatic after Martin approves each release: [06-technical.md](06-technical.md#deployment).
+- The ID number is called "Nomor ID" in the app instead of NIM, with a hint the host can change: [04-reports.md](04-reports.md#id-number).
+- Betting with a balance and power-ups are planned, both optional and off by default: [01-gameplay.md](01-gameplay.md#betting-with-a-balance).
 - Development rules, a backlog, and a changelog are in place. Khuizzz must stay adjustable: see [10-development.md](10-development.md).
 
 2026-12-22:
 
-- The student ID (NIM) field is optional and turned on by the teacher.
+- The student ID field is optional and turned on by the teacher.
 - Each game starts with an unscored warm-up question that the teacher can skip.
 - Revote scoring is a per-quiz setting.
 - Gameplay rules are never hard-coded. Hosts can configure them; see [09-configuration.md](09-configuration.md).

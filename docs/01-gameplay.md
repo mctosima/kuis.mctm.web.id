@@ -27,6 +27,34 @@ After choosing an answer, the player chooses how sure they are. Choosing the con
 - Speed gives no points unless the host turns on a speed bonus. Total answer time only breaks ties.
 - Totals may go negative. The projector shows only the top five, so nobody is embarrassed.
 
+## Betting with a balance
+
+Planned (K-026), off by default. It replaces the confidence step, so a player never answers two similar questions in a row. With both off, a question
+uses plain points.
+
+- Every player starts with the same balance. The balance **is** the score: a correct answer adds to it and a wrong answer takes from it.
+- After choosing an answer, the player picks one of the amounts set by the host, never more than their balance. Picking the amount locks the answer.
+- Late players start with the same balance. A player with too little left for the lowest amount gets a free bet by default: they can win but not lose.
+- Balances are points, never money, and the screens show no casino images: [brand](11-brand.md).
+- **Weak spot:** when a win and a loss are the same size, the best choice is the highest bet above a 50% chance and the lowest bet below it. Confidence
+  levels measure how sure players are more precisely, so they stay the default, and the settings screen explains this.
+
+To decide before building: how bets count when a question is discussed and voted on again, and which bets count as "sure" in the misconception map.
+
+## Power-ups
+
+Planned (K-027), off by default. The host chooses which ones are available and how many each player gets. First candidates:
+
+| Power-up | Effect | Limit |
+|---|---|---|
+| 50:50 | The server removes half of the options, rounded down, and only wrong ones: 4 become 2 | Only with 3 or more options, so it never gives the answer away |
+| Double | Doubles the points won and lost on this question | One power-up per question |
+| Shield | A wrong answer costs no points | Only when wrong answers cost points |
+
+- The player uses a power-up before locking the answer. The server decides the effect, and the report shows where one was used, because it changes
+  what an answer says about understanding.
+- Left out on purpose: effects that disturb other players, and extra time for one player, because the whole class shares one countdown.
+
 ## Discuss and revote
 
 1. The question closes. The correct answer and the answer distribution are **not** shown yet.

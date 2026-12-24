@@ -17,5 +17,12 @@ The **misconception map** sorts questions by how urgently they need to be explai
 - The settings used in the game are shown at the top of the report.
 - The warm-up question is excluded from scores and reports.
 
-**Student ID (NIM):** the teacher can turn on a NIM field at join time. It appears only in the report, never on the
-projector. Without it, nicknames are hard to match to a class list.
+## ID number
+
+Without an ID number, nicknames are hard to match to a class list. Planned (K-025):
+
+- The host can add a field for it when players join: off, optional, or required. It is separate from the name.
+- The app calls it "Nomor ID", not NIM, because not every audience is a university. A hint below the field says what to enter, by default
+  "Misalnya NIM atau nomor induk siswa". The host can change both.
+- It is text, not a number, so leading zeros and letters are kept.
+- It appears only in the report, never on the projector or on other players' phones.
