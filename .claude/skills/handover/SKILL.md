@@ -1,6 +1,6 @@
 ---
 name: handover
-description: Menutup bahasan saat ini di Kuis dengan rapi dan menyiapkan pesan siap tempel untuk melanjutkannya di sesi baru. Pakai saat Martin berkata "handover", "sesi baru", "lanjut di sesi lain", "pindah sesi", dan saat bahasan sudah menyimpang dari tujuan awal sesi lalu Martin setuju pindah.
+description: Menutup bahasan saat ini di Kuis dengan rapi, menyimpan pekerjaannya ke GitHub, dan menyiapkan pesan untuk melanjutkannya di sesi atau perangkat lain. Pakai saat Martin berkata "handover", "sesi baru", "lanjut di sesi lain", "pindah sesi", "pindah ke tablet", "pindah ke laptop", dan saat bahasan sudah menyimpang dari tujuan awal sesi lalu Martin setuju pindah.
 ---
 
 # Handover: Kuis
@@ -19,7 +19,9 @@ git status -sb && git branch -vv && git log --branches --not --remotes --oneline
 gh pr list --state open
 ```
 
-- Pekerjaan setengah jadi: commit di cabangnya, atau sebutkan dengan jelas apa yang belum selesai.
+- Pekerjaan setengah jadi: commit di cabangnya, lalu push cabang itu (bukan `main`, dan tanpa membuka PR), karena yang tidak ada di GitHub
+  tidak ikut pindah. Cek dulu tidak ada kunci atau data pribadi: repo ini publik.
+- Isi pesan commit terakhir dengan catatan serah terima: **Done**, **Next**, dan **Open questions**. `/mulai` membacanya di perangkat lain.
 - Matikan server yang dinyalakan sesi ini.
 
 ## 3. Simpan yang perlu diingat
@@ -29,7 +31,7 @@ gh pr list --state open
 
 ## 4. Beri pesan pembuka
 
-Satu blok kode per topik, dalam bahasa Indonesia, paling banyak sekitar 15 baris, berisi:
+Melanjutkan pekerjaan yang sama: cukup katakan "buka sesi baru dan ketik `/mulai`". Untuk topik baru, beri satu blok kode per topik, dalam bahasa Indonesia, paling banyak sekitar 15 baris, berisi:
 
 1. **Tujuan** sesi baru dalam satu kalimat, dengan nomor backlog bila ada.
 2. **Keadaan sekarang:** cabang, PR yang terbuka, apa yang sudah terbukti jalan.

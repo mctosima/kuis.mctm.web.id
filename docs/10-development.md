@@ -20,7 +20,7 @@ Approved by Martin on 2026-12-24. They apply to everyone who changes this repo, 
 | 3. Build | One small feature per pull request (PR). Split anything that can be used or reviewed on its own |
 | 4. Verify | Run `/verify`: automated tests, a full game with one teacher and several players, and a look at phone and laptop screens |
 | 5. PR | Only Martin opens and merges PRs. The agent gives the exact command, and Martin runs it with `!` |
-| 6. Checks | GitHub Actions must pass before a merge |
+| 6. Checks | GitHub Actions must pass before a merge. The `main` branch is protected, so GitHub enforces this |
 | 7. Release | Collect several merged PRs into one build and deploy. Release a single PR only for an urgent fix |
 
 **One topic per working session.** When a discussion with an AI agent drifts to another topic, the agent suggests a new session, records
@@ -36,6 +36,17 @@ A PR is ready when:
 - [ ] New behavior that someone may want to change is a setting, tested with a non-default value.
 - [ ] `docs/`, [`README.md`](../README.md), [`BACKLOG.md`](BACKLOG.md), and [`CHANGELOG.md`](CHANGELOG.md) match the change.
 - [ ] No keys, private addresses, or student data are included.
+
+## Switching between tablet and laptop
+
+- GitHub is the only source of truth. Work that is not pushed does not move with Martin.
+- Work on one branch in one place at a time.
+- Before leaving, run `/handover`: it saves unfinished work to its branch with a note about what is next.
+- After arriving, run `/mulai`: it reads GitHub and reports what is waiting, what is in progress, and what comes next.
+
+| Tablet | Laptop |
+|---|---|
+| Design, features, docs, reviewing and merging PRs, approving migrations and releases | Tests with real phones, server and Cloudflare settings, anything with passwords |
 
 ## Working in the cloud
 
@@ -56,9 +67,10 @@ Hooks do not run in Claude projects, so do not depend on them.
 
 | Skill | Use |
 |---|---|
+| `/mulai` | Start or continue on any device |
 | `/verify` | Prove that a change works, always before a PR |
 | `/kirim` | Take a change from commit to PR, merge, and release |
-| `/handover` | Move to a new session with a ready opening message |
+| `/handover` | Save the work to GitHub and move to another session or device |
 | `baseline-ui`, `fixing-accessibility`, `fixing-motion-performance`, `fixing-metadata` | UI rules from [ibelick/skills](https://github.com/ibelick/skills) (MIT). This project's own design direction wins when they conflict |
 
 ## Versions

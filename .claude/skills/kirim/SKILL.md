@@ -16,7 +16,7 @@ description: Mengantar perubahan Kuis dari commit sampai benar-benar tayang, lal
 | "merge" | Pastikan CI lolos, lalu beri Martin perintah `!` untuk merge, dengan `--merge` |
 
 Ada beberapa PR yang siap: gabungkan langkahnya dalam satu skrip di `.git/pr/` supaya Martin cukup menjalankan satu perintah `!`. Skrip itu
-hanya boleh menggabungkan PR yang CI-nya lolos, dan berhenti bila ada yang gagal.
+hanya boleh menggabungkan PR yang CI-nya lolos, dan berhenti bila ada yang gagal. GitHub menghapus cabangnya sendiri sesudah merge.
 
 Di cloud (Claude project atau web), siapkan cabangnya dan tulis teks PR di jawaban; Martin menekan **Create PR** dan merge di GitHub.
 
