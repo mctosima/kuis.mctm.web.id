@@ -2,7 +2,7 @@
 
 A live classroom quiz that measures understanding, not speed.
 
-**Status (2026-12-22):** the phase 1 prototype runs on the Mac and waits for Martin's test. Nothing has been changed on the VM, Cloudflare, or R2.
+**Status (2026-12-22):** the phase 1 prototype runs on the Mac and waits for Martin's test. Nothing is deployed yet; two empty R2 buckets are ready.
 
 **Language rule:** docs, code, identifiers, and commits are in English. Everything the user sees in the app is in Indonesian. The exact Indonesian labels are in [02-screens.md](02-screens.md#indonesian-ui-labels).
 
@@ -52,6 +52,7 @@ players who **understand**, not the fastest ones, and tells the teacher what the
 - The product will be called Khuizzz. The address and the repo keep `kuis.mctm.web.id`.
 - UI priorities are ranked, and the look becomes a Texas cowboy desert: [02-screens.md](02-screens.md#priorities).
 - Hosts log in with Google through the existing mctm.web.id setup. The admin is one account, set in `ADMIN_EMAIL`.
+- Deployment will be automatic after Martin approves each release: [06-technical.md](06-technical.md#deployment).
 - Development rules, a backlog, and a changelog are in place. Kuis must stay adjustable: see [10-development.md](10-development.md).
 
 2026-12-22:
