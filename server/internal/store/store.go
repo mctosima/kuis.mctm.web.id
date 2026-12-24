@@ -26,7 +26,12 @@ const (
 	writeTimeout = 3 * time.Second
 	firstPause   = 250 * time.Millisecond
 	longestPause = 4 * time.Second
+	// A connection that hangs while opening keeps its place in the pool until this ends.
+	connectTimeout = 4 * time.Second
 )
+
+// errOffline means that there was no connection, so no write is to blame.
+var errOffline = errors.New("no connection")
 
 // write is one statement. It may run twice when a connection breaks at the wrong
 // moment, so every statement must be safe to repeat.
@@ -69,6 +74,7 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 	}
 	cfg.MaxConns = writers + 1 // one for opening games
 	cfg.MinConns = 1
+	cfg.ConnConfig.ConnectTimeout = connectTimeout
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, err
@@ -188,9 +194,13 @@ func (s *Store) take() map[string][]write {
 // giveBack releases the lanes. What is left in them goes first next time. When
 // blame is set, the lanes that still have work go alone from now on, each after
 // its own pause, so the one that causes the trouble cannot hold up the others.
+// Without blame the database was unreachable, which also explains earlier failures.
 func (s *Store) giveBack(taken map[string][]write, blame bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !blame && anyLeft(taken) {
+		clear(s.failed)
+	}
 	for lane, left := range taken {
 		s.lanes[lane] = append(left, s.lanes[lane]...)
 		switch {
@@ -211,6 +221,15 @@ func (s *Store) giveBack(taken map[string][]write, blame bool) {
 	s.changed.Broadcast()
 }
 
+func anyLeft(taken map[string][]write) bool {
+	for _, left := range taken {
+		if len(left) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Store) release(lane string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -226,8 +245,7 @@ func (s *Store) work() {
 			return
 		}
 		err := s.save(taken)
-		var offline *pgconn.ConnectError
-		if !errors.As(err, &offline) {
+		if !errors.Is(err, errOffline) {
 			if err != nil {
 				log.Printf("database: %v; trying again", err)
 			}
@@ -286,7 +304,13 @@ func (s *Store) send(writes []write) error {
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, writeTimeout)
 	defer cancel()
-	if err := s.pool.SendBatch(ctx, batch).Close(); err != nil {
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errOffline, err)
+	}
+	err = conn.SendBatch(ctx, batch).Close()
+	conn.Release()
+	if err != nil {
 		return err
 	}
 	for _, w := range writes {

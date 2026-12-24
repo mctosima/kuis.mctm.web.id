@@ -3,7 +3,11 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"maps"
+	"net"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -224,6 +228,84 @@ func TestLostConnectionsAreRetried(t *testing.T) {
 		s.AddAnswer(id, game.AnswerRecord{PlayerID: "a", Item: item}, done)
 		arrives(t, saved, "an answer after a lost connection")
 	}
+	closeStore(t, s)
+}
+
+// relay passes connections on to the database until it is frozen. Then it still
+// accepts them but answers nothing, like a network that drops packets.
+type relay struct {
+	mu     sync.Mutex
+	frozen bool
+	open   []net.Conn
+}
+
+func (r *relay) freeze(on bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.frozen = on
+	for _, c := range r.open {
+		c.Close()
+	}
+	r.open = nil
+}
+
+func (r *relay) serve(l net.Listener, target string) {
+	for {
+		c, err := l.Accept()
+		if err != nil {
+			return
+		}
+		r.mu.Lock()
+		r.open = append(r.open, c)
+		if !r.frozen {
+			if db, err := net.Dial("tcp", target); err == nil {
+				r.open = append(r.open, db)
+				go func() { io.Copy(db, c); db.Close() }()
+				go func() { io.Copy(c, db); c.Close() }()
+			}
+		}
+		r.mu.Unlock()
+	}
+}
+
+func TestHangingNetworkBlamesNobody(t *testing.T) {
+	first, _ := testStore(t)
+	closeStore(t, first)
+	address, err := url.Parse(os.Getenv("TEST_DB_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	r := &relay{}
+	go r.serve(l, address.Host)
+	address.Host = l.Addr().String()
+	s, err := Open(t.Context(), address.String(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := newGame(t, s)
+	r.freeze(true)
+	var saved sync.WaitGroup
+	for i := range 30 {
+		p := fmt.Sprint("p", i)
+		s.AddPlayer(id, game.PlayerRecord{ID: p, TokenHash: []byte("t"), Name: p})
+		saved.Add(1)
+		s.AddAnswer(id, game.AnswerRecord{PlayerID: p}, saved.Done)
+	}
+	time.Sleep(writeTimeout + 500*time.Millisecond)
+	s.mu.Lock()
+	if len(s.failed) > 0 || len(s.lanes) != 30 {
+		t.Errorf("%d of %d lanes blamed for the network", len(s.failed), len(s.lanes))
+	}
+	s.mu.Unlock()
+	r.freeze(false)
+	all, done := signal()
+	go func() { saved.Wait(); done() }()
+	arrives(t, all, "every answer after the network came back")
 	closeStore(t, s)
 }
 
