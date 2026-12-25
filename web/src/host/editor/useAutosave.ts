@@ -14,7 +14,7 @@ export function useAutosave(auto: Autosave, content: string, blocked: boolean) {
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => auto.awake && auto.status.dirty && e.preventDefault();
     // A phone may never come back to a page in the background.
-    const hide = () => document.hidden && auto.hurry(true);
+    const hide = () => (document.hidden ? auto.hurry(true) : auto.shown());
     const online = () => auto.status.failures > 0 && auto.hurry(false);
     window.addEventListener('beforeunload', warn);
     window.addEventListener('pagehide', hide);

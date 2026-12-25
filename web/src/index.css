@@ -105,14 +105,17 @@ html {
 html:has([data-editor]) {
   scroll-padding-block: 6rem 7rem;
 }
+html:has(#undo) {
+  scroll-padding-bottom: 12rem;
+}
 
 /* The class reads this from the back row, so everything grows with the screen. */
 html.projector {
   font-size: clamp(14px, min(1.25vw, 2.2vh), 34px);
 }
-/* Nobody projects a phone, and there every button has to be big enough for a finger. */
+/* Nobody projects a phone, and there every button has to be big enough for a finger. A running game was laid out for the size above. */
 @media (width < 48rem) {
-  html.projector {
+  html.projector:not(:has([data-game])) {
     font-size: 16px;
   }
 }

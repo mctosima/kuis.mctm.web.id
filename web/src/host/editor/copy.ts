@@ -16,11 +16,14 @@ export interface Copy {
 /** The answer did not come, so the request may have worked. */
 export const isLost = ({ kind }: Problem) => ['offline', 'failed'].includes(kind);
 
+/** The server refuses the questions themselves, so they can never have been stored. */
+export const isContent = ({ kind }: Problem) => ['questions_invalid', 'question_limit', 'quiz_too_large', 'bad_request'].includes(kind);
+
 /** Returns a function that does it once, or again after it failed. */
 export function copier(call: Call): (title: string, content: string) => Promise<Copy> {
   /** The quizzes from before, while nobody knows whether the new one was made. */
   let before: Set<number> | null = null;
-  let made: { id: number; title: string; revision?: string; sent?: string } | null = null;
+  let made: { id: number; title: string; revision?: string; sent?: string; unsure?: boolean } | null = null;
 
   const make = async (title: string) => {
     const { quizzes, title_max } = await call<QuizList>('/api/quizzes');
@@ -53,7 +56,11 @@ export function copier(call: Call): (title: string, content: string) => Promise<
       return copy;
     } catch (p) {
       const problem = p as Problem;
-      if (made && !isLost(problem)) made.sent = undefined; // refused, so it is not stored
+      if (made?.sent !== undefined) {
+        if (isLost(problem)) made.unsure = true;
+        // Refused, so it is not stored, unless an earlier attempt without an answer did store it.
+        else if (!made.unsure || isContent(problem)) made.sent = made.unsure = undefined;
+      }
       if (made && ['quiz_not_found', 'quiz_changed'].includes(problem.kind)) {
         made = null; // the new quiz was deleted or used in another window
         if (again) return run(title, content);

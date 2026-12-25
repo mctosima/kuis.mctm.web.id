@@ -131,8 +131,8 @@ export function changeType(entry: Entry, type: string, rules: Rules): Entry {
   if (type === q.type) return entry;
   const kept = { options: q.options, correct: q.correct };
   // From a type that this server cannot play, the options are worth more than empty ones.
-  const fits = !rules.types[q.type] && type === offered[0] && q.options.length > 0;
-  return { ...entry, q: { ...q, type, ...(other ?? (fits ? kept : { options: startOptions(type, rules), correct: 0 })) }, other: kept };
+  const fits = !other && !rules.types[q.type] && type === offered[0] && q.options.length > 0;
+  return { ...entry, q: { ...q, type, ...(other ?? (fits ? kept : { options: startOptions(type, rules), correct: 0 })) }, other: fits ? undefined : kept };
 }
 
 /** Only untouched questions: they are not saved yet. */

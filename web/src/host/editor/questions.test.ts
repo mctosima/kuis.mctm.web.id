@@ -80,6 +80,9 @@ test('trying another type loses nothing', () => {
   const strange: Entry = { key: 1, q: { ...q(2), type: 'essay' } };
   assert.deepEqual(changeType(strange, 'multiple_choice', rules).q, q(2));
   assert.deepEqual(changeType(changeType(strange, 'true_false', rules), 'multiple_choice', rules).q, q(2));
+  const known = changeType(strange, 'multiple_choice', rules);
+  assert.deepEqual(changeType(known, 'true_false', rules).q.options, ['Benar', 'Salah'], 'not the three options of the unknown type');
+  assert.deepEqual(changeType(changeType(known, 'true_false', rules), 'multiple_choice', rules).q, q(2));
 });
 
 test('a wrong setting stays marked until it is gone, wherever the question goes', () => {

@@ -3,7 +3,8 @@
 //   PW=<folder playwright-core> node main-editor.mjs [--out DIR] [--tanpa-kontrak]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: buat kuis lalu menulis, simpan otomatis dan jedanya, urungkan, urutan, jawaban benar yang dihapus, kuis diubah atau dihapus di jendela
 // lain, simpan sebagai kuis baru, putus koneksi, sesi habis, jawaban server hilang, tombol kembali HP, ukuran tombol, dan jawaban benar tidak
-// tersimpan di browser atau diminta di luar editor. Galat server yang sulit dibuat sungguhan (401, 413, 503) ditirukan di jaringan.
+// tersimpan di browser atau diminta di luar editor, dua jari di pegangan geser, kuis yang sedang berjalan tidak diambil alih, tombol kembali setelah keluar
+// akun, dan pemberitahuan "Kembalikan" yang tidak menutupi apa pun. Galat server yang sulit dibuat sungguhan (401, 413, 503) ditirukan di jaringan.
 // --tanpa-kontrak melewati pemeriksaan bertanda [kontrak], yang butuh "unfinished", "issues", dan "quiz_unfinished" dari server.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -220,6 +221,216 @@ await run('Pindah aplikasi di HP langsung menyimpan', async () => {
   await t.page.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
   await sleep(400);
   is('saved at once', (await stored(id))[0].explanation, 'Sebelum pindah');
+  await t.page.close();
+});
+
+await run('Pindah aplikasi saat masih menyimpan', async () => {
+  const id = await newQuiz('Sembunyi lagi', complete), t = await screen(id);
+  const hidden = (value) => t.page.evaluate((v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, value);
+  t.answer = { wait: 1500 };
+  await t.page.locator('#q-explanation').fill('Satu');
+  while (!t.puts.length) await sleep(50);
+  await t.page.locator('#q-explanation').fill('Satu dua');
+  await hidden(true);
+  t.answer = null;
+  await sleep(2100);
+  is('the newer text follows at once', [t.puts.length, (await stored(id))[0].explanation], [2, 'Satu dua']);
+  await hidden(false);
+  await t.page.locator('#q-explanation').fill('Satu dua tiga');
+  await sleep(700);
+  is('in view again, saving waits for a pause as usual', t.puts.length, 2);
+  await t.saved();
+  await t.page.close();
+});
+
+await run('Dua jari di pegangan geser', async () => {
+  const id = await newQuiz('Dua jari', complete), t = await screen(id);
+  /** Sentuhan tiruan: [jenis, pointerId, baris]. */
+  const touch = (...steps) => t.page.evaluate(async (all) => {
+    for (const [type, pointerId, row] of all) {
+      const grip = document.querySelectorAll('ol > li > span[aria-hidden]')[row], r = grip.getBoundingClientRect();
+      const up = type === 'pointerup' || type === 'pointercancel';
+      (type === 'pointerdown' ? grip : window).dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId, buttons: up ? 0 : 1, clientX: r.x + 5, clientY: r.y + r.height - 3 }));
+      await new Promise((go) => setTimeout(go, 50));
+    }
+  }, steps);
+  const order = async () => (await t.rows()).map((text) => complete.findIndex((x) => x.text === text));
+  await touch(['pointerdown', 11, 0], ['pointerdown', 12, 3], ['pointermove', 12, 4], ['pointerup', 12, 4]);
+  is('the second finger moves nothing', await order(), [0, 1, 2, 3, 4]);
+  await touch(['pointermove', 11, 1], ['pointerup', 11, 1]);
+  is('the first one still does', await order(), [1, 0, 2, 3, 4]);
+  await touch(['pointermove', 13, 4], ['pointerup', 13, 4]);
+  is('nothing is left behind', await order(), [1, 0, 2, 3, 4]);
+  await touch(['pointerdown', 14, 0], ['pointermove', 14, 2], ['pointercancel', 14, 2], ['pointermove', 14, 3], ['pointerup', 14, 3]);
+  is('a cancelled touch moves nothing', await order(), [1, 0, 2, 3, 4]);
+  await t.page.close();
+});
+
+await run('Tinggi kolom tanpa field-sizing', async () => {
+  const long = 'Kata yang cukup panjang untuk beberapa baris. '.repeat(8).trim();
+  const id = await newQuiz('Tinggi', [q(long, [long.slice(0, 290), 'b'], 1, { explanation: long })]), t = await screen(null);
+  await t.page.addInitScript(() => {
+    const real = CSS.supports.bind(CSS);
+    CSS.supports = (...all) => all[0] !== 'field-sizing' && real(...all);
+    document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>textarea{field-sizing:fixed!important}</style>'));
+  });
+  await t.open(`/host?edit=${id}`);
+  await t.see('Soal 1 dari 1');
+  const heights = () => t.page.locator('textarea').evaluateAll((all) => all.map((e) => [e.clientHeight, e.scrollHeight]));
+  const whole = async () => (await heights()).filter(([shown, needed]) => needed > shown + 1);
+  await sleep(300);
+  const wide = (await heights())[0][0];
+  is('all text is visible', [await whole(), wide > 100], [[], true]);
+  await t.page.setViewportSize({ width: 780, height: 860 });
+  await sleep(300);
+  is('also after the page becomes narrower', [await whole(), (await heights())[0][0] > wide], [[], true]);
+  await t.page.locator('#q-text').fill('Pendek');
+  is('and it shrinks again', (await heights())[0][0] < 60);
+  await t.saved();
+  await t.page.close();
+});
+
+await run('Jalan keluar yang tidak dijawab server', async () => {
+  const id = await newQuiz('Diam', complete), t = await screen(null);
+  // Batas 30 detik dipercepat menjadi 1 detik.
+  await t.page.addInitScript(() => { const real = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => real(ms / 30); });
+  await t.open(`/host?edit=${id}`);
+  await send('PUT', `/api/quizzes/${id}/questions`, { revision: (await send('GET', `/api/quizzes/${id}/questions`)).revision, questions: complete.slice(1) });
+  t.expected = true;
+  await t.page.locator('#q-explanation').fill('Tulisanku');
+  await t.see('Kuis ini sudah diubah di jendela lain.', 9000);
+  let silent = true;
+  await t.page.route('**/api/quizzes{,/*/questions}', (route) => (silent ? undefined : route.fallback()));
+  await t.click('Simpan sebagai kuis baru');
+  await t.page.getByText(/Server Khuizzz tidak menjawab/).waitFor({ timeout: 4000 });
+  is('saving as a new quiz gives up after a while', await t.button('Simpan sebagai kuis baru').isVisible());
+  await t.click('Buka versi terbaru');
+  await t.click('Buang perubahanku');
+  await t.see('Membuka…');
+  await t.page.getByText(/Server Khuizzz tidak menjawab/).waitFor({ timeout: 4000 });
+  is('opening the newest version too, and nothing typed is lost', [await t.button('Buka versi terbaru').isVisible(), await t.value('q-explanation')], [true, 'Tulisanku']);
+  silent = false;
+  await t.click('Buka versi terbaru');
+  await t.click('Buang perubahanku');
+  await t.see('Ini versi terbaru dari jendela lain.');
+  await t.page.close();
+});
+
+await run('Pemberitahuan Kembalikan tidak menutupi apa pun', async () => {
+  const text = 'Apa penyebab utama terjadinya siang dan malam di Bumi?';
+  const many = (n) => Array.from({ length: n }, (_, i) => q(`${text} (${i + 1})`, ['Revolusi Bumi', 'Rotasi Bumi', 'Gerak Bulan', 'Kemiringan sumbu'], 2, { explanation: 'Bumi berputar pada porosnya.' }));
+  /** Yang bisa ditekan atau ditulisi di balik pemberitahuan. */
+  const covered = (page, where) => page.evaluate((within) => {
+    const u = document.querySelector('[data-undo]').getBoundingClientRect();
+    return [...document.querySelectorAll(within)].flatMap((e) => [...e.querySelectorAll('button, a, textarea, label, span[title]')]).filter((e) => e.checkVisibility() && !e.closest('[data-undo]')).filter((e) => {
+      const r = e.getBoundingClientRect();
+      return Math.min(r.right, u.right) - Math.max(r.left, u.left) > 1 && Math.min(r.bottom, u.bottom) - Math.max(r.top, u.top) > 1;
+    }).map((e) => e.getAttribute('aria-label') ?? (e.textContent || e.id));
+  }, where);
+  const scroll = async (page, to) => { await page.evaluate((y) => window.scrollTo(0, y), to); await sleep(80); };
+  for (const [width, height] of [[1024, 768], [820, 1180], [768, 1024], [1280, 860], [390, 844]]) for (const n of [2, 6, 12]) {
+    const t = await screen(null), phone = width < 768, found = {};
+    await t.page.setViewportSize({ width, height });
+    await t.open(`/host?edit=${await newQuiz(`${n} soal`, many(n))}`);
+    await t.page.locator('ol button').nth(1).click();
+    await t.click('Hapus soal ini');
+    await sleep(80);
+    if (n === 6) await t.shot(`kembalikan-${width}`);
+    if (!phone) for (const to of [0, 200, 1e6]) { await scroll(t.page, to); found[`list ${to}`] = await covered(t.page, 'nav'); }
+    await scroll(t.page, 1e6);
+    found.question = await covered(t.page, 'main');
+    const text = await t.page.locator('[data-undo] p').evaluate((e) => e.getBoundingClientRect().height);
+    if (phone) {
+      await t.click('Semua soal');
+      await scroll(t.page, 1e6);
+      found.list = await covered(t.page, 'main');
+    }
+    is(`${width}x${height}, ${n} questions: nothing stays covered`, Object.entries(found).filter(([, all]) => all.length), []);
+    is('and its text takes two lines at most', text <= 49);
+    await t.page.close();
+  }
+  // Pesan terpanjang, di kolom tersempit.
+  for (const width of [768, 390]) {
+    const t = await screen(null), full = await newQuiz('Penuh', [q(text, Array.from({ length: 6 }, (_, i) => `Pilihan jawaban yang panjangnya lebih dari empat puluh ${i}`), 1)]);
+    await t.page.setViewportSize({ width, height: 844 });
+    await t.open(`/host?edit=${full}`);
+    if (width === 390) await t.page.locator('ol button').first().click();
+    await t.click('Hapus pilihan A');
+    await t.click('Tambah pilihan');
+    await t.see('kurangi satu pilihan dulu');
+    await scroll(t.page, 1e6);
+    is(`${width}: the longest notice covers nothing either`, await covered(t.page, 'main'), []);
+    await t.saved();
+    await t.page.close();
+  }
+  // Soal terakhir dihapus: tidak ada daftar lagi.
+  const t = await screen(await newQuiz('Satu', many(1)));
+  await t.click('Hapus soal ini');
+  await t.see('Kuis ini belum punya soal.');
+  is('without questions it is still there', [await t.focus(), await covered(t.page, 'main')], ['undo', []]);
+  await t.click('Kembalikan');
+  is('and works', (await t.rows()).length, 1);
+  await t.saved();
+  await t.page.close();
+});
+
+await run('Kuis yang sedang berjalan tidak diambil alih', async () => {
+  const id = await newQuiz('Berjalan', complete), game = await screen(null, 'phone');
+  await game.open(`/host?kuis=${id}`);
+  const size = () => game.page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+  is('on a phone, the start page has buttons for fingers', await size(), '16px');
+  await game.click('Buka ruang tunggu');
+  const running = game.button('Tutup ruang');
+  await running.waitFor();
+  is('and a running game keeps its own size', await size(), '14px');
+  await game.shot('hp-ruang');
+
+  const t = await screen(id, 'phone'), link = t.page.getByRole('link', { name: 'Lanjutkan kuis yang berjalan' });
+  await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+  await link.waitFor();
+  await sleep(500);
+  is('the list opens beside it', [await t.page.getByRole('heading', { name: 'Kuis saya' }).isVisible(), await running.isVisible()], [true, true]);
+  await t.shot('kuis-saya-berjalan');
+  await t.open('/masuk'); // seperti sesudah masuk dengan Google
+  await link.waitFor();
+  await sleep(500);
+  is('also after logging in', [new URL(t.page.url()).search, await running.isVisible()], ['?daftar', true]);
+  await game.page.reload();
+  await running.waitFor();
+  is('a reload goes on with the game', await size(), '14px');
+  await link.click();
+  await t.button('Tutup ruang').waitFor();
+  is('the link goes on with it here', await game.has('dibuka di'), true);
+  await t.click('Tutup ruang');
+  await t.page.getByRole('dialog').or(t.page.getByRole('alertdialog')).getByRole('button', { name: 'Tutup ruang' }).click();
+  await t.page.getByRole('heading', { name: 'Kuis saya' }).waitFor();
+  await t.open('/host?daftar');
+  await t.page.getByRole('heading', { name: 'Kuis saya' }).waitFor();
+  is('no link without a game', await link.count(), 0);
+  await t.page.close();
+  await game.page.close();
+});
+
+await run('Tombol kembali setelah keluar akun', async () => {
+  const id = await newQuiz('Keluar', complete), t = await screen(null);
+  let user = { email: 'a@example.com', name: 'A', role: 'host' };
+  await t.page.route('**/api/me', async (route) => { await sleep(300); return route.fulfill({ json: user ? { login: true, user, may_host: true } : { login: true } }); });
+  await t.open(`/host?edit=${id}`);
+  await t.see('Soal 1 dari 5');
+  // Halaman yang disimpan utuh oleh browser: peristiwanya ditirukan, karena Playwright mematikan penyimpanan itu.
+  const event = (name) => t.page.evaluate((n) => void window.dispatchEvent(new PageTransitionEvent(n, { persisted: true })), name);
+  const seen = () => t.page.locator('#q-text').isVisible();
+  await event('pagehide');
+  await event('pageshow');
+  is('hidden until the server has answered', await seen(), false);
+  await sleep(500);
+  is('still logged in: as it was left', [await seen(), await t.value('q-text')], [true, complete[0].text]);
+  user = null;
+  await event('pagehide');
+  await event('pageshow');
+  is('logged out: hidden', await seen(), false);
+  await t.see('Masuk dengan Google');
+  is('and gone', await t.page.locator('textarea').count(), 0);
   await t.page.close();
 });
 

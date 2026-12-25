@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Check, CircleAlert, PencilLine, Plus, Trash2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, type TextareaHTMLAttributes, useLayoutEffect, useRef } from 'react';
 import { cn, Letter } from '../../shared';
 import { id as words } from '../../strings';
 import { HostButton } from '../HostButton';
@@ -17,6 +17,34 @@ const placed = [
 const kind =
   'flex min-h-11 cursor-pointer items-center rounded-lg px-4 has-checked:bg-ground has-checked:font-semibold has-checked:text-ember dark:has-checked:bg-accent dark:has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent';
 const field = 'block w-full resize-none rounded-xl field-sizing-content placeholder:text-mute placeholder:opacity-100';
+
+const grows = CSS.supports('field-sizing', 'content');
+
+/** As high as its text, also in browsers that cannot do that by themselves. */
+function Area(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const fit = () => {
+    const area = ref.current!;
+    const y = scrollY;
+    area.style.height = 'auto';
+    area.style.height = `${area.scrollHeight}px`;
+    if (scrollY !== y) scrollTo(scrollX, y); // the page was shorter for a moment
+  };
+  useLayoutEffect(() => {
+    if (!grows) fit();
+  }, [props.value]);
+  useLayoutEffect(() => {
+    if (grows) return;
+    let width = 0;
+    const watch = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width !== width) fit();
+      width = contentRect.width;
+    });
+    watch.observe(ref.current!);
+    return () => watch.disconnect();
+  }, []);
+  return <textarea ref={ref} {...props} />;
+}
 
 /** Two looks: something is still missing, or this can never be saved. Each has its own icon and words. */
 export function Note({ id, blocked, children }: { id?: string; blocked?: boolean; children: ReactNode }) {
@@ -76,7 +104,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
 
   const input = (i: number, option: string, issue: ReturnType<typeof find>) => (
     <div className="min-w-0 flex-1">
-      <textarea
+      <Area
         id={`q-option-${i + 1}`}
         name={`q-option-${i + 1}`}
         rows={1}
@@ -155,7 +183,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
         </div>
       )}
 
-      <textarea
+      <Area
         id="q-text"
         name="q-text"
         rows={1}
@@ -234,7 +262,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
       <label htmlFor="q-explanation" className="mt-8 block font-semibold">
         {t.explanation} <span className="font-normal text-mute">{t.explanationNote}</span>
       </label>
-      <textarea
+      <Area
         id="q-explanation"
         name="q-explanation"
         rows={2}

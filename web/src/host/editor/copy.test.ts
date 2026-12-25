@@ -65,3 +65,17 @@ test('a new quiz that was used or deleted in another window is left alone', asyn
     assert.equal(quizzes.find((q) => q.id === made.id)?.content, '["a"]');
   }
 });
+test('stored without an answer, then logged out: what is typed meanwhile makes no second copy', async () => {
+  const { copy, quizzes } = setup([undefined, undefined, undefined, 'lost', 'login_required']);
+  await assert.rejects(copy('Graf', '["a"]'));
+  await assert.rejects(copy('Graf', '["ab"]'), kind('login_required'));
+  const made = await copy('Graf', '["abc"]');
+  assert.deepEqual([quizzes.length, made.content, quizzes[1].content], [2, '["a"]', '["a"]'], 'the editor saves the rest');
+});
+test('questions that the server refuses are not repeated, also after a lost answer', async () => {
+  const { copy, quizzes } = setup([undefined, undefined, undefined, 'offline', 'questions_invalid']);
+  await assert.rejects(copy('Graf', '["buruk"]'));
+  await assert.rejects(copy('Graf', '["buruk"]'), kind('questions_invalid'));
+  assert.equal((await copy('Graf', '["baik"]')).content, '["baik"]');
+  assert.equal(quizzes.length, 2);
+});

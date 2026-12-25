@@ -151,6 +151,53 @@ scene('leaving the page does not wait', async ({ auto, server, type, wait, settl
   await wait(100);
   assert.deepEqual([server.stored, auto.status.dirty], ['abcde', false]);
 });
+scene('hidden during a save: the newer text goes as soon as the answer is there', async ({ auto, server, type, settle, wait }) => {
+  server.hold = true;
+  type('ab');
+  auto.hurry(false);
+  await settle();
+  type('abc');
+  auto.hurry(true);
+  server.hold = false;
+  server.release();
+  await settle();
+  assert.deepEqual([server.sent, server.closing, server.stored], [['ab', 'abc'], [false, true], 'abc']);
+  auto.shown();
+  type('abcd');
+  await settle();
+  assert.equal(server.sent.length, 2, 'in view again, the usual pauses are back');
+  await wait(6_000);
+  assert.deepEqual([server.closing.at(-1), server.stored], [false, 'abcd']);
+});
+scene('hidden after a lost answer: the old text is repeated and the newer one follows at once', async ({ auto, server, type, settle, wait }) => {
+  server.mood = 'answer lost';
+  type('ab');
+  await wait(2_000);
+  type('abc');
+  server.mood = 'ok';
+  auto.hurry(true);
+  await settle();
+  assert.deepEqual([server.sent, server.closing, auto.status.dirty], [['ab', 'ab', 'abc'], [false, true, true], false]);
+});
+scene('hidden without a connection: no storm of attempts', async ({ auto, server, type, settle }) => {
+  server.mood = 'never arrives';
+  type('ab');
+  auto.hurry(true);
+  await settle();
+  assert.equal(server.sent.length, 1);
+});
+scene('leaving without saving also stops what would follow a running save', async ({ auto, server, type, settle }) => {
+  server.hold = true;
+  type('ab');
+  auto.hurry(true);
+  await settle();
+  type('abc');
+  auto.sleep(false);
+  server.hold = false;
+  server.release();
+  await settle();
+  assert.deepEqual(server.sent, ['ab']);
+});
 scene('leaving without saving sends nothing more', async ({ auto, server, type, wait }) => {
   type('ab');
   auto.sleep(false);

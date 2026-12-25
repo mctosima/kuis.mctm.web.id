@@ -5,10 +5,10 @@ import { Desert } from '../../Desert';
 import { cn } from '../../shared';
 import { id } from '../../strings';
 import type { QuizContent } from '../../types';
-import { HostButton } from '../HostButton';
+import { HostButton, listAddress } from '../HostButton';
 import { Confirm, Modal } from '../Modal';
 import { type Answer, Autosave } from './autosave.ts';
-import { copier, isLost } from './copy.ts';
+import { copier, isContent, isLost } from './copy.ts';
 import { QuestionForm } from './QuestionForm';
 import { QuestionList } from './QuestionList';
 import { changeType, content, emptyQuestion, type Entry, inQuestion, isDraft, move, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules } from './questions.ts';
@@ -28,25 +28,24 @@ const entries = ({ questions, issues }: QuizContent): Entry[] =>
     return { key: ++lastKey, q, reported: { q, issues: inQuestion(issues, i + 1) } };
   });
 
-/** Trying again helps only after the quiz itself has changed. */
-const refusedContent = ['questions_invalid', 'question_limit', 'quiz_too_large', 'bad_request'];
 /** Trying again helps only after the host has done something. */
 const refusedHost = ['quiz_changed', 'quiz_not_found', 'login_required', 'not_host', 'not_teacher'];
 
 /** A browser lets only small requests outlive their page: 64 KB together. */
 const outlives = (body: string) => new Blob([body]).size < 60_000;
 
+/** A dead connection must not look like a slow server forever. */
+const inTime = <T,>(path: string, method?: 'GET' | 'POST' | 'PUT', body?: object, keepalive?: boolean) =>
+  call<T>(path, method, body, { keepalive, signal: AbortSignal.timeout(30_000) });
+
 async function put(quiz: number, sent: string, revision: string, closing: boolean, onIssues: (problem: Problem) => void): Promise<Answer> {
   try {
-    const answer = await call<{ revision: string }>(path(quiz), 'PUT', { revision, questions: JSON.parse(sent) }, {
-      keepalive: closing && outlives(sent),
-      signal: AbortSignal.timeout(30_000), // a dead connection must not look like a slow save forever
-    });
+    const answer = await inTime<{ revision: string }>(path(quiz), 'PUT', { revision, questions: JSON.parse(sent) }, closing && outlives(sent));
     return { kind: 'saved', revision: answer.revision };
   } catch (p) {
     const problem = p as Problem;
     if (problem.kind === 'questions_invalid') onIssues(problem);
-    if (refusedContent.includes(problem.kind)) return { kind: 'refused', reason: problem.kind, edit: true };
+    if (isContent(problem)) return { kind: 'refused', reason: problem.kind, edit: true };
     if (refusedHost.includes(problem.kind)) return { kind: 'refused', reason: problem.kind };
     return { kind: 'lost', reason: isLost(problem) ? problem.kind : 'failed' };
   }
@@ -78,7 +77,7 @@ export default function Editor({ quiz }: { quiz: string }) {
     <div className="relative isolate min-h-dvh bg-sky">
       <Scene />
       <header className="sky-ink mx-auto flex min-h-16 max-w-[76rem] items-center px-4 md:px-6">
-        <a href="/host" className={cn(link, '-ml-1.5 hover:underline')}>
+        <a href={listAddress} className={cn(link, '-ml-1.5 hover:underline')}>
           <ChevronLeft aria-hidden className="size-6 shrink-0" /> {t.back}
         </a>
       </header>
@@ -106,10 +105,10 @@ export default function Editor({ quiz }: { quiz: string }) {
 
 const link = 'inline-flex min-h-11 items-center gap-1 rounded-lg pr-2 text-lg font-semibold whitespace-nowrap text-accent';
 
-/** Beside the board it stays in view. On a phone it ends the page, so that no text comes to stand in front of a cactus. */
-const Scene = () => (
+/** Beside the board it stays in view. On a phone it ends the page, so that no text comes to stand in front of a cactus. list: only bits of the cacti would show between its boards. */
+const Scene = ({ list }: { list?: boolean }) => (
   <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-72 overflow-hidden md:fixed md:inset-0 md:h-auto flat:hidden">
-    <Desert sun={420} className="absolute inset-x-0 bottom-0 h-36 w-full md:h-[30vh]" />
+    <Desert sun={420} className={cn('absolute inset-x-0 bottom-0 h-36 w-full md:h-[30vh]', list && 'md:[&_.stroke-cactus]:hidden')} />
   </div>
 );
 
@@ -134,7 +133,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState<'copy' | 'newest' | null>(null);
   const [failed, setFailed] = useState<{ way: 'copy' | 'newest'; problem: Problem } | null>(null);
-  const [copy] = useState(() => copier(call));
+  const [copy] = useState(() => copier(inTime));
   const box = useRef<HTMLDivElement>(null);
 
   const index = list.findIndex((e) => e.key === open);
@@ -178,7 +177,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
 
   const leaveNow = useCallback(() => {
     auto.sleep(false); // also when the host leaves the last change behind
-    location.assign('/host');
+    location.assign(listAddress);
   }, [auto]);
   // The last change is saved before the page is left.
   useEffect(() => {
@@ -305,7 +304,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     });
   const openNewest = () =>
     wayOut('newest', async () => {
-      const newest = await call<QuizContent>(path(target.current));
+      const newest = await inTime<QuizContent>(path(target.current));
       const next = entries(newest);
       setRules(newest);
       setTitle(newest.title);
@@ -337,10 +336,25 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       <p className="py-2 text-mute">{t.fullQuiz(rules.limits.questions)}</p>
     );
 
+  const notice = last && (
+    <Undo beside={list.length > 0} name={last.name} full={full} onUndo={undo}>
+      <HostButton
+        aria-label={t.undoClose}
+        onClick={() => {
+          setRemoved([]);
+          later('q-title', `row-${open}`, 'first');
+        }}
+        className="size-11 shrink-0 px-0!"
+      >
+        <X aria-hidden className="size-5" />
+      </HostButton>
+    </Undo>
+  );
+
   return (
     // Clipped, or the post of the signpost would make the page longer than its sky.
     <div data-editor data-scroll className="relative isolate min-h-dvh overflow-clip bg-sky">
-      <Scene />
+      <Scene list={list.length > 0} />
       <header className="sky-ink sticky top-0 z-20 bg-sky pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex min-h-16 max-w-[76rem] items-center justify-between gap-3 px-4 md:px-6">
           {inside && (
@@ -349,7 +363,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
             </button>
           )}
           <a
-            href="/host"
+            href={listAddress}
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey) return; // opens beside this page
               e.preventDefault();
@@ -393,6 +407,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
           <HostButton primary id="first" onClick={add} className="mt-8 min-h-14 px-8 text-xl">
             {t.writeFirst}
           </HostButton>
+          {notice}
         </main>
       ) : (
         <main className="mx-auto max-w-[76rem] md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-6 md:px-6 md:pt-6 lg:gap-8 xl:grid-cols-[19rem_minmax(0,1fr)]">
@@ -418,8 +433,8 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
           </nav>
 
           {entry && (
-            <div className={cn('min-w-0', !inside && 'max-md:hidden')}>
-              <section aria-labelledby="q-title" className="border-ground bg-surface px-4 pb-32 max-md:min-h-[85dvh] max-md:rounded-t-3xl max-md:border-t-8 max-md:pt-4 md:rounded-3xl md:border-8 md:p-6 lg:p-8">
+            <div className={cn('min-w-0 md:col-start-2 md:row-start-1', !inside && 'max-md:hidden')}>
+              <section aria-labelledby="q-title" className={cn('border-ground bg-surface px-4 max-md:min-h-[85dvh] max-md:rounded-t-3xl max-md:border-t-8 max-md:pt-4 md:rounded-3xl md:border-8 md:p-6 lg:p-8', last ? 'pb-60' : 'pb-32')}>
                 <div onBlur={() => auto.leave()}>
                   <QuestionForm
                     key={entry.key}
@@ -456,29 +471,15 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
                   </div>
                 </div>
               </section>
-              {/* The posts of the billboard. */}
-              <div aria-hidden className="flex h-44 justify-between px-[14%] max-md:hidden">
+              {/* The posts of the billboard. The undo notice ends in front of them, so all of the question can be scrolled free. */}
+              <div aria-hidden className={cn('flex justify-between px-[14%] max-md:hidden', last ? 'h-60' : 'h-44')}>
                 <div className="w-6 bg-cactus" />
                 <div className="w-6 bg-cactus" />
               </div>
             </div>
           )}
+          {notice}
         </main>
-      )}
-
-      {last && (
-        <Undo name={last.name} full={full} onUndo={undo}>
-          <HostButton
-            aria-label={t.undoClose}
-            onClick={() => {
-              setRemoved([]);
-              later('q-title', `row-${open}`, 'first');
-            }}
-            className="size-11 shrink-0 px-0!"
-          >
-            <X aria-hidden className="size-5" />
-          </HostButton>
-        </Undo>
       )}
 
       {asking && <Confirm title={t.newestTitle} body={t.newestBody} action={t.newestAction} onClose={() => setAsking(false)} onConfirm={openNewest} />}
@@ -500,19 +501,21 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   );
 }
 
-/** What was deleted last, with the way to bring it back. */
-function Undo({ name, full, onUndo, children }: { name: string; full: string | null; onUndo: () => void; children: ReactNode }) {
+/** What was deleted last, with the way to bring it back. Beside the list it stays in the column of the question, so it never covers the list. */
+function Undo({ beside, name, full, onUndo, children }: { beside: boolean; name: string; full: string | null; onUndo: () => void; children: ReactNode }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <div className="night pointer-events-auto flex max-w-full items-center gap-1 rounded-2xl bg-cactus py-1.5 pr-1.5 pl-5 shadow-xl ring-1 ring-line">
-        <p role="status" className="min-w-0 pr-2 break-words">
+    <div className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]', beside && 'md:sticky md:col-start-2 md:row-start-1 md:self-end')}>
+      <div data-undo className="night pointer-events-auto max-w-full rounded-2xl bg-cactus py-1.5 pr-1.5 pl-5 shadow-xl ring-1 ring-line max-lg:pt-3 lg:flex lg:items-center lg:gap-1">
+        <p role="status" className="min-w-0 pr-3.5 break-words lg:pr-2">
           {name}
           {full && ` ${full}`}
         </p>
-        <HostButton id="undo" aria-disabled={full !== null} onClick={onUndo} className="px-3! text-accent">
-          <Undo2 aria-hidden className="size-5" /> {t.undo}
-        </HostButton>
-        {children}
+        <div className="flex shrink-0 items-center justify-between gap-1 max-lg:-ml-3">
+          <HostButton id="undo" aria-disabled={full !== null} onClick={onUndo} className="px-3! text-accent">
+            <Undo2 aria-hidden className="size-5" /> {t.undo}
+          </HostButton>
+          {children}
+        </div>
       </div>
     </div>
   );

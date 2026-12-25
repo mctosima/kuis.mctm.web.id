@@ -73,6 +73,8 @@ export class Autosave {
   #failures = 0;
   #reason: string | null = null;
   #left = false;
+  /** The page may be gone soon, so nothing waits for a timer. */
+  #closing = false;
   #lastEdit = 0;
   #firstEdit = 0;
   #lastStart = NEVER;
@@ -125,7 +127,7 @@ export class Autosave {
       },
       now,
     );
-    if (wait !== null) this.#timer = setTimeout(() => void this.#save(false), wait);
+    if (wait !== null) this.#timer = setTimeout(() => void this.#save(this.#closing), wait);
   }
 
   async #save(closing: boolean) {
@@ -158,6 +160,7 @@ export class Autosave {
         if (!answer.edit || this.#content === sent) this.#stop = answer;
       }
     }
+    if (this.#closing && !this.#failures && !this.#stop && !this.#blocked && this.#look().dirty) return void this.#save(true);
     this.#update();
   }
 
@@ -182,10 +185,17 @@ export class Autosave {
 
   /** The page may be gone soon, so no waiting, not even after a failure. */
   hurry(closing: boolean) {
-    if (this.#asleep || !this.#status.dirty || this.#stop || this.#blocked) return;
+    if (this.#asleep) return;
+    this.#closing ||= closing;
+    if (!this.#status.dirty || this.#stop || this.#blocked) return;
     if (!this.#saving) return void this.#save(closing);
     this.#left = true; // right after the one that is on its way
     this.#lastStart = NEVER;
+  }
+
+  /** The page is in view again. */
+  shown() {
+    this.#closing = false;
   }
 
   /** The host asks for it, or says that what stopped it is solved. */
@@ -210,12 +220,13 @@ export class Autosave {
   }
 
   wake() {
-    this.#asleep = false;
+    this.#asleep = this.#closing = false;
     this.#update();
   }
   /** The editor is gone from the page. */
   sleep(save: boolean) {
     if (save) this.hurry(true);
+    else this.#closing = false;
     this.#asleep = true;
     clearTimeout(this.#timer);
   }

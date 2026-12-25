@@ -34,7 +34,10 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 ### Fixed
 
-- On phones, the buttons of the teacher's pages are big enough for a finger (K-075).
+- On phones, the buttons of the teacher's pages outside a running game are big enough for a finger (K-075).
+- "Kuis saya" can be opened in a second window without taking over the game on the projector. It then offers "Lanjutkan kuis yang berjalan" (K-075).
+- After logging out, the browser's back button no longer shows the page that was open before (K-075).
+- A quiz file with a text that is too long is refused by the server too, not only by the start page (K-075).
 - In a release, the waiting room no longer asks for the same Wi-Fi, and a lost connection no longer mentions the Terminal window (K-040).
 - Closing a dialog returns keyboard focus to the button that opened it (K-014).
 - When the question is hidden on phones, the answer letters are large again (K-072).

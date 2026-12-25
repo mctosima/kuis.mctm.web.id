@@ -15,7 +15,8 @@ type Dialog = TitleAsk | { kind: 'delete'; quiz: QuizEntry };
 
 const describe = ({ kind }: Problem) => t.problems[kind] ?? offlineText;
 
-export function QuizList() {
+/** running: this browser has a game that can go on. */
+export function QuizList({ running }: { running: boolean }) {
   const [list, setList] = useState<List | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -73,6 +74,11 @@ export function QuizList() {
           </HostButton>
         )}
       </div>
+      {running && (
+        <HostLink href="/host" className="mt-4 -ml-5 text-xl text-accent">
+          {t.running}
+        </HostLink>
+      )}
       <p role="status" className="mt-3 min-h-7 text-lg break-words text-mute">
         {done}
       </p>

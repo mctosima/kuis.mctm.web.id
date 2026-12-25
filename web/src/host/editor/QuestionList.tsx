@@ -24,11 +24,14 @@ export function QuestionList({ list, rules, open, onOpen, onMove }: Props) {
 
   /** Dragging is a shortcut for mouse and finger. The buttons "Naik" and "Turun" do the same for everyone. */
   const start = (event: Press, from: number) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || stop.current) return; // a second finger does not start a second drag
     event.preventDefault();
+    const mine = (e: PointerEvent) => e.pointerId === event.pointerId;
     let gap = from;
     setDrag({ from, gap });
     const at = (e: PointerEvent) => {
+      if (!mine(e)) return;
+      if (e.buttons === 0) return cancel(); // let go where the page could not see it
       const boxes = [...rows.current!.children].map((row) => row.getBoundingClientRect());
       gap = boxes.filter((box) => e.clientY > box.top + box.height / 2).length;
       setDrag({ from, gap });
@@ -42,20 +45,21 @@ export function QuestionList({ list, rules, open, onOpen, onMove }: Props) {
       const to = gap > from ? gap - 1 : gap;
       if (move && to !== from) onMove(from, to);
     };
-    const up = () => end(true);
     const cancel = () => end(false);
+    const up = (e: PointerEvent) => mine(e) && end(true);
+    const lost = (e: PointerEvent) => mine(e) && cancel();
     const escape = (e: KeyboardEvent) => e.key === 'Escape' && cancel();
     stop.current = () => {
       window.removeEventListener('pointermove', at);
       window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('pointercancel', lost);
       window.removeEventListener('keydown', escape);
       stop.current = null;
       setDrag(null);
     };
     window.addEventListener('pointermove', at);
     window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('pointercancel', lost);
     window.addEventListener('keydown', escape);
   };
 

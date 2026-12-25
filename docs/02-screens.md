@@ -85,6 +85,8 @@ How it works, at `/host?edit=12`:
 - **A question with a type or a rule that the server does not accept** is marked too. The teacher chooses another type, or removes the rule with "Lepas aturan ini".
 - **Reordering** works with "Naik" and "Turun" or by dragging. On a phone, the back button returns from the question to the list.
 - The editor keeps the normal text size, because nobody projects it.
+- **"Kuis saya" opens at `/host?daftar`,** which never joins the game that is running in this browser, and links to it instead. `/host` and `/host?kuis=12` do
+  join it, so the projector continues after a reload.
 
 ## Visual rules
 

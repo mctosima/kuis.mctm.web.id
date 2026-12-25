@@ -1,9 +1,10 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { call, offlineText, type Problem } from '../api';
 import { Logo } from '../Logo';
 import { PrivacyLink } from '../PrivacyLink';
 import { id } from '../strings';
-import { HostButton } from './HostButton';
+import { HostButton, listAddress } from './HostButton';
 
 const t = id.login;
 
@@ -18,7 +19,7 @@ interface Account {
 
 // Google puts its answer after "#". Read it once and take it out of the address bar and the history.
 const fromGoogle = location.pathname === '/masuk' ? new URLSearchParams(location.hash.slice(1)) : null;
-if (fromGoogle) history.replaceState(null, '', '/host');
+if (fromGoogle) history.replaceState(null, '', listAddress);
 
 /** One attempt per page load, also when React mounts twice. */
 let returned: Promise<unknown> | null = null;
@@ -45,9 +46,27 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
   }, []);
   useEffect(load, [load]);
   useEffect(() => {
-    const back = () => setBusy(false); // the browser's back button can show this page exactly as it was left
+    // The browser's back button can show this page exactly as it was left, with its answers, also after logging out.
+    // So it is left hidden, and shown again once the server says who is logged in now.
+    const page = document.documentElement.style;
+    const left = (e: PageTransitionEvent) => e.persisted && (page.visibility = 'hidden');
+    const show = (now: Account | null, p: Problem | null) => {
+      flushSync(() => {
+        setAccount(now);
+        setProblem(p);
+      });
+      page.visibility = '';
+    };
+    const back = (e: PageTransitionEvent) => {
+      setBusy(false);
+      if (e.persisted) call<Account>('/api/me').then((now) => show(now, null), (p) => show(null, p));
+    };
+    window.addEventListener('pagehide', left);
     window.addEventListener('pageshow', back);
-    return () => window.removeEventListener('pageshow', back);
+    return () => {
+      window.removeEventListener('pagehide', left);
+      window.removeEventListener('pageshow', back);
+    };
   }, []);
 
   const run = (work: Promise<unknown>) => {
@@ -59,7 +78,7 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
     });
   };
   const start = () => !busy && run(call<{ url: string }>('/api/login/start', 'POST').then(({ url }) => location.assign(url)));
-  const leave = () => !busy && run(call('/api/logout', 'POST').then(() => location.replace('/host')));
+  const leave = () => !busy && run(call('/api/logout', 'POST').then(() => location.replace(listAddress)));
 
   const alert = problem && (
     <p role="alert" className="mt-6 max-w-[40ch] text-xl font-semibold text-bad">
@@ -103,7 +122,8 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
       </Page>
     );
   }
-  if (plain) return children;
+  const own = <Fragment key={account.user.email}>{children}</Fragment>; // nothing stays for the next account
+  if (plain) return own;
   return (
     <>
       <header className="flex flex-wrap items-center justify-end gap-x-2 px-6 py-3 sm:absolute sm:inset-x-0 sm:top-0">
@@ -113,7 +133,7 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
           {t.logout}
         </HostButton>
       </header>
-      {children}
+      {own}
     </>
   );
 }

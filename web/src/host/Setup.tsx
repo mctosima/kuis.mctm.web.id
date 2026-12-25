@@ -7,7 +7,7 @@ import { gain, id } from '../strings';
 import type { QuizInfo } from '../types';
 import { inQuestion, summary } from './editor/questions.ts';
 import type { Room } from './HostApp';
-import { HostButton, HostLink } from './HostButton';
+import { HostButton, HostLink, listAddress } from './HostButton';
 import { useShownAgain } from './useShownAgain';
 
 const t = id.host;
@@ -165,7 +165,7 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
 
 function BackToList({ className }: { className?: string }) {
   return (
-    <a href="/host" className={cn('inline-flex min-h-11 items-center gap-1 text-xl font-semibold text-accent hover:underline', className)}>
+    <a href={listAddress} className={cn('inline-flex min-h-11 items-center gap-1 text-xl font-semibold text-accent hover:underline', className)}>
       <ChevronLeft aria-hidden className="-ml-1 size-6" />
       {id.quizzes.title}
     </a>

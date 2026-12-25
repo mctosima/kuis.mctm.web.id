@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { offlineText, type Problem } from '../../api';
 import { cn } from '../../shared';
 import { id } from '../../strings';
-import { HostButton, HostLink } from '../HostButton';
+import { HostButton, HostLink, listAddress } from '../HostButton';
 
 const t = id.editor;
 const button = 'px-3! text-accent';
@@ -95,7 +95,7 @@ export function Trouble({ kind, blocked, address, saving, busy, failed, onFix, o
         <>
           {extra === t.asNewLogin && login}
           {extra === t.asNewLimit && (
-            <HostLink href="/host" target="_blank" className={button}>
+            <HostLink href={listAddress} target="_blank" className={button}>
               {t.openList}
             </HostLink>
           )}

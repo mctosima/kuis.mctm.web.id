@@ -168,6 +168,7 @@ export const id = {
 
   quizzes: {
     title: 'Kuis saya',
+    running: 'Lanjutkan kuis yang berjalan',
     create: 'Buat kuis',
     createAndWrite: 'Buat dan tulis soal',
     creating: 'Membuat…',
