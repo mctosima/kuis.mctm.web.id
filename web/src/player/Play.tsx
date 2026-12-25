@@ -103,7 +103,7 @@ function Answer({ state, send }: Omit<Props, 'deadline'>) {
         </button>
       </div>
       <h1 className="mt-auto mb-4 text-3xl font-bold text-balance">{t.howSure}</h1>
-      <ul className="grid gap-3">
+      <ul className="grid grid-cols-1 gap-3">
         {levels.map((level, i) => (
           <li key={level.label}>
             <button
@@ -112,7 +112,7 @@ function Answer({ state, send }: Omit<Props, 'deadline'>) {
               className="w-full rounded-2xl bg-tile px-4 py-3.5 text-left shadow-sm hover:bg-tile/70 active:bg-line"
             >
               <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                <span className="text-lg font-semibold">{level.label}</span>
+                <span className="max-w-full text-lg font-semibold break-words">{level.label}</span>
                 <span className="whitespace-nowrap tabular-nums">
                   <span className="font-semibold text-good">{gain(level.correct)}</span>
                   <span className="text-mute"> {t.ifRight}, </span>
@@ -149,7 +149,7 @@ function OwnAnswer({ state, label }: { state: GameState; label: string }) {
     <div className="rounded-2xl bg-tile px-4 py-3.5">
       <p className="text-mute">{label}</p>
       <Choice state={state} option={answer.option} className="mt-1 text-lg font-semibold" />
-      {state.levels && <p className="mt-1">{state.levels[answer.level].label}</p>}
+      {state.levels && <p className="mt-1 break-words">{state.levels[answer.level].label}</p>}
       {!answer.saved && state.phase !== 'question' && state.phase !== 'revote' && <p className="mt-1 text-mute">{t.saving}</p>}
     </div>
   );

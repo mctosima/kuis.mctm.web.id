@@ -78,7 +78,7 @@ function WarmupGuide({ state }: { state: GameState }) {
   return (
     <dl className="mt-[4vh] grid grid-flow-col justify-between gap-8 text-xl">
       {state.levels!.map((level) => (
-        <div key={level.label} className="max-w-[26ch]">
+        <div key={level.label} className="max-w-[26ch] min-w-0 break-words">
           <dt className="text-2xl font-semibold">
             {level.label}{' '}
             <span className="tabular-nums">

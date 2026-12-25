@@ -152,7 +152,7 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
           <tbody>
             {quiz.levels.map((level) => (
               <tr key={level.label} className="border-b border-line">
-                <th scope="row" className="py-3 font-semibold">{level.label}</th>
+                <th scope="row" className="py-3 pr-4 font-semibold wrap-anywhere">{level.label}</th>
                 <td className="py-3 tabular-nums">{gain(level.correct)}</td>
                 <td className="py-3 tabular-nums">{gain(level.wrong)}</td>
                 <td className="py-3">{id.range(level)}</td>
