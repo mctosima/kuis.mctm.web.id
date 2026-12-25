@@ -253,6 +253,7 @@ func TestHostEditsQuestions(t *testing.T) {
 	}{
 		"seven options":    {[]ask{{"type": "multiple_choice", "options": make([]string, 7)}}, 422, "options_too_many"},
 		"5000 options":     {[]ask{{"type": "multiple_choice", "options": make([]string, 5000)}}, 422, "options_too_many"},
+		"5000 long ones":   {[]ask{{"type": "multiple_choice", "options": slices.Repeat([]string{strings.Repeat("x", library.MaxContent.Option+1)}, 5000)}}, 422, "option_too_long"},
 		"a million":        {[]ask{{"type": "multiple_choice", "options": make([]int, 1_000_000)}}, 413, "quiz_too_large"},
 		"5000 settings":    {[]ask{{"type": "true_false", "settings": keys(5000, 100)}}, 422, "setting_invalid"},
 		"too many of them": {[]ask{{"type": "true_false", "settings": keys(20_000, 1)}}, 413, "quiz_too_large"},
