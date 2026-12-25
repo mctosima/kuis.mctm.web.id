@@ -24,6 +24,13 @@ const is = (name, got, want = true) => {
   console.log(good ? 'ok  ' : 'FAIL', name, good ? '' : `got ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Aplikasi memindahkan fokus dan menggulir sesudah klik, lewat setTimeout. Membaca sampai cocok, paling lama 2 detik; hasil terakhir dikembalikan untuk diperiksa. */
+async function soon(read, want) {
+  for (const end = Date.now() + 2000; ; await sleep(50)) {
+    const got = await read();
+    if (JSON.stringify(got) === JSON.stringify(want) || Date.now() > end) return got;
+  }
+}
 
 const q = (text, options, correct, more = {}) => ({ type: 'multiple_choice', text, options, correct, explanation: '', ...more });
 const complete = [
@@ -117,7 +124,7 @@ await run('Buat kuis lalu tulis soal', async () => {
   is('creating opens the editor', id > 0);
   await t.shot('kosong');
   await t.click('Tulis soal pertama');
-  is('the first question has the focus', await t.focus(), 'q-text');
+  is('the first question has the focus', await soon(t.focus, 'q-text'), 'q-text');
   is('a new question is not blamed', await t.has('belum ditulis'), false);
   await sleep(2500);
   is('an untouched question is not sent', t.puts.length, 0);
@@ -152,7 +159,7 @@ await run('Pilihan, urutan, dan urungkan', async () => {
   await t.shot('laptop');
   await t.click('Hapus pilihan A');
   is('another option goes: the same one is correct', await t.checked(), 'O(n log n)');
-  is('focus on undo', await t.focus(), 'undo');
+  is('focus on undo', await soon(t.focus, 'undo'), 'undo');
   await t.click('Hapus pilihan A');
   is('the correct one goes: none is marked', await t.checked(), null);
   is('asks for a new one', await t.has('Jawaban yang tadi benar sudah dihapus.'));
@@ -169,18 +176,18 @@ await run('Pilihan, urutan, dan urungkan', async () => {
   await t.page.locator('#q-title').focus();
   for (const key of ['Tab', 'Tab', 'Enter', 'Enter']) await t.page.keyboard.press(key);
   is('keyboard: two down', (await t.rows())[2], complete[0].text);
-  is('the focus stays on the button', await t.focus(), 'Turun, geser soal ini ke bawah');
+  is('the focus stays on the button', await soon(t.focus, 'Turun, geser soal ini ke bawah'), 'Turun, geser soal ini ke bawah');
   const grip = async (i) => { const g = t.page.locator('ol > li > span[aria-hidden]').nth(i); await g.scrollIntoViewIfNeeded(); const b = await g.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
   const a = await grip(3), b = await grip(1);
   await t.page.mouse.move(a.x, a.y); await t.page.mouse.down(); await t.page.mouse.move(a.x, b.y - 15, { steps: 6 }); await t.shot('seret'); await t.page.mouse.up();
   is('mouse drag 4 to 2', (await t.rows())[1], complete[3].text);
   await t.click('Hapus soal ini');
-  is('question gone, focus on undo', [(await t.rows()).length, await t.focus()], [4, 'undo']);
+  is('question gone, focus on undo', [(await t.rows()).length, await soon(t.focus, 'undo')], [4, 'undo']);
   await sleep(300);
   await t.saved();
   is('and gone from the server', (await stored(id)).length, 4);
   await t.page.keyboard.press('Enter');
-  is('undo by keyboard after saving', [(await t.rows())[3], await t.focus()], [complete[0].text, 'q-title']);
+  is('undo by keyboard after saving', [(await t.rows())[3], await soon(t.focus, 'q-title')], [complete[0].text, 'q-title']);
   await t.page.getByText('Benar atau salah', { exact: true }).click();
   is('other type', [await t.checked(), await t.value('q-option-1')], [null, 'Benar']);
   await t.page.getByText('Pilihan ganda', { exact: true }).click();
@@ -334,6 +341,7 @@ await run('Pemberitahuan Kembalikan tidak menutupi apa pun', async () => {
     await t.open(`/host?edit=${await newQuiz(`${n} soal`, many(n))}`);
     await t.page.locator('ol button').nth(1).click();
     await t.click('Hapus soal ini');
+    await soon(t.focus, 'undo'); // gulir dari aplikasi sudah lewat sebelum skrip menggulir
     await sleep(80);
     if (n === 6) await t.shot(`kembalikan-${width}`);
     if (!phone) for (const to of [0, 200, 1e6]) { await scroll(t.page, to); found[`list ${to}`] = await covered(t.page, 'nav'); }
@@ -342,6 +350,7 @@ await run('Pemberitahuan Kembalikan tidak menutupi apa pun', async () => {
     const text = await t.page.locator('[data-undo] p').evaluate((e) => e.getBoundingClientRect().height);
     if (phone) {
       await t.click('Semua soal');
+      await soon(() => t.page.evaluate(() => document.activeElement.id.startsWith('row-')), true);
       await scroll(t.page, 1e6);
       found.list = await covered(t.page, 'main');
     }
@@ -358,6 +367,7 @@ await run('Pemberitahuan Kembalikan tidak menutupi apa pun', async () => {
     await t.click('Hapus pilihan A');
     await t.click('Tambah pilihan');
     await t.see('kurangi satu pilihan dulu');
+    await soon(t.focus, 'q-option-6'); // pilihan baru mendapat fokus, dan halaman bisa bergulir karenanya
     await scroll(t.page, 1e6);
     is(`${width}: the longest notice covers nothing either`, await covered(t.page, 'main'), []);
     await t.saved();
@@ -367,7 +377,7 @@ await run('Pemberitahuan Kembalikan tidak menutupi apa pun', async () => {
   const t = await screen(await newQuiz('Satu', many(1)));
   await t.click('Hapus soal ini');
   await t.see('Kuis ini belum punya soal.');
-  is('without questions it is still there', [await t.focus(), await covered(t.page, 'main')], ['undo', []]);
+  is('without questions it is still there', [await soon(t.focus, 'undo'), await covered(t.page, 'main')], ['undo', []]);
   await t.click('Kembalikan');
   is('and works', (await t.rows()).length, 1);
   await t.saved();
@@ -450,7 +460,8 @@ await run('Tombol kembali: halaman tersembunyi sampai akunnya pasti', async () =
   await t.event('pageshow');
   is('and hidden until the server has answered, with a text', [await t.seen(), await t.has('Memuat…')], [false, true]);
   await sleep(600);
-  is('still logged in: as it was left', [await t.seen(), await t.value('q-text'), await t.focus()], [true, complete[0].text, 'q-text']);
+  const at = await soon(t.focus, 'q-text');
+  is('still logged in: as it was left', [await t.seen(), await t.value('q-text'), at], [true, complete[0].text, 'q-text']);
   t.me = null;
   await t.back();
   await t.see('Masuk lagi untuk membuka halaman ini');
@@ -621,7 +632,8 @@ await run('Sesi masuk habis', async () => {
   await t.shotTop('hp-sesi');
   is('the way to log in opens beside this page', await t.page.getByRole('link', { name: 'Masuk di tab baru' }).getAttribute('target'), '_blank');
   await t.click('Semua soal');
-  is('back at the list, focus on the question', await t.focus(), await t.page.locator('ol button').nth(2).getAttribute('id'));
+  const row = await t.page.locator('ol button').nth(2).getAttribute('id');
+  is('back at the list, focus on the question', await soon(t.focus, row), row);
   await t.page.getByRole('link', { name: 'Kuis saya' }).click();
   is('leaving warns', await t.has('Kalau keluar sekarang'));
   await t.shot('hp-keluar');
@@ -659,7 +671,7 @@ await run('Isi yang tidak bisa disimpan', async () => {
   await t.shot('hp-terlalu-panjang');
   await t.click('Perbaiki soal 3');
   await sleep(200);
-  is('goes to the field', await t.focus(), 'q-explanation');
+  is('goes to the field', await soon(t.focus, 'q-explanation'), 'q-explanation');
   await t.page.locator('#q-explanation').fill('Pendek');
   await t.saved();
   is('saves again by itself', (await stored(id))[2].explanation, 'Pendek');
@@ -680,7 +692,7 @@ await run('Isi yang tidak bisa disimpan', async () => {
   await u.page.locator('#q-explanation').fill('Aturan');
   await u.click('Perbaiki soal 2');
   await sleep(200);
-  is('shows the wrong setting', [await u.focus(), await u.has('Aturan khusus soal ini tidak bisa dipakai: batas waktu.')], ['q-setting', true]);
+  is('shows the wrong setting', [await soon(u.focus, 'q-setting'), await u.has('Aturan khusus soal ini tidak bisa dipakai: batas waktu.')], ['q-setting', true]);
   await u.shot('aturan-salah');
   is('the page ends with its scene', await u.page.evaluate(() => document.documentElement.scrollHeight - document.querySelector('[data-editor]').offsetHeight), 0);
   u.answer = null;
