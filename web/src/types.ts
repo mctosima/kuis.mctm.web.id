@@ -54,6 +54,8 @@ export interface ScoreRow {
 }
 
 export interface HostView {
+  /** Rises each time the server accepts a window for this game. An older server does not send it. */
+  claim?: number;
   locked: boolean;
   players: Seat[];
   answered: number;

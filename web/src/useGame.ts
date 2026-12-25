@@ -20,8 +20,8 @@ const FINAL = ['kicked', 'replaced', 'ended', 'cancelled'];
 export interface Owner {
   /** Whether no other window has taken the game over since this one had it. */
   mine: () => boolean;
-  /** The game changed. first: the server has just accepted this window, also after a lost connection. */
-  onState: (state: GameState, first: boolean) => void;
+  /** The game changed, or the server has just accepted this window. */
+  onState: (state: GameState) => void;
 }
 
 /** Keeps one browser attached to a game and reconnects until told to stop. */
@@ -64,7 +64,6 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
       const mine = new WebSocket(`${apiOrigin.replace(/^http/, 'ws')}/ws`);
       ws = mine;
       socket.current = mine;
-      let first = true;
       mine.onopen = () => mine.send(JSON.stringify(current));
       mine.onmessage = (event) => {
         if (ws !== mine) return;
@@ -78,8 +77,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
           setLost(false);
           setDeadline(until);
           setState(m);
-          owning.current?.onState(m, first);
-          first = false;
+          owning.current?.onState(m);
         } else if (m.type === 'beat' && m.phase_id === phaseId) {
           setDeadline(until);
         } else if (m.type === 'joined') {

@@ -36,18 +36,21 @@ const ofWindow = {
 };
 
 /**
- * Who has a game. Each time the server accepts a window, that window writes a new claim for the game, for itself and for the whole browser. A window
- * goes straight into its game only while both are equal: after a reload, a lost connection, or the back button. Otherwise another window has
- * the game now, and only the teacher can move it, with take().
+ * Who has a game. The server gives each window that it accepts a higher claim. A window keeps its own, and the browser keeps the highest one that any
+ * window has seen. So the server decides the order, also when a frozen window reads its messages late. A window goes straight into its game only
+ * while no other has a higher claim: after a reload, a lost connection, or the back button. Otherwise only the teacher can move the game, with take().
  */
 const claimKey = (room: Room) => `${KEY}:${room.code}`;
-const claim = (room: Room) => {
-  savedHere.set(claimKey(room), Math.random().toString(36).slice(2));
-  saved.set(claimKey(room), savedHere.get(claimKey(room))); // nothing when the window cannot keep it, so it never locks itself out
+const claimIn = (store: typeof saved, room: Room) => {
+  const claim = store.get(claimKey(room));
+  return typeof claim === 'number' ? claim : 0; // none yet, or the random text of an older version
 };
-const mine = (room: Room) => {
-  const newest = saved.get<string>(claimKey(room));
-  return newest === null || newest === savedHere.get(claimKey(room));
+const mine = (room: Room) => claimIn(savedHere, room) >= claimIn(saved, room);
+const claim = (room: Room, given = 0) => {
+  // Never lower than before: a server whose clock was set back must not lock the teacher out.
+  if (given > claimIn(savedHere, room)) savedHere.set(claimKey(room), given);
+  const own = claimIn(savedHere, room); // unchanged when the window cannot keep it, so it never locks itself out
+  if (own > claimIn(saved, room)) saved.set(claimKey(room), own);
 };
 
 /** The teacher chose this window for the game: it opens a new one, or adopts the claim of the window that has it. */
@@ -56,7 +59,7 @@ const take = (room: Room | null, address?: string) => {
   ofWindow.set(room, address);
 };
 
-/** KEY holds the newest game that can go on. The start pages of all windows offer it. */
+/** KEY holds the game that the teacher chose last, or else any other that is running. The start pages of all windows offer it. */
 const stopOffering = (room: Room) => {
   if (saved.get<Room>(KEY)?.code === room.code) saved.set(KEY, null); // it may be another game by now
 };
@@ -82,14 +85,15 @@ export default function HostApp() {
 
 function Host() {
   const [room, setRoom] = useState<Room | null>(ofWindow.get);
-  const offered = useRef<Room | null>(null);
+  /** The room that the teacher chose in this window, until the server accepts it. */
+  const chosen = useRef<Room | null>(null);
   const { state, deadline, joinUrl, lost, stopped: last, send } = useGame(room, undefined, {
     mine: () => mine(room!),
-    onState: ({ phase }, first) => {
-      if (first) claim(room!);
+    onState: ({ phase, host }) => {
+      claim(room!, host?.claim);
       if (phase === 'finished') stopOffering(room!); // the claim stays, so this window can load its final screen again
-      else if (offered.current !== room) saved.set(KEY, room); // once, because after a lost connection a newer game may be offered
-      offered.current = room;
+      else if (chosen.current === room || saved.get(KEY) === null) saved.set(KEY, room); // else a newer game may be offered
+      chosen.current = null;
     },
   });
   const stopped = last?.hello === room ? last : null; // not the end of the room before this one
@@ -103,7 +107,8 @@ function Host() {
   /** Opens a new game, or takes this one back. */
   const enter = (next: Room) => {
     take(next);
-    setRoom({ ...next });
+    chosen.current = { ...next }; // a new object, so useGame connects again
+    setRoom(chosen.current);
   };
   const leave = () => {
     forget(room!);

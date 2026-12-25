@@ -161,6 +161,47 @@ func TestRestartChangesNoScore(t *testing.T) {
 	}
 }
 
+// The teacher's windows compare these numbers to know which one has the game.
+func TestClaimRisesWithEveryWindow(t *testing.T) {
+	tb, _ := playRecorded(t, `{}`, "Ani")
+	last := tb.host.last.Host.Claim
+	rises := func(when string) {
+		t.Helper()
+		if got := tb.host.last.Host.Claim; got <= last {
+			t.Errorf("%s: claim %d after %d", when, got, last)
+		}
+		last = tb.host.last.Host.Claim
+	}
+	open := func() {
+		t.Helper()
+		tb.host = &fakeConn{}
+		var err error
+		if tb.hostSes, err = tb.hub.Host(Message{Code: tb.code, Token: tb.token}, tb.host); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open()
+	rises("a second window in the same millisecond")
+	tb.clock = tb.clock.Add(-time.Hour)
+	open()
+	rises("after the clock was set back")
+	tb.clock = tb.clock.Add(time.Hour)
+	tb.press("start")
+	if got := tb.host.last.Host.Claim; got != last {
+		t.Errorf("a new phase changed the claim from %d to %d", last, got)
+	}
+	tb.restart()
+	rises("after a restart")
+	for _, raw := range tb.conns["Ani"].all {
+		if strings.Contains(raw, `"claim"`) {
+			t.Errorf("a player got the claim: %s", raw)
+		}
+	}
+	if !strings.Contains(tb.host.all[0], `"claim":`) {
+		t.Error("the teacher's first state has no claim")
+	}
+}
+
 func TestSecondRestartWhilePaused(t *testing.T) {
 	tb, rec := playRecorded(t, `{`+noWarmup+`}`, "Ani", "Budi", "Cici")
 	tb.press("start")
