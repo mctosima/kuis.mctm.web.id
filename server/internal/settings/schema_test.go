@@ -146,6 +146,58 @@ func TestStoredValuesThatAreNoLongerRight(t *testing.T) {
 	}
 }
 
+// Everything here could be saved in a quiz or a game before the settings screen came with stricter limits.
+func TestOldValuesStayPlayable(t *testing.T) {
+	level := func(label string) string { return `{"label":"` + label + `","correct":400,"wrong":0}` }
+	long := level(strings.Repeat("x", definitions["confidence.levels"].MaxLabel+1))
+	for name, c := range map[string]struct{ key, value, code string }{
+		"long label":      {"confidence.levels", `[` + long + `,` + level("b") + `]`, "label_too_long"},
+		"same label":      {"confidence.levels", `[` + level("Yakin") + `,` + level("yakin ") + `]`, "label_twice"},
+		"unseen label":    {"confidence.levels", `[` + level("\u200d") + `,` + level("b") + `]`, "label_missing"},
+		"points left out": {"confidence.levels", `[{"label":"a","correct":400},` + level("b") + `]`, "number_invalid"},
+		"unseen text":     {"discussion.prompt", `"\u200d"`, "text_missing"},
+		"long warm-up":    {"warmup.question", `{"type":"true_false","text":"` + strings.Repeat("x", Longest.Text+1) + `","options":["B","S"],"correct":1,"explanation":""}`, "text_too_long"},
+	} {
+		old := Values{c.key: raw(c.value), "time_limit": raw("45")}
+		if _, err := Resolve(old); err != nil {
+			t.Errorf("%s: cannot be played: %v", name, err)
+		}
+		if problems := Check(old); len(problems) > 0 {
+			t.Errorf("%s: called broken: %+v", name, problems)
+		}
+		if usable := Usable(old); len(usable) != 2 || len(Changes(old)) != 2 {
+			t.Errorf("%s: not in use: %v", name, usable)
+		}
+		if _, _, err := Advise(old); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		// The page sends it back with every other change.
+		sent := Tidy(old)
+		sent["time_limit"] = raw("50")
+		next, problems := Merge(old, sent)
+		if len(problems) > 0 || string(next["time_limit"]) != "50" {
+			t.Errorf("%s: another setting is not saved: %v, %+v", name, next, problems)
+		}
+		if a, _ := Revision(Values{c.key: next[c.key]}); a == "" {
+			t.Errorf("%s: no revision", name)
+		} else if b, _ := Revision(Values{c.key: old[c.key]}); a != b {
+			t.Errorf("%s: became %s", name, next[c.key])
+		}
+		// A host who writes it now is told what is wrong.
+		if _, problems := Merge(nil, Values{c.key: raw(c.value)}); len(problems) != 1 || problems[0].Code != c.code {
+			t.Errorf("%s: %+v, want %s", name, problems, c.code)
+		}
+	}
+	// Changing an old value brings the new limits.
+	old := Values{"confidence.levels": raw(`[` + long + `,` + level("b") + `]`)}
+	if next, problems := Merge(old, Values{"confidence.levels": raw(`[` + long + `,` + level("c") + `]`)}); len(problems) != 1 || !reflect.DeepEqual(next, old) {
+		t.Errorf("%v, %+v", next, problems)
+	}
+	if got := Tidy(Values{"confidence.levels": raw(`[{"label":"a","correct":1},` + level("b") + `]`)})["confidence.levels"]; !strings.Contains(string(got), `"correct":1,"wrong":0`) {
+		t.Errorf("the page gets %s, want every field", got)
+	}
+}
+
 func TestAdvice(t *testing.T) {
 	levels := func(points ...[2]int) Values {
 		var list []Level

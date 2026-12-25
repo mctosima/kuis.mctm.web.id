@@ -209,8 +209,14 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
 - **A save stores every value that can be used.** For the others the stored value stays, and `problems` names them: `{"setting": "time_limit", "code": "out_of_range"}`, with `level` and
   `field` for a confidence level, `option` for the warm-up question, and `other` for the second setting of a pair. A setting that is not sent goes back to its default.
 - `revision` works as for questions and stands only for the settings, so the two never conflict. The row of the quiz is locked while a save compares and stores.
-- **Settings that this version does not know,** for example after going back to an older release, stay stored but are not sent or used. A known setting with a stored value that is no
-  longer allowed keeps the quiz from being played (`quiz_invalid`) until it is changed; the settings screen shows it.
+- **An old `revision` together with a value that is refused is always `quiz_changed`.** The answer to such a save would otherwise hide that another window changed that setting, and the next
+  save would overwrite it. A save whose answer was lost can therefore be repeated without a conflict only when every value was fine, or when nothing was stored. A needless
+  conflict loses nothing: the page keeps what was typed and offers a new quiz.
+- **Settings that this version does not know,** for example after going back to an older release, stay stored but are not sent or used. A known setting with a stored value outside
+  its range or choices keeps the quiz from being played (`quiz_invalid`) until it is changed; the settings screen shows it.
+- **The limits that came with this screen count only when a host saves a new value:** the length of a level's name, no two levels with the same name, all points written out, and the lengths of the
+  warm-up question. Older quizzes and games that continue after a restart play with what they have. Such a value is no problem on any page and does not hold up other
+  settings, until the host changes it.
 - `advice` holds warnings about allowed values: `warn` (the text is in the schema), `never_best` for a level, and `guess_pays` with the number of options for which a blind guess does
   best at the highest level.
 - The errors are those of the questions: `quiz_changed`, `quiz_too_large`, and `bad_request`.

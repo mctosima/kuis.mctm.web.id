@@ -2,7 +2,7 @@
 // Mencoba halaman pengaturan kuis di aplikasi dan server aslinya. Server harus sudah menyala.
 //   PW=<folder playwright-core> node main-pengaturan.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: mengubah tiap jenis pengaturan (termasuk mematikan satu), simpan otomatis, muat ulang, nilai yang salah tidak menahan yang benar,
-// peringatan, kembalikan ke bawaan lalu urungkan, cari, pengaturan yang belum dikenal halaman, kuis diubah atau dihapus di jendela lain, simpan sebagai
+// peringatan, kembalikan ke bawaan lalu urungkan, cari, pengaturan yang belum dikenal halaman, kuis diubah atau dihapus di jendela lain (juga saat yang dikirim salah), simpan sebagai
 // kuis baru (juga dari editor soal, dengan pratinjau HP yang memakai aturan kuis itu), putus koneksi, sesi habis, permainan yang benar-benar memakai nilai baru, halaman awal tanpa kunci jawaban,
 // kuis yang sedang berjalan tidak diambil alih, dan ukuran tombol di HP. Galat server yang sulit dibuat sungguhan (401) ditirukan di jaringan.
 import { createRequire } from 'node:module';
@@ -222,6 +222,7 @@ await run('Tingkat keyakinan dan peringatan', async () => {
   await t.page.keyboard.type('ragu');
   await t.see('Nama ini sudah dipakai tingkat lain.');
   is('until then the stored levels stay', (await stored(id))['confidence.levels'].length, 3);
+  is('no advice about the stored levels while these are refused', await row.locator('[data-warning]').count(), 0);
   await t.page.getByLabel('Tingkat 4: Nama').fill('Yakin sekali');
   await t.saved();
   is('four levels', (await stored(id))['confidence.levels'].map((l) => l.label), ['Ragu', 'Cukup yakin', 'Yakin', 'Yakin sekali']);
@@ -352,6 +353,40 @@ await run('Diubah atau dihapus di jendela lain', async () => {
   await u.see('Kuis ini tidak ada.');
   await u.open('/host?atur=0');
   is('the sample has no settings screen', await u.has('Kuis ini tidak ada.'));
+  await u.page.close();
+});
+
+await run('Nilai yang salah di halaman yang sudah lama terbuka', async () => {
+  const id = await newQuiz('Lama'), t = await screen(id);
+  await other(id, { time_limit: 90 });
+  t.expected = true;
+  await t.field('time_limit').fill('4');
+  await t.see('Pengaturan kuis ini sudah diubah di jendela lain.');
+  await t.field('time_limit').fill('45');
+  await sleep(5500);
+  is('the other window is not overwritten', [await stored(id), await t.field('time_limit').inputValue(), await t.status()], [{ time_limit: 90 }, '45', 'Belum tersimpan']);
+  await t.page.close();
+
+  // Jawaban yang hilang untuk satu nilai yang benar dan satu yang salah: ditanyakan, dan tidak ada ketikan yang hilang.
+  const twice = await newQuiz('Hilang'), u = await screen(twice);
+  await u.more();
+  u.answer = 'hilang';
+  await u.field('time_limit').fill('41');
+  await u.field('leaderboard.size').fill('99');
+  await u.see('Server Khuizzz tidak menjawab.');
+  u.answer = null;
+  await u.click('Coba sekarang');
+  await u.see('Pengaturan kuis ini sudah diubah di jendela lain.');
+  is('a lost answer keeps what was typed', [await stored(twice), await u.field('time_limit').inputValue(), await u.field('leaderboard.size').inputValue()], [{ time_limit: 41 }, '41', '99']);
+  await u.click('Simpan sebagai kuis baru');
+  await u.see('Pengaturanmu sekarang ada di kuis baru');
+  await u.see('Isi angka bulat 3 sampai 20.');
+  const copy = (await quizzes())[0].id;
+  made.push(copy);
+  is('also in the copy', [await stored(copy), await u.field('leaderboard.size').inputValue(), await u.status()], [{ time_limit: 41 }, '99', '1 belum tersimpan']);
+  await u.field('leaderboard.size').fill('9');
+  await u.saved();
+  is('where it can be put right', await stored(copy), { 'leaderboard.size': 9, 'time_limit': 41 });
   await u.page.close();
 });
 

@@ -121,6 +121,8 @@ type Problem struct {
 	// Unfinished means that something is still missing. Anything else is a value
 	// that is never right.
 	Unfinished bool `json:"-"`
+	// onlySaving means that a host can no longer save this, but what is already stored can still be played.
+	onlySaving bool
 	detail     string
 }
 

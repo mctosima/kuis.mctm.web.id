@@ -4,6 +4,7 @@ package librarytest
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -293,8 +294,28 @@ func saveSettings(t *testing.T, lib library.Library, host, id int64) {
 			t.Errorf("save from revision %q: %v, want ErrChanged", stale, err)
 		}
 	}
-	if again := save(first, sent); again.Revision != second || len(again.Problems) != 1 {
+	good := maps.Clone(sent)
+	delete(good, "leaderboard.size")
+	if again := save(first, good); again.Revision != second || len(again.Problems) != 0 {
 		t.Errorf("the same settings again: %+v, want revision %s", again, second)
+	}
+	// A refused value leaves the stored one in place, so an old window seems to send what another one just saved.
+	// With the new revision, its next save would overwrite that. It gets none, also when it only repeats a lost save.
+	stale := maps.Clone(good)
+	stale["time_limit"] = raw("4") // the other window saved 60
+	for name, values := range map[string]settings.Values{"stale": stale, "repeated": sent} {
+		if got, err := lib.SaveSettings(ctx, host, id, first, values); !errors.Is(err, library.ErrChanged) || got.Revision != "" {
+			t.Errorf("%s save with a refused value: %+v, %v, want ErrChanged", name, got, err)
+		}
+	}
+	if q, now := read(); now != second || string(q.Settings["time_limit"]) != "60" {
+		t.Errorf("a refused save changed the settings: %v", q.Settings)
+	}
+	// When only refused values were sent, nothing was stored the first time, so a repeat is no conflict.
+	for range 2 {
+		if again := save(second, stale); again.Revision != second || len(again.Problems) != 1 {
+			t.Errorf("only a refused value: %+v, want revision %s", again, second)
+		}
 	}
 	// Editing the questions in another window is no conflict, and leaves the settings alone.
 	questions, err := library.Revision(before.Questions)

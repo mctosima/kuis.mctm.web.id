@@ -93,6 +93,13 @@ export interface Reported {
 export const current = ({ sent, problems }: Reported, values: Values) =>
   problems.filter((p) => [p.setting, p.other].every((key) => !key || same(sent[key], values[key])));
 
+/**
+ * Whether what the server said about a setting, such as its advice, is about the value on the page. When it refused that value, it speaks about the
+ * stored one instead, also after the other setting of a pair was changed.
+ */
+export const isAbout = ({ sent, problems }: Reported, values: Values, key: string) =>
+  same(sent[key], values[key]) && !problems.some((p) => p.setting === key);
+
 /** What is wrong, said beside its field. */
 export function explain(problem: SettingProblem, settings: Definition[]): string {
   const find = (key?: string) => settings.find((d) => d.key === key);

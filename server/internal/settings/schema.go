@@ -101,21 +101,42 @@ func validate(key string, raw json.RawMessage) error {
 	if !ok {
 		return fmt.Errorf("unknown setting %s", key)
 	}
-	if _, problems := check(d, raw); len(problems) > 0 {
+	if _, problems := playable(d, raw); len(problems) > 0 {
 		return problems[0]
 	}
 	return nil
 }
 
-// check returns the value in the one way it is stored, or what is wrong with it.
+// check is for what a host saves. It returns the value in the one way it is stored, or what is wrong with it.
 func check(d Definition, raw json.RawMessage) (json.RawMessage, []Problem) {
+	clean, problems := inspect(d, raw)
+	if len(problems) > 0 {
+		return nil, problems
+	}
+	return clean, nil
+}
+
+// playable is for what is already stored, in a quiz or in a game that continues after a restart. A limit that came later
+// must not stop those, so it only returns the problems that were never allowed.
+func playable(d Definition, raw json.RawMessage) (json.RawMessage, []Problem) {
+	clean, problems := inspect(d, raw)
+	problems = slices.DeleteFunc(problems, func(p Problem) bool { return p.onlySaving })
+	if len(problems) > 0 {
+		return nil, problems
+	}
+	return clean, nil
+}
+
+// inspect is what check and playable have in common. The value it returns is only good when no problem counts.
+func inspect(d Definition, raw json.RawMessage) (json.RawMessage, []Problem) {
 	var problems []Problem
 	bad := func(p Problem, why string) {
 		p.Setting, p.detail = d.Key, d.Key+": "+why
 		problems = append(problems, p)
 	}
 	number := func(p Problem, raw json.RawMessage) (v int) {
-		if string(raw) == "null" || json.Unmarshal(raw, &v) != nil {
+		p.onlySaving = p.Level > 0 && (len(raw) == 0 || string(raw) == "null") // points that were left out are 0
+		if p.onlySaving || string(raw) == "null" || json.Unmarshal(raw, &v) != nil {
 			p.Code = "number_invalid"
 			bad(p, "must be a whole number")
 		} else if v < *d.Min || v > *d.Max {
@@ -153,9 +174,12 @@ func check(d Definition, raw json.RawMessage) (json.RawMessage, []Problem) {
 			bad(Problem{Code: "value_invalid"}, "must be text")
 			break
 		}
+		typed := v
 		v = oneLine(v)
 		if v == "" {
-			bad(Problem{Code: "text_missing"}, "needs a text")
+			v = typed
+			unseen := strings.TrimSpace(typed) != "" && utf8.RuneCountInString(typed) <= *d.Max
+			bad(Problem{Code: "text_missing", onlySaving: unseen}, "needs a text")
 		} else if utf8.RuneCountInString(v) > *d.Max {
 			bad(Problem{Code: "text_too_long"}, fmt.Sprintf("must be text of 1 to %d characters", *d.Max))
 		}
@@ -179,13 +203,14 @@ func check(d Definition, raw json.RawMessage) (json.RawMessage, []Problem) {
 			at := Problem{Level: i + 1, Field: "label"}
 			switch {
 			case label == "":
-				at.Code = "label_missing"
+				label = l.Label
+				at.Code, at.onlySaving = "label_missing", strings.TrimSpace(label) != ""
 				bad(at, "every level needs a label")
 			case utf8.RuneCountInString(label) > d.MaxLabel:
-				at.Code = "label_too_long"
+				at.Code, at.onlySaving = "label_too_long", true
 				bad(at, fmt.Sprintf("a label has at most %d characters", d.MaxLabel))
 			case names[strings.ToLower(label)]:
-				at.Code = "label_twice"
+				at.Code, at.onlySaving = "label_twice", true
 				bad(at, "two levels have the same label")
 			}
 			names[strings.ToLower(label)] = true
@@ -204,15 +229,16 @@ func check(d Definition, raw json.RawMessage) (json.RawMessage, []Problem) {
 		}
 		v.Clean()
 		v.Settings = nil // it is played with the settings of the quiz
-		for _, p := range append(v.Problems(), v.TooLong()...) {
+		for _, p := range v.Problems() {
+			bad(p, p.detail)
+		}
+		for _, p := range v.TooLong() {
+			p.onlySaving = true
 			bad(p, p.detail)
 		}
 		clean = v
 	default:
 		bad(Problem{Code: "value_invalid"}, "has unknown type "+d.Type)
-	}
-	if len(problems) > 0 {
-		return nil, problems
 	}
 	out, err := json.Marshal(clean)
 	if err != nil {
@@ -273,7 +299,8 @@ func Known(v Values) Values {
 }
 
 // Merge returns what to store when a host sends these values: only what differs from the defaults. Where a value
-// cannot be used, it returns a problem and keeps what is stored. A setting that is not sent goes back to its default.
+// cannot be used, it returns a problem and keeps what is stored. A stored value that is sent back as it was is no
+// problem as long as it can be played, although it could not be saved today. A setting that is not sent goes back to its default.
 func Merge(stored, sent Values) (Values, []Problem) {
 	next, problems := Values{}, []Problem{}
 	keep := func(key string) {
@@ -302,6 +329,10 @@ func Merge(stored, sent Values) (Values, []Problem) {
 			continue
 		}
 		clean, wrong := check(d, raw)
+		if len(wrong) > 0 && unchanged(d, stored[d.Key], raw) {
+			keep(d.Key)
+			continue
+		}
 		problems = append(problems, wrong...)
 		if len(wrong) > 0 {
 			keep(d.Key)
@@ -319,15 +350,40 @@ func Merge(stored, sent Values) (Values, []Problem) {
 	return next, problems
 }
 
+// unchanged tells whether a value that can be played is sent back as it is stored.
+func unchanged(d Definition, stored, sent json.RawMessage) bool {
+	if stored == nil {
+		return false
+	}
+	was, wrong := playable(d, stored)
+	is, alsoWrong := playable(d, sent)
+	return len(wrong)+len(alsoWrong) == 0 && bytes.Equal(was, is)
+}
+
+// Tidy writes known values the way they are saved, and leaves those that cannot be used as they are.
+func Tidy(stored Values) Values {
+	out := Known(stored)
+	for key, raw := range out {
+		if clean, wrong := playable(definitions[key], raw); len(wrong) == 0 {
+			out[key] = clean
+		}
+	}
+	return out
+}
+
 // Usable leaves out what this version does not know or cannot use, so the defaults apply there.
 func Usable(stored Values) Values {
-	usable, _ := Merge(nil, Known(stored))
+	tidy := Tidy(stored)
+	usable, problems := Merge(tidy, tidy)
+	for _, p := range problems {
+		delete(usable, p.Setting)
+	}
 	return usable
 }
 
-// Check lists what is wrong with values that are already stored. It is never nil.
+// Check lists what keeps values that are already stored from being played. It is never nil.
 func Check(stored Values) []Problem {
-	_, problems := Merge(nil, Known(stored))
+	_, problems := Merge(stored, Known(stored))
 	return problems
 }
 
@@ -335,7 +391,7 @@ func Check(stored Values) []Problem {
 func Revision(v Values) (string, error) {
 	same := map[string]any{}
 	for key, raw := range v {
-		if clean, wrong := check(definitions[key], raw); len(wrong) == 0 {
+		if clean, wrong := playable(definitions[key], raw); len(wrong) == 0 {
 			raw = clean
 		}
 		dec := json.NewDecoder(bytes.NewReader(raw)) // the database changes spaces and the order of keys

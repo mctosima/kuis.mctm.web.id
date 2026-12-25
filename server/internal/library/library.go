@@ -88,6 +88,11 @@ type SavedSettings struct {
 
 // ChangeSettings decides what to store. Like SaveQuestions, it returns ErrChanged unless the stored settings
 // still are what revision stands for, and a save can be repeated.
+//
+// With a value that is refused, only a repeat that would change nothing since revision is fine. The stored value stays in
+// its place, so the result can look like a repeat when another window has saved a different value there. Accepting that
+// would give this window the newer revision, and its next save would overwrite the other one unseen. A repeat after a lost
+// answer cannot be told apart from that, so it is a conflict too: the page keeps everything that was typed and asks.
 func ChangeSettings(stored settings.Values, revision string, sent settings.Values) (SavedSettings, error) {
 	next, problems := settings.Merge(stored, sent)
 	now, err := settings.Revision(stored)
@@ -97,6 +102,9 @@ func ChangeSettings(stored settings.Values, revision string, sent settings.Value
 	after, err := settings.Revision(next)
 	if err != nil {
 		return SavedSettings{}, err
+	}
+	if len(problems) > 0 && now != revision {
+		return SavedSettings{}, ErrChanged
 	}
 	return SavedSettings{next, after, problems}, MaySave(now, revision, after)
 }

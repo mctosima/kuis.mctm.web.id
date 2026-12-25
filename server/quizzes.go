@@ -315,7 +315,7 @@ func (s *server) settings(w http.ResponseWriter, r *http.Request, host int64) {
 		refuse(w, "read settings", err)
 		return
 	}
-	state["title"], state["values"] = q.Title, settings.Known(q.Settings)
+	state["title"], state["values"] = q.Title, settings.Tidy(q.Settings)
 	state["groups"], state["settings"] = settings.Groups, settings.Definitions
 	state["limits"], state["types"] = library.MaxContent, settings.Types // of the warm-up question
 	reply(w, http.StatusOK, state)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Definition, SettingProblem } from '../../types.ts';
-import { change, current, describe, explain, layout, notUsed, parseNumber, same, valueOf, without } from './settings.ts';
+import { change, current, describe, explain, isAbout, layout, notUsed, parseNumber, same, valueOf, without } from './settings.ts';
 
 const here = new URL('.', import.meta.url);
 const file = JSON.parse(readFileSync(new URL('../../../../server/internal/settings/defaults.json', here), 'utf8')) as { groups: { key: string; label: string }[]; settings: Definition[] };
@@ -77,6 +77,15 @@ test('a problem counts until its value, or the other one of the pair, is changed
   assert.equal(current(reported, { a: 9, b: 5, c: '' }).length, 2);
   assert.deepEqual(current(reported, { a: 9, b: 10, c: '' }).map((p) => p.setting), ['c']);
   assert.deepEqual(current(reported, { a: 9, b: 5 }), [pair]);
+});
+
+test('advice is only for the value it is about, not for one that was refused', () => {
+  const reported = { sent: { a: 9, b: 5, c: 1 }, problems: [{ setting: 'a', other: 'b', code: 'above_other' }] };
+  assert.equal(isAbout(reported, { a: 9, b: 5, c: 1 }, 'c'), true);
+  assert.equal(isAbout(reported, { a: 9, b: 5, c: 1 }, 'd'), true, 'a default');
+  assert.equal(isAbout(reported, { a: 9, b: 5, c: 2 }, 'c'), false, 'changed since');
+  assert.equal(isAbout(reported, { a: 9, b: 5, c: 1 }, 'a'), false, 'refused');
+  assert.equal(isAbout(reported, { a: 9, b: 10, c: 1 }, 'a'), false, 'refused, and only the other one was changed since');
 });
 
 test('every problem has words', () => {

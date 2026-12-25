@@ -459,6 +459,25 @@ func TestUnknownSettingsDoNotStopAQuiz(t *testing.T) {
 	// A value that is no longer allowed is shown and can be fixed, but never replaced silently.
 	try(s.settings, wrong, "", 200, `"problems":[{"code":"out_of_range","setting":"time_limit"}]`)
 	try(s.quizInfo, wrong, "", 422, "quiz_invalid")
+	try(s.createGame, wrong, fmt.Sprintf(`{"quiz":%d}`, wrong), 422, "quiz_invalid")
+
+	// What could be stored before a limit came still plays, so no page calls it broken, and other settings can be saved.
+	levels := `[{"label":"` + strings.Repeat("x", 60) + `","correct":400,"wrong":0},{"label":"Yakin","correct":900,"wrong":-500}]`
+	q.Settings = settings.Values{"confidence.levels": json.RawMessage(levels)}
+	old, err := s.quizzes.AddQuiz(t.Context(), 1, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revision, err := settings.Revision(q.Settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	try(s.settings, old, "", 200, `"problems":[]`)
+	try(s.quizInfo, old, "", 200, `"changed":[{"label":"Tingkat keyakinan"}]`)
+	try(s.saveSettings, old, fmt.Sprintf(`{"revision":%q,"values":{"confidence.levels":%s,"time_limit":50}}`, revision, levels), 200, `"problems":[]`)
+	try(s.settings, old, "", 200, `"time_limit":50`)
+	try(s.settings, old, "", 200, strings.Repeat("x", 60))
+	try(s.createGame, old, fmt.Sprintf(`{"quiz":%d}`, old), 201, "code")
 }
 
 // The editor shows a question as a phone does, by the rules of its quiz.

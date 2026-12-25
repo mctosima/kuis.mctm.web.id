@@ -15,7 +15,7 @@ import { HostButton, listAddress, settingsAddress } from '../HostButton';
 import { Confirm } from '../Modal';
 import { Control, wide } from './controls';
 import { settingsCopier } from './copy.ts';
-import { asLevels, change, current, describe, explain, layout, notUsed, type Reported, same, stable, valueOf, type Values, without } from './settings.ts';
+import { asLevels, change, current, describe, explain, isAbout, layout, notUsed, type Reported, stable, valueOf, type Values, without } from './settings.ts';
 
 const t = words.settings;
 const path = (quiz: number | string) => `/api/quizzes/${encodeURIComponent(quiz)}/settings`;
@@ -90,7 +90,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: SettingsPage }) 
   const { common, more: sections, above } = layout(page, query);
   const advanced = settings.filter((def) => !def.common).map((def) => def.key);
   const changed = settings.filter((def) => def.key in values).map((def) => def.key);
-  const advice = known.advice.filter((a) => same(known.sent[a.setting], values[a.setting]));
+  const advice = known.advice.filter((a) => isAbout(known, values, a.setting));
   const inside = (keys: string[]) => keys.filter((key) => advanced.includes(key)).length;
 
   const edit = (def: Definition, value: unknown) => {
@@ -189,7 +189,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: SettingsPage }) 
       values={values}
       problems={problems.filter((p) => p.setting === def.key)}
       advice={advice.filter((a) => a.setting === def.key)}
-      ranges={same(known.sent[def.key], values[def.key]) && !refused.includes(def.key) ? known.ranges : null}
+      ranges={isAbout(known, values, def.key) ? known.ranges : null}
       rules={page}
       open={form === def.key}
       onOpen={(open) => setForm(open ? def.key : null)}
