@@ -368,6 +368,28 @@ func TestDamagedGamesAreLeftOut(t *testing.T) {
 	}
 }
 
+// The rules of a running game were fixed when it was opened, so limits that came with a later release do not count.
+func TestGameWithOldSettingsIsReopened(t *testing.T) {
+	tb, rec := playRecorded(t, `{}`, "Ani")
+	load := func() SavedGame {
+		s, _ := rec.LoadGames(t.Context(), tb.clock)
+		return s[0]
+	}
+	long := strings.Repeat("x", 3000)
+	for name, value := range map[string]string{
+		"confidence.levels": `[{"label":"` + long[:60] + `","correct":400,"wrong":0},{"label":"Yakin","correct":700,"wrong":-200},{"label":"yakin","correct":1000,"wrong":-800}]`,
+		"warmup.question":   `{"type":"true_false","text":"` + long + `","options":["Benar","Salah"],"correct":1,"explanation":""}`,
+	} {
+		s := load()
+		s.Settings[name] = json.RawMessage(value)
+		if g, err := restoreGame(s, tb.clock, tb.hub.limits); err != nil {
+			t.Errorf("%s: not reopened: %v", name, err)
+		} else if name == "confidence.levels" && g.rules.ConfidenceLevels[0].Label != long[:60] {
+			t.Errorf("the levels became %+v", g.rules.ConfidenceLevels)
+		}
+	}
+}
+
 func TestRestoreReportsAnUnreachableDatabase(t *testing.T) {
 	if _, err := NewHub(DefaultLimits, &fakeRecorder{err: fmt.Errorf("down")}).Restore(t.Context()); err == nil || !strings.Contains(err.Error(), "down") {
 		t.Errorf("err %v", err)

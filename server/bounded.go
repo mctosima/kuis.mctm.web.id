@@ -83,7 +83,8 @@ func (m *quizMemory) reserve(ctx context.Context, host, n int64) (keep func(int6
 	}, nil
 }
 
-// bounded is for every request that reads or writes a whole quiz. next gets a body
+// bounded is for every request that reads or writes a whole quiz, and for every save that
+// a page makes by itself, such as the small one of the settings. next gets a body
 // that has arrived, and its answer is sent after it is done, so it holds a slot only
 // while the server and the database work, never while a browser is slow. Reserving
 // comes before the slot, so nobody holds a slot while waiting for the other.

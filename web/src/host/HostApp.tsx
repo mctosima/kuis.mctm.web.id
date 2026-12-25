@@ -15,12 +15,15 @@ import { Stage } from './Stage';
 import { useShownAgain } from './useShownAgain';
 
 const Editor = lazy(() => import('./editor/Editor'));
+const Settings = lazy(() => import('./settings/Settings'));
 
 const KEY = 'kuis:host';
 /** The quiz in the address, /host?kuis=12. Without one, the page shows the list. Links load the page again, so it never changes. */
 const quiz = new URLSearchParams(location.search).get('kuis');
 /** The quiz whose questions are edited, /host?edit=12. */
 const edit = location.pathname === '/host' ? new URLSearchParams(location.search).get('edit') : null;
+/** The quiz whose settings are changed, /host?atur=12. */
+const adjust = location.pathname === '/host' ? new URLSearchParams(location.search).get('atur') : null;
 
 export interface Room {
   type: 'host';
@@ -73,12 +76,12 @@ const forget = (room: Room) => {
 // The teacher chose to go on with the game that was offered.
 if (location.pathname + location.search === resumeAddress) take(saved.get<Room>(KEY), '/host');
 
-/** The editor comes first, so opening it never takes over a game that is running in another window. */
+/** The editor and the settings come first, so opening them never takes over a game that is running in another window. */
 export default function HostApp() {
-  if (edit === null) return <Host />;
+  if (edit === null && adjust === null) return <Host />;
   return (
     <Login plain>
-      <Editor quiz={edit} />
+      {edit !== null ? <Editor quiz={edit} /> : <Settings quiz={adjust!} />}
     </Login>
   );
 }

@@ -1,5 +1,5 @@
 // Every word the user sees. To add English, add a second object of this shape.
-import type { Level, RevoteScoring } from './types';
+import type { ChangedSetting, Level, RevoteScoring } from './types';
 
 const number = new Intl.NumberFormat('id-ID');
 const minus = (text: string) => text.replace('-', '−');
@@ -57,7 +57,7 @@ export const id = {
   revoteScoring: revote,
   correct: 'Jawaban benar',
 
-  range: ({ range }: Level) => {
+  range: ({ range }: Pick<Level, 'range'>) => {
     if (!range.best) return 'Tidak pernah paling untung';
     if (range.from <= 0 && range.to >= 100) return 'Selalu paling untung';
     if (range.from <= 0) return `Paling untung kalau peluang benarmu di bawah ${range.to}%`;
@@ -350,6 +350,91 @@ export const id = {
     stay: 'Tetap di sini',
     leave: 'Keluar tanpa menyimpan',
     loadFailed: 'Soal kuis ini belum bisa dibuka. Coba lagi sebentar lagi.',
+  },
+
+  settings: {
+    title: 'Pengaturan kuis',
+    short: 'Pengaturan',
+    start: 'Halaman awal kuis',
+    main: 'Yang sering diubah',
+    advanced: 'Lanjutan',
+    search: 'Cari pengaturan',
+    searchHint: 'Misalnya: peringkat, diskusi, acak',
+    nothing: 'Tidak ada pengaturan yang cocok. Coba kata lain.',
+    alsoAbove: 'Ada di bagian atas:',
+    other: 'Lainnya',
+    allDefault: 'Semua masih memakai aturan bawaan.',
+    changed: (n: number) => `${n} diubah dari bawaan`,
+    warnings: (n: number) => `${n} perlu dilihat`,
+    unsaved: (n: number) => `${n} belum tersimpan`,
+    reset: 'Kembalikan ke bawaan',
+    resetOne: 'Kembalikan',
+    resetLabel: (label: string) => `Kembalikan ke bawaan: ${label}`,
+    default: (text: string) => (text ? `Diubah. Bawaannya ${text}.` : 'Diubah.'),
+    wasReset: (label: string) => `“${label}” kembali ke bawaan.`,
+    allReset: 'Semua pengaturan kembali ke bawaan.',
+    undo: 'Urungkan',
+    on: 'Nyala',
+    off: 'Mati',
+    notUsed: (label: string, value: string, isSwitch: boolean) => `Tidak dipakai selama “${label}” ${isSwitch ? '' : 'diisi '}${value}.`,
+    unknownType: 'Halaman ini belum bisa mengubah pengaturan ini. Muat ulang halaman ini.',
+    quote: (text: string) => `“${text}”`,
+
+    level: (n: number) => `Tingkat ${n}`,
+    levelLabel: 'Nama',
+    levelRemove: (label: string) => `Hapus tingkat ${label}`,
+    levelRemoved: (label: string) => (label ? `Tingkat “${label}” dihapus.` : 'Satu tingkat dihapus.'),
+    levelAdd: 'Tambah tingkat',
+    levelsFull: (max: number) => `Sudah ${max} tingkat, paling banyak.`,
+    rangeLater: 'Kapan tingkat ini paling untung dihitung setelah tersimpan.',
+    questionOpen: 'Ubah soal',
+    questionClose: 'Selesai',
+
+    // A legal choice that weakens the quiz. Never in the way.
+    neverBest: (labels: string[]) => `${listing.format(labels.map((l) => `“${l}”`))} tidak pernah menjadi pilihan paling untung, jadi peserta yang cermat tidak akan memilihnya.`,
+    guessPays: (label: string, options: number) => `Asal menebak dengan “${label}” sudah paling untung, misalnya di soal dengan ${options} pilihan. Poinnya jadi tidak membedakan yang yakin dari yang menebak.`,
+
+    // Why a value is not stored, beside its field.
+    problems: {
+      value_invalid: 'Pilihan ini tidak bisa dipakai. Pilih lagi, atau kembalikan ke bawaan.',
+      text_missing: 'Isi dulu teksnya.',
+      label_missing: 'Beri nama tingkat ini.',
+      label_twice: 'Nama ini sudah dipakai tingkat lain.',
+      question: 'Lengkapi soal ini dulu. Sampai itu, kuis memakai soal pemanasan yang terakhir tersimpan.',
+      setting_unknown: 'Pengaturan ini tidak dikenal server. Muat ulang halaman ini.',
+      other: 'Nilai ini belum bisa disimpan. Ubah, atau kembalikan ke bawaan.',
+    } as Record<string, string>,
+    numberFrom: (min: number, max: number, unit: string) => `Isi angka bulat ${score(min)} sampai ${score(max)}${unit && ` ${unit}`}.`,
+    tooLong: (max: number) => `Terlalu panjang. Paling banyak ${max} karakter.`,
+    levelsCount: (min: number, max: number) => `Perlu ${min} sampai ${max} tingkat.`,
+    above: (label: string) => `Tidak boleh lebih besar dari “${label}”.`,
+    below: (label: string) => `Tidak boleh lebih kecil dari “${label}”.`,
+
+    trouble: {
+      offline: { title: 'Server Khuizzz tidak menjawab.', body: 'Perubahanmu aman selama halaman ini terbuka. Kamu bisa terus mengubah, dan Khuizzz mencoba lagi sendiri.' },
+      failed: { title: 'Server Khuizzz sedang bermasalah.', body: 'Perubahanmu aman selama halaman ini terbuka. Kamu bisa terus mengubah, dan Khuizzz mencoba lagi sendiri.' },
+      login_required: { title: 'Sesi masukmu sudah berakhir.', body: 'Perubahanmu masih ada di halaman ini. Masuk lagi di tab baru, lalu kembali ke sini dan lanjutkan menyimpan.' },
+      not_host: { title: 'Akun yang sedang masuk belum bisa menyimpan kuis.', body: 'Perubahanmu masih ada di halaman ini. Masuk dengan akun pengajarmu di tab baru, lalu kembali ke sini dan lanjutkan menyimpan.' },
+      not_teacher: { title: 'Alamat ini tidak bisa menyimpan kuis.', body: 'Perubahanmu masih ada di halaman ini. Kuis hanya bisa disimpan dari laptop yang menjalankan aplikasi Khuizzz.' },
+      quiz_changed: { title: 'Pengaturan kuis ini sudah diubah di jendela lain.', body: 'Perubahanmu masih ada di halaman ini. Simpan sebagai kuis baru dengan soal yang sama supaya keduanya aman, atau buka versi terbaru dan tinggalkan perubahanmu.' },
+      quiz_not_found: { title: 'Kuis ini tidak ada lagi. Mungkin sudah dihapus di jendela lain.', body: 'Pengaturanmu masih ada di halaman ini, tetapi soalnya sudah ikut terhapus. Kamu bisa menyimpan pengaturan ini sebagai kuis baru yang masih kosong.' },
+      quiz_too_large: { title: 'Ada tulisan yang terlalu panjang.', body: 'Pendekkan tulisan itu. Semua perubahan disimpan lagi setelah itu.' },
+      bad_request: { title: 'Server tidak mengenali pengaturan ini.', body: 'Mungkin Khuizzz baru diperbarui. Catat perubahanmu dulu, lalu muat ulang halaman ini.' },
+    } as Record<string, { title: string; body: string }>,
+    asNewDone: (title: string) => `Pengaturanmu sekarang ada di kuis baru, “${title}”.`,
+    asNewEmpty: 'Kuis baru itu belum punya soal.',
+    leaveTitle: 'Ada pengaturan yang belum tersimpan',
+    leaveBody: 'Nilai yang ditandai tidak bisa dipakai. Kalau keluar sekarang, nilai itu hilang dan kuis memakai yang terakhir tersimpan.',
+    loadFailed: 'Pengaturan kuis ini belum bisa dibuka. Coba lagi sebentar lagi.',
+
+    // On the start page.
+    summary: (parts: string[], more: number) => `Diubah dari bawaan: ${listing.format(more ? [...parts, `${more} lainnya`] : parts)}.`,
+    is: ({ label, value, on, number: n, unit }: ChangedSetting) => {
+      const text = on !== undefined ? (on ? 'nyala' : 'mati') : n !== undefined ? [score(n), unit].filter(Boolean).join(' ') : value;
+      return text ? `${label} (${text})` : label;
+    },
+    broken: 'Ada pengaturan kuis ini yang tidak bisa dipakai lagi.',
+    fix: 'Perbaiki pengaturan',
   },
 
   host: {
