@@ -325,3 +325,39 @@ func TestHostEditsQuestions(t *testing.T) {
 		t.Errorf("before %s\nafter  %s", before, after)
 	}
 }
+
+// The editor shows a question as a phone does, by the rules of its quiz.
+func TestQuestionsHaveThePhoneRules(t *testing.T) {
+	quizzes := library.NewMemory()
+	s := &server{quizzes: quizzes}
+	for name, c := range map[string]struct {
+		settings settings.Values
+		want     string // "" means no phone rules at all
+	}{
+		"other rules": {settings.Values{"time_limit": json.RawMessage("75"), "points.multiplier": json.RawMessage("3"), "question_on_phone": json.RawMessage("false")},
+			`{"time_limit":75,"multiplier":3,"question_on_phone":false}`},
+		"no limit":  {settings.Values{"time_limit": json.RawMessage("null"), "points.multiplier": json.RawMessage("0")}, `{"time_limit":null,"multiplier":0,"question_on_phone":true}`},
+		"a mistake": {settings.Values{"time_limit": json.RawMessage("-1")}, ""},
+		"unknown":   {settings.Values{"gone": json.RawMessage("1")}, ""},
+	} {
+		// The question has a limit of its own, which must not be mixed in.
+		question := settings.Question{Type: "true_false", Text: "Benar?", Options: []string{"Benar", "Salah"}, Correct: 1, Settings: settings.Values{"time_limit": json.RawMessage("20")}}
+		id, err := quizzes.AddQuiz(t.Context(), 1, game.Quiz{Title: name, Settings: c.settings, Questions: []settings.Question{question}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, w := httptest.NewRequest("GET", "/", nil), httptest.NewRecorder()
+		r.SetPathValue("id", fmt.Sprint(id))
+		s.questions(w, r, 1)
+		var answer struct {
+			Phone     json.RawMessage
+			Questions []ask
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &answer); err != nil || w.Code != 200 || len(answer.Questions) != 1 {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+		if string(answer.Phone) != c.want {
+			t.Errorf("%s: phone rules %s, want %s", name, answer.Phone, c.want)
+		}
+	}
+}

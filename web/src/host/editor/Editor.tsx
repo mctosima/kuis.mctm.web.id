@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, Plus, Undo2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, Plus, Smartphone, Undo2, X } from 'lucide-react';
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { call, offlineText, type Problem } from '../../api';
 import { Desert } from '../../Desert';
@@ -10,9 +10,10 @@ import { Hidden } from '../Login';
 import { Confirm, Modal } from '../Modal';
 import { type Answer, Autosave } from './autosave.ts';
 import { copier, isContent, isLost } from './copy.ts';
+import { PreviewColumn, PreviewDialog } from './PhonePreview';
 import { QuestionForm } from './QuestionForm';
 import { QuestionList } from './QuestionList';
-import { changeType, content, emptyQuestion, type Entry, inQuestion, isDraft, move, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules } from './questions.ts';
+import { changeType, content, emptyQuestion, type Entry, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules } from './questions.ts';
 import { Message, Trouble } from './Trouble';
 import { useAutosave } from './useAutosave';
 
@@ -77,12 +78,12 @@ export default function Editor({ quiz }: { quiz: string }) {
   return (
     <div className="relative isolate min-h-dvh bg-sky">
       <Scene />
-      <header className="sky-ink mx-auto flex min-h-16 max-w-[76rem] items-center px-4 md:px-6">
+      <header className="sky-ink mx-auto flex min-h-16 max-w-[90rem] items-center px-4 md:px-6">
         <a href={listAddress} className={cn(link, '-ml-1.5 hover:underline')}>
           <ChevronLeft aria-hidden className="size-6 shrink-0" /> {t.back}
         </a>
       </header>
-      <main className="sky-ink mx-auto max-w-[76rem] px-4 pt-10 pb-60 md:px-6 md:pt-20">
+      <main className="sky-ink mx-auto max-w-[90rem] px-4 pt-10 pb-60 md:px-6 md:pt-20">
         {problem ? (
           <>
             <h1 role="alert" className="max-w-[26ch] text-4xl font-bold text-balance">
@@ -132,6 +133,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const [said, setSaid] = useState('');
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [looking, setLooking] = useState(false);
   const [busy, setBusy] = useState<'copy' | 'newest' | null>(null);
   const [failed, setFailed] = useState<{ way: 'copy' | 'newest'; problem: Problem } | null>(null);
   const [copy] = useState(() => copier(inTime));
@@ -157,6 +159,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   useEffect(() => {
     const back = () => {
       history.replaceState(history.state, '', address(target.current)); // it can have become another quiz
+      setLooking(false); // its question can go out of view
       const at = inHistory();
       if (at !== undefined && list.length > 0) {
         setOpen((list[at] ?? list[0]).key);
@@ -306,6 +309,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       target.current = made.id;
       setQuiz(made.id);
       setTitle(made.title);
+      setRules((old) => ({ ...old, phone: made.phone }));
       history.replaceState(history.state, '', address(made.id)); // a reload opens the new quiz
       auto.adopt(made.content, made.revision); // what was typed in the meantime is saved next
       setTold(stop === 'quiz_changed' ? `${t.asNewDone(made.title)} ${t.oldKept}` : t.asNewDone(made.title));
@@ -323,6 +327,8 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       setTold(t.newestDone);
       if (!next.length && inside) toList();
     });
+
+  const preview = entry && { question: entry.q, index, total: list.length, phone: phoneRules(entry.q, wrong[index], rules) };
 
   const pill = 'rounded-full bg-tile px-3 py-1.5';
   const status = trouble ? (
@@ -364,7 +370,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     <div data-editor data-scroll className="relative isolate min-h-dvh overflow-clip bg-sky">
       <Scene list={list.length > 0} />
       <header className="sky-ink sticky top-0 z-20 bg-sky pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex min-h-16 max-w-[76rem] items-center justify-between gap-3 px-4 md:px-6">
+        <div className="mx-auto flex min-h-16 max-w-[90rem] items-center justify-between gap-3 px-4 md:px-6">
           {inside && (
             <button type="button" onClick={toList} className={cn(link, '-ml-1.5 md:hidden')}>
               <ChevronLeft aria-hidden className="size-6 shrink-0" /> {t.allQuestions}
@@ -390,7 +396,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       <p role="status" className="sr-only">
         {said}
       </p>
-      <div ref={box} tabIndex={-1} className={cn('md:mx-6 md:rounded-2xl xl:mx-auto xl:max-w-[73rem]', (trouble || told) && 'bg-tile px-4 py-4 md:px-6')}>
+      <div ref={box} tabIndex={-1} className={cn('md:mx-6 md:rounded-2xl min-[90rem]:mx-auto min-[90rem]:max-w-[87rem]', (trouble || told) && 'bg-tile px-4 py-4 md:px-6')}>
         {!trouble && told && <Message title={told} />}
         {trouble && (
           <Trouble
@@ -409,7 +415,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       </div>
 
       {list.length === 0 ? (
-        <main className="sky-ink mx-auto max-w-[76rem] px-4 pt-10 pb-60 md:px-6 md:pt-20">
+        <main className="sky-ink mx-auto max-w-[90rem] px-4 pt-10 pb-60 md:px-6 md:pt-20">
           <h1 className="max-w-[20ch] text-4xl font-bold break-words text-balance md:text-5xl">{title}</h1>
           <p className="mt-4 max-w-[40ch] text-xl text-pretty">{t.empty}</p>
           <HostButton primary id="first" onClick={add} className="mt-8 min-h-14 px-8 text-xl">
@@ -418,7 +424,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
           {notice}
         </main>
       ) : (
-        <main className="mx-auto max-w-[76rem] md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-6 md:px-6 md:pt-6 lg:gap-8 xl:grid-cols-[19rem_minmax(0,1fr)]">
+        <main className="mx-auto max-w-[90rem] md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-6 md:px-6 md:pt-6 lg:gap-8 xl:grid-cols-[16rem_minmax(0,1fr)_auto] xl:gap-6 min-[90rem]:grid-cols-[19rem_minmax(0,1fr)_auto] min-[90rem]:gap-8">
           <nav
             aria-label={t.list}
             className={cn('relative flex flex-col max-md:px-4 max-md:pb-60 md:sticky md:top-20 md:max-h-[calc(100dvh-6rem)]', inside && 'max-md:hidden')}
@@ -453,6 +459,11 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
                     total={list.length}
                     quiet={entry.fresh === true}
                     lostCorrect={lostCorrect}
+                    preview={
+                      <HostButton id="q-preview" onClick={() => setLooking(true)} className="-mx-3 min-h-13 px-3! text-accent xl:hidden">
+                        <Smartphone aria-hidden className="size-5" /> {t.preview.open}
+                      </HostButton>
+                    }
                     onChange={(q) => change(entry.key, (e) => ({ ...e, q }))}
                     onType={(type) => change(entry.key, (e) => changeType(e, type, rules))}
                     onRemoveOption={dropOption}
@@ -486,10 +497,21 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
               </div>
             </div>
           )}
+          {preview && <PreviewColumn key={entry.key} {...preview} />}
           {notice}
         </main>
       )}
 
+      {looking && preview && (
+        <PreviewDialog
+          {...preview}
+          full={onPhone()}
+          onClose={() => {
+            setLooking(false);
+            later('q-preview');
+          }}
+        />
+      )}
       {asking && <Confirm title={t.newestTitle} body={t.newestBody} action={t.newestAction} onClose={() => setAsking(false)} onConfirm={openNewest} />}
       {leaving && trouble && (
         <Modal label={t.leaveTitle} alert onClose={() => setLeaving(false)}>

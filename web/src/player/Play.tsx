@@ -1,9 +1,10 @@
 import { Check, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Campfire, Desert } from '../Desert';
-import { Clock, cn, Letter } from '../shared';
+import { cn, Letter } from '../shared';
 import { gain, id, score, spacedCode } from '../strings';
 import type { GameState } from '../types';
+import { page, QuestionBody, QuestionHeader } from './Question';
 
 interface Props {
   state: GameState;
@@ -17,17 +18,12 @@ const t = id.player;
 export function Play({ state, deadline, send }: Props) {
   if (state.phase === 'lobby') return <Lobby state={state} />;
   const tag = state.warmup ? id.warmup : id.questionOf(state.number, state.total);
-  const multiplier = !state.warmup && state.question && state.question.multiplier !== 1;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-      <header className="flex min-h-9 items-center justify-between gap-3 text-mute">
-        <p>
-          {tag}
-          {state.phase === 'revote' && <>, {id.revoteTag.toLowerCase()}</>}
-          {multiplier && <strong className="ml-2 font-semibold text-ink">{id.multiplier(state.question!.multiplier)}</strong>}
-        </p>
-        <Clock deadline={state.phase === 'result' ? null : deadline} className="-mr-[0.3em] text-2xl" />
-      </header>
+    <main className={cn(page, 'min-h-dvh')}>
+      <QuestionHeader multiplier={state.warmup ? 1 : (state.question?.multiplier ?? 1)} deadline={state.phase === 'result' ? null : deadline}>
+        {tag}
+        {state.phase === 'revote' && <>, {id.revoteTag.toLowerCase()}</>}
+      </QuestionHeader>
       {(state.phase === 'question' || state.phase === 'revote') && <Answer state={state} send={send} />}
       {state.phase === 'paused' && <Paused />}
       {state.phase === 'closed' && <Closed state={state} />}
@@ -64,32 +60,17 @@ function Answer({ state, send }: Omit<Props, 'deadline'>) {
   if (!question) return null;
   if (me!.answer?.locked) return <Locked state={state} />;
 
-  const hidden = question.text === '';
   if (pick === null || !levels) {
     return (
-      <section className="flex flex-1 flex-col">
-        <h1 className="my-6 text-2xl font-bold break-words text-balance">{hidden ? t.pickLetter : question.text}</h1>
-        <ul className={cn('mt-auto grid gap-3', hidden && 'grid-cols-2')}>
-          {question.options.map((text, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                onClick={() => {
-                  setPick(i);
-                  send({ type: 'answer', option: i });
-                }}
-                className={cn(
-                  'flex w-full items-center gap-4 rounded-2xl bg-tile px-4 py-3 text-left shadow-sm hover:bg-tile/70 active:bg-line',
-                  hidden ? 'min-h-28 justify-center text-4xl' : 'min-h-16 text-lg',
-                )}
-              >
-                <Letter option={i} />
-                {!hidden && <span className="min-w-0 break-words">{text}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <QuestionBody
+        text={question.text}
+        options={question.options}
+        lettersOnly={question.text === ''}
+        onPick={(i) => {
+          setPick(i);
+          send({ type: 'answer', option: i });
+        }}
+      />
     );
   }
 

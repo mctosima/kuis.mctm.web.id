@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeType, check, content, emptyQuestion, type Entry, explain, inQuestion, isDraft, move, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules, summary } from './questions.ts';
+import { changeType, check, content, emptyQuestion, type Entry, explain, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules, summary } from './questions.ts';
 
 const rules: Rules = {
   limits: { questions: 100, text: 2000, option: 300, explanation: 2000 },
@@ -114,4 +114,21 @@ test('one line about a question', () => {
   assert.deepEqual(summary([1, 2, 3].map((option) => ({ code: 'option_empty', option })))?.text, 'Belum ada: 3 pilihan');
   assert.deepEqual(summary([{ code: 'text_missing' }, { code: 'explanation_too_long' }]), { text: 'Terlalu panjang: penjelasan', blocked: true });
   assert.equal(summary([{ code: 'setting_invalid', setting: 'x' }])?.text, 'Perlu diperbaiki: aturan khusus');
+});
+
+test('a phone shows a question by its own rules, then by those of the quiz', () => {
+  const phone = { time_limit: 75, multiplier: 3, question_on_phone: false };
+  const see = (settings: Question['settings'], with_: Rules = { ...rules, phone }, issues: Parameters<typeof phoneRules>[1] = []) => phoneRules({ ...q(1), settings }, issues, with_);
+  assert.deepEqual(see(undefined), phone);
+  assert.deepEqual(see({ time_limit: 20 }), { ...phone, time_limit: 20 });
+  assert.deepEqual(see({ time_limit: null, 'points.multiplier': 0 }), { ...phone, time_limit: null, multiplier: 0 }, 'no limit, not scored');
+  for (const wrong of ['20', 0, -5, 2.5, true, {}, NaN]) assert.equal(see({ time_limit: wrong }).time_limit, 75, `limit ${wrong}`);
+  for (const wrong of ['2', -1, 1.5, null, []]) assert.equal(see({ 'points.multiplier': wrong }).multiplier, 3, `multiplier ${wrong}`);
+  assert.deepEqual(see({ question_on_phone: true }), phone, 'only the quiz decides this');
+  const refused = [{ code: 'setting_invalid', setting: 'time_limit' }];
+  assert.deepEqual(see({ time_limit: 9999, 'points.multiplier': 2 }, undefined, refused), { ...phone, multiplier: 2 }, 'the server knows how much is too much');
+});
+test('without the rules of the quiz, a phone shows only what is known', () => {
+  assert.deepEqual(phoneRules({ ...q(1), settings: undefined }, [], rules), { time_limit: null, multiplier: 1, question_on_phone: true });
+  assert.deepEqual(phoneRules(q(1), [], rules), { time_limit: 20, multiplier: 1, question_on_phone: true });
 });
