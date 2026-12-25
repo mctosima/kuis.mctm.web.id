@@ -3,8 +3,8 @@
 //   PW=<folder playwright-core> node main-pengaturan.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: mengubah tiap jenis pengaturan (termasuk mematikan satu), simpan otomatis, muat ulang, nilai yang salah tidak menahan yang benar,
 // peringatan, kembalikan ke bawaan lalu urungkan, cari, pengaturan yang belum dikenal halaman, kuis diubah atau dihapus di jendela lain (juga saat yang dikirim salah), simpan sebagai
-// kuis baru (juga dari editor soal, dengan pratinjau HP yang memakai aturan kuis itu), putus koneksi, sesi habis, permainan yang benar-benar memakai nilai baru, halaman awal tanpa kunci jawaban,
-// kuis yang sedang berjalan tidak diambil alih (juga lewat tautan ke halaman awal), dan ukuran tombol di HP. Galat server yang sulit dibuat sungguhan (401) ditirukan di jaringan.
+// kuis baru (juga dari editor soal, dengan pratinjau HP yang memakai aturan kuis itu), putus koneksi, server sibuk, sesi habis, permainan yang benar-benar memakai nilai baru, halaman awal tanpa kunci jawaban,
+// kuis yang sedang berjalan tidak diambil alih (juga lewat tautan ke halaman awal), dan ukuran tombol di HP. Galat server yang sulit dibuat sungguhan (401, 503) ditirukan di jaringan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -463,6 +463,24 @@ await run('Koneksi putus dan sesi habis', async () => {
   await t.click('Coba sekarang');
   await t.saved();
   is('repeated first, then the newer value, without a conflict', [t.puts.map((p) => p.time_limit), await stored(id)], [[41, 41, 42], { time_limit: 42 }]);
+  // Server sedang menangani terlalu banyak kuis (K-078): ketikan tetap ada dan dikirim lagi tanpa menekan apa pun.
+  t.answer = { status: 503, error: 'failed' };
+  await t.field('time_limit').fill('47');
+  await t.see('Server Khuizzz sedang bermasalah.');
+  await t.field('leaderboard.show').selectOption('never');
+  is('a busy server keeps what was typed', [await t.field('time_limit').inputValue(), await t.status(), await stored(id)], ['47', 'Belum tersimpan', { time_limit: 42 }]);
+  t.answer = null;
+  await t.saved();
+  is('and it is saved by itself', await stored(id), { 'leaderboard.show': 'never', 'time_limit': 47 });
+  await t.field('leaderboard.show').selectOption('after_each');
+  await t.saved();
+  let busy = true;
+  await t.page.route('**/api/quizzes/*/settings', (route) => (busy ? route.fulfill({ status: 503, json: { error: 'failed' } }) : route.fallback()));
+  await t.page.reload();
+  await t.button('Coba lagi').waitFor();
+  busy = false;
+  await t.click('Coba lagi');
+  is('a page that could not open can be tried again', await soon(() => t.field('time_limit').inputValue().catch(() => null), '47'), '47');
   t.answer = { status: 401, error: 'login_required' };
   await t.field('time_limit').fill('43');
   await t.see('Sesi masukmu sudah berakhir.');

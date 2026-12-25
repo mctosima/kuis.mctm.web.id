@@ -206,12 +206,19 @@ func TestValueLimit(t *testing.T) {
 // Otherwise a browser would say that the connection was lost instead of what is wrong.
 func TestTooLargeIsReadToTheEnd(t *testing.T) {
 	s := &server{quizzes: library.NewMemory()}
-	for name, text := range map[string]string{
-		"bytes": `{"revision":"` + strings.Repeat("x", 2*maxQuestionsBody) + `"}`, "values": `{"questions":[` + strings.Repeat("{},", maxQuestionsValues*10) + `{}]}`,
+	questions, settings := s.bounded(maxQuestionsBody, 0, s.saveQuestions), s.bounded(maxSettingsBody, 0, s.saveSettings)
+	for name, c := range map[string]struct {
+		save hostHandler
+		text string
+	}{
+		"bytes":             {questions, `{"revision":"` + strings.Repeat("x", 2*maxQuestionsBody) + `"}`},
+		"values":            {questions, `{"questions":[` + strings.Repeat("{},", maxQuestionsValues*10) + `{}]}`},
+		"bytes in settings": {settings, `{"revision":"` + strings.Repeat("x", 2*maxSettingsBody) + `"}`},
+		"many settings":     {settings, `{"values":{"x":[` + strings.Repeat("1,", maxSettingsValues*10) + `1]}}`},
 	} {
-		body := strings.NewReader(text)
+		body := strings.NewReader(c.text)
 		w, r := httptest.NewRecorder(), httptest.NewRequest("PUT", "/", body)
-		if s.saveQuestions(w, r, 1); w.Code != 413 || body.Len() != 0 {
+		if c.save(w, r, 1); w.Code != 413 || body.Len() != 0 {
 			t.Errorf("%s: %d with %d bytes not read", name, w.Code, body.Len())
 		}
 	}
@@ -426,6 +433,13 @@ func TestSettingsGoAlongInACopy(t *testing.T) {
 	phone(made, 90)
 	b.send("POST", "/api/quizzes", ask{"title": "e", "from": source, "settings": mine}, 404, "quiz_not_found")
 	b.send("POST", "/api/quizzes", ask{"title": "e", "settings": ask{"x": strings.Repeat("x", maxSettingsBody)}}, 413, "quiz_too_large")
+	// Settings can be larger than the other requests, up to a long warm-up question.
+	long := strings.Repeat("\u0001", settings.Longest.Text) // six bytes each on the way
+	warmup := ask{"type": "true_false", "text": long, "options": []string{"Benar", "Salah"}, "correct": 1, "explanation": long}
+	if 6*2*len(long) < maxQuizBody {
+		t.Error("the warm-up question is too short for this test")
+	}
+	b.send("GET", path(b.send("POST", "/api/quizzes", ask{"title": "f", "settings": ask{"warmup.question": warmup}}, 201, "id"), "settings"), nil, 200, `"explanation"`)
 }
 
 // A newer version, or an older one that is running again, may have stored settings that this one does not know.
