@@ -29,7 +29,7 @@ IDs are never reused.
 | K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code. "Simpan sebagai kuis baru" in the question editor (`copy.ts`) must take the settings of the quiz along, as "Duplikat" does, without ever leaving a copy that looks finished but has the questions of the other window | P1 | M | In review |
 | K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Waiting for K-016 |
 | K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | Ready |
-| K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Ready |
+| K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Ready. Split it before work starts |
 | K-020 | Math (LaTeX) and code in questions, options, and explanations | Both are readable on phones and the projector, load only when used, show in the editor preview, and survive paste from AI: [format](03-quizzes-and-questions.md#math-and-code) | P1 | M | Ready |
 | K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default | P2 | L | Waiting for K-016 |
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Waiting for K-016 |
@@ -70,6 +70,7 @@ IDs are never reused.
 | K-082 | A browser remembers only its newest game. With two live games, the older one is not offered any more once its window is closed | P3 | S | Ready |
 | K-083 | On phones, the teacher's live screen breaks answers in the middle of words, and squeezes the result page | P3 | S | Ready |
 | K-084 | The [slots for whole quizzes](06-technical.md#memory) have no share per host. One host who opens many large lists at once can make others wait, or get `failed`. Idea: at most two of the three slots for one host (`server/bounded.go`) | P3 | S | Ready. Do it before K-013 |
+| K-085 | Logging out does not make the browser forget a running game. On a shared laptop, the next person can continue the game of the teacher before them. Forget it at logout, or check on the server that the game belongs to the account | P2 | S | Ready. Do it before K-013 |
 
 ## Ideas, not approved
 
