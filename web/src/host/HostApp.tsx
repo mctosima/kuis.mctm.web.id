@@ -4,7 +4,7 @@ import { id } from '../strings';
 import { saved, useGame } from '../useGame';
 import { ControlBar } from './ControlBar';
 import { Finish } from './Finish';
-import { HostButton } from './HostButton';
+import { HostButton, resumeAddress } from './HostButton';
 import { Lobby } from './Lobby';
 import { Login } from './Login';
 import { Paused } from './Paused';
@@ -17,8 +17,6 @@ const Editor = lazy(() => import('./editor/Editor'));
 const KEY = 'kuis:host';
 /** The quiz in the address, /host?kuis=12. Without one, the page shows the list. Links load the page again, so it never changes. */
 const quiz = new URLSearchParams(location.search).get('kuis');
-/** The list itself, /host?daftar. Any other address goes on with the game of this browser, so the projector can be loaded again. */
-const onlyList = new URLSearchParams(location.search).has('daftar');
 /** The quiz whose questions are edited, /host?edit=12. */
 const edit = location.pathname === '/host' ? new URLSearchParams(location.search).get('edit') : null;
 
@@ -28,6 +26,21 @@ export interface Room {
   token: string;
   joinUrl: string;
 }
+
+/**
+ * The game of this window. The browser keeps it with the page in its history, so loading the page again goes on with it. The newest game
+ * of the whole browser (KEY) is only offered: another window may be running it, and joining would take it over.
+ */
+const ofWindow = {
+  get: () => ((history.state as Room | null)?.type === 'host' ? (history.state as Room) : null),
+  set: (room: Room | null) => history.replaceState(room, ''),
+};
+// The teacher chose to go on with the newest game. From here on it is the game of this window.
+if (location.pathname + location.search === resumeAddress) history.replaceState(saved.get<Room>(KEY), '', '/host');
+
+const forget = (room: Room | null) => {
+  if (saved.get<Room>(KEY)?.code === room?.code) saved.set(KEY, null); // another window may have opened a newer one
+};
 
 /** The editor comes first, so opening it never takes over a game that is running in another window. */
 export default function HostApp() {
@@ -40,38 +53,44 @@ export default function HostApp() {
 }
 
 function Host() {
-  const [room, setRoom] = useState(() => (onlyList ? null : saved.get<Room>(KEY)));
+  const [room, setRoom] = useState(ofWindow.get);
   const { state, deadline, joinUrl, lost, stopped: last, send } = useGame(room);
   const stopped = last?.hello === room ? last : null; // not the end of the room before this one
 
   const gone = stopped !== null && stopped.reason !== 'replaced' && state?.phase !== 'finished';
 
+  const replaced = stopped?.reason === 'replaced';
+
   useEffect(() => {
-    // Another window may have opened a newer room.
-    if (gone && saved.get<Room>(KEY)?.code === room?.code) saved.set(KEY, null);
-  }, [gone, room]);
+    if (gone) forget(room);
+    if (gone || replaced) ofWindow.set(null); // loading the page again must not take it back
+  }, [gone, replaced, room]);
 
   const enter = (next: Room) => {
     saved.set(KEY, next);
+    ofWindow.set(next);
     setRoom(next);
   };
   const leave = () => {
-    saved.set(KEY, null);
+    forget(room);
+    ofWindow.set(null);
     location.assign('/host');
   };
 
-  if (stopped?.reason === 'replaced') {
+  if (replaced) {
     return (
       <main className="flex min-h-dvh flex-col items-start justify-center gap-6 px-[8vw]">
         <h1 className="text-4xl font-bold text-balance">{id.errors.replaced}</h1>
-        <HostButton primary onClick={() => setRoom(saved.get<Room>(KEY))}>
+        <HostButton primary onClick={() => enter({ ...room! })}>
           {id.reopen}
         </HostButton>
       </main>
     );
   }
   if (!room || gone) {
-    return <Login>{quiz === null ? <QuizList running={onlyList && saved.get<Room>(KEY) !== null} /> : <Setup quiz={quiz} onOpen={enter} />}</Login>;
+    const newest = saved.get<Room>(KEY);
+    const running = newest !== null && newest.code !== room?.code; // not the one that just ended here
+    return <Login>{quiz === null ? <QuizList running={running} /> : <Setup quiz={quiz} running={running} onOpen={enter} />}</Login>;
   }
   if (!state?.host) {
     return (

@@ -85,8 +85,9 @@ How it works, at `/host?edit=12`:
 - **A question with a type or a rule that the server does not accept** is marked too. The teacher chooses another type, or removes the rule with "Lepas aturan ini".
 - **Reordering** works with "Naik" and "Turun" or by dragging. On a phone, the back button returns from the question to the list.
 - The editor keeps the normal text size, because nobody projects it.
-- **"Kuis saya" opens at `/host?daftar`,** which never joins the game that is running in this browser, and links to it instead. `/host` and `/host?kuis=12` do
-  join it, so the projector continues after a reload. This also happens when a quiz is opened from the list in a second window, which is a known issue (K-079).
+- **A running game belongs to one window.** That window goes straight back into it after a reload, a lost connection, or a server restart. In any other window,
+  "Kuis saya" (`/host`, `/host?daftar`) and the start page of a quiz (`/host?kuis=12`) only offer "Lanjutkan kuis yang berjalan". That link
+  (`/host?lanjut`) takes the game over, and the first window then says so and offers "Lanjutkan di sini".
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
   "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
 

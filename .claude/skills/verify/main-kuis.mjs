@@ -2,7 +2,7 @@
 // Memainkan satu kuis contoh penuh: satu guru dan lima pemain, lewat layar aslinya. Server harus sudah menyala.
 //   npm i --prefix <folder sementara> playwright-core
 //   PW=<folder sementara> node main-kuis.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
-// Yang diperiksa: Kuis saya (duplikat, ganti nama, buat, hapus), masuk, taruhan, diskusi, jawab ulang, nilai, muat ulang di tengah soal, hasil akhir, galat konsol, dan
+// Yang diperiksa: Kuis saya (duplikat, ganti nama, buat, hapus), masuk, taruhan, diskusi, jawab ulang, nilai, muat ulang di tengah soal, jendela kedua, hasil akhir, galat konsol, dan
 // jawaban benar tidak terkirim sebelum dibuka. Editor soal dicoba oleh main-editor.mjs. Angkanya mengikuti server/sample-quiz.json dan setelan bawaan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -91,6 +91,37 @@ await shot(players[0], 'phone-answer');
 await players[4].getByText('Pilih huruf sesuai layar kelas').waitFor();
 ok((await players[4].locator('main ul button span').first().boundingBox()).height > 50, 'Putri: large letters when the question is hidden on phones');
 hideText = false;
+// Jendela kedua di browser yang sama (K-079): judul kuis dan /host tidak mengambil alih kuis ini; hanya "Lanjutkan" yang boleh.
+const live = (p) => p.getByRole('button', { name: /^Tutup soal/ }), resume = (p) => p.getByRole('link', { name: 'Lanjutkan kuis yang berjalan' });
+const replaced = (p) => p.getByText('Kuis ini dibuka di jendela lain.');
+const still = async (m) => { await second.waitForTimeout(500); ok((await live(host).isVisible()) && !(await live(second).isVisible()), m); };
+const second = await hostCtx.newPage(); watch(second, 'second window');
+await second.goto(`${base}/host?daftar`);
+await second.getByRole('link', { name: title, exact: true }).click();
+const offered = await resume(second).or(live(second)).first().waitFor().then(() => resume(second).isVisible());
+ok(offered && (await second.getByRole('heading', { name: title }).isVisible()), 'a quiz title in a second window opens its start page, which offers the running game');
+await still('and the game stays in the first window');
+await shot(second, 'host-start-while-running');
+if (offered) {
+  await second.goto(`${base}/host`); await resume(second).waitFor();
+  await still('the teacher address in a second window does not take it over either');
+  await host.reload(); await live(host).waitFor(); ok(true, 'the first window reloads into the same question');
+  await second.goto(`${base}/host?kuis=${new URL(host.url()).searchParams.get('kuis')}`); await resume(second).click();
+  await live(second).waitFor(); await replaced(host).waitFor(); ok(true, 'choosing to go on takes the game over');
+  await second.reload(); await live(second).waitFor(); ok(true, 'and a reload stays in it');
+  await host.reload(); await resume(host).waitFor();
+  await host.waitForTimeout(500); ok(await live(second).isVisible(), 'a reload of the replaced window does not take it back');
+  await resume(host).click(); await live(host).waitFor(); await replaced(second).waitFor();
+  // Ruang kedua dari jendela lain: setiap jendela tetap pada kuisnya sendiri.
+  await second.goto(`${base}/host?kuis=0`); await second.getByRole('button', { name: 'Buka ruang tunggu' }).click();
+  await second.getByRole('button', { name: 'Tutup ruang' }).waitFor();
+  await host.reload(); await live(host).waitFor();
+  ok(await second.getByRole('button', { name: 'Tutup ruang' }).isVisible(), 'with a second room open, a reload returns to its own game');
+  await second.getByRole('button', { name: 'Tutup ruang' }).click();
+  await second.getByRole('alertdialog').getByRole('button', { name: 'Tutup ruang' }).click();
+  await second.getByRole('button', { name: 'Buka ruang tunggu' }).waitFor();
+}
+await second.close();
 await answer(players[1], 1, 1); await answer(players[2], 0, 2); await answer(players[3], 1, 2);
 await shot(host, 'host-question');
 await pick(players[0], 1); await players[0].getByText('Seberapa yakin?').waitFor(); await shot(players[0], 'phone-confidence');
