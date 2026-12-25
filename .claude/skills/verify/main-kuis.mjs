@@ -181,23 +181,45 @@ if (offered) {
   await host.evaluate(() => { window.late = false; held.onopen(); }); await replaced(second).waitFor();
   ok((await drop(host)) && (await live(host).isVisible()), 'a window that got the game while reconnecting keeps it after the next lost connection');
   await back();
+  // Jendela yang dibekukan browser menerima kabar "diterima" dari server terlambat, sesudah jendela lain melanjutkan kuisnya: yang terakhir tetap memilikinya.
+  const frozen = await hostCtx.newPage(); watch(frozen, 'frozen window');
+  let held = []; const thaw = () => { const all = held; held = null; for (const deliver of all) deliver(); };
+  await frozen.routeWebSocket(/\/ws/, (ws) => {
+    const server = ws.connectToServer(), pass = (deliver) => (held ? held.push(deliver) : deliver());
+    server.onMessage((m) => pass(() => ws.send(m))); server.onClose((code, reason) => pass(() => ws.close({ code, reason })));
+  });
+  await frozen.goto(`${base}/host?daftar`); await resume(frozen).click(); await replaced(host).waitFor();
+  await back(); thaw(); await replaced(frozen).waitFor();
+  ok((await drop(host)) && (await live(host).isVisible()), 'a frozen window that hears late that it had the game does not stop the window that has it now');
+  await back(); await host.reload();
+  ok(await shows(live(host)), 'nor after a reload');
+  await frozen.reload(); ok((await shows(replaced(frozen))) && (await live(host).isVisible()), 'and the frozen window does not take the game back');
+  await frozen.close(); await back();
+  // Catatan dari versi lama aplikasi (teks acak) tidak boleh mengunci guru.
+  await host.evaluate((key) => { localStorage.setItem(key, '"k3x9"'); sessionStorage.setItem(key, '"p7q1"'); }, `kuis:host:${host.last.code}`);
+  await host.reload(); ok(await shows(live(host)), 'a claim from an older version does not lock the teacher out');
+  await back();
   // Ruang kedua dari jendela lain: setiap jendela tetap pada kuisnya sendiri.
   await second.goto(`${base}/host?kuis=0`); await second.getByRole('button', { name: 'Buka ruang tunggu' }).click();
   await second.getByRole('button', { name: 'Tutup ruang' }).waitFor();
+  const offer = () => second.evaluate(() => JSON.parse(localStorage.getItem('kuis:host'))?.code);
   await host.reload(); await live(host).waitFor();
   ok(await second.getByRole('button', { name: 'Tutup ruang' }).isVisible(), 'with a second room open, a reload returns to its own game');
+  ok((await offer()) === second.last.code, 'and leaves the newer game on offer');
   await second.reload(); await second.getByRole('button', { name: 'Tutup ruang' }).waitFor(); ok(await live(host).isVisible(), 'and so does the window of the second room');
   await drop(host); await host.waitForTimeout(300);
-  ok((await second.evaluate(() => JSON.parse(localStorage.getItem('kuis:host')).code)) === second.last.code, 'a lost connection of the older game leaves the newer one on offer');
+  ok((await offer()) === second.last.code, 'a lost connection of the older game leaves the newer one on offer');
   // "Lanjutkan di sini" untuk ruang yang sudah ditutup tidak boleh menghapus kuis lain yang masih berjalan.
   const third = await hostCtx.newPage(); watch(third, 'third window');
   await third.goto(`${base}/host`); await resume(third).click(); await replaced(second).waitFor();
   await third.getByRole('button', { name: 'Tutup ruang' }).click();
   await third.getByRole('alertdialog').getByRole('button', { name: 'Tutup ruang' }).click();
   await third.getByRole('heading', { name: 'Kuis saya' }).waitFor(); await third.close();
-  await remember(host.last.code, await host.evaluate(() => history.state.token));
+  const again = (code) => second.waitForFunction((code) => JSON.parse(localStorage.getItem('kuis:host'))?.code === code, code, { timeout: 5_000 }).then(() => true, () => false);
+  await host.getByRole('button', { name: '+15 detik' }).click();
+  ok(await again(host.last.code), 'when the newer game is over, the older one is offered again');
   await here(second).click(); await second.getByRole('button', { name: 'Buka ruang tunggu' }).waitFor();
-  ok((await resume(second).isVisible()) && (await second.evaluate(() => JSON.parse(localStorage.getItem('kuis:host'))?.code)) === host.last.code, 'a closed room does not make the browser forget the other game');
+  ok((await shows(resume(second))) && (await offer()) === host.last.code, 'a closed room does not make the browser forget the other game');
 }
 await answer(players[1], 1, 1); await answer(players[2], 0, 2); await answer(players[3], 1, 2);
 await shot(host, 'host-question'); await bar('question');

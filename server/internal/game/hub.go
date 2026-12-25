@@ -171,6 +171,7 @@ func (h *Hub) Host(m Message, c Conn) (*Session, error) {
 		g.host.Close("replaced")
 	}
 	g.host = c
+	g.claim = max(h.now().UnixMilli(), g.claim+1) // the time, so it also rises after a restart
 	c.Send(g.hostState(h.now()))
 	return &Session{g: g, conn: c}, nil
 }

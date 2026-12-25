@@ -99,7 +99,10 @@ How it works, at `/host?edit=12`:
 - **A running game belongs to the window that the server accepted last.** That window goes straight back into it after a reload, the back button, a lost
   connection, or a server restart. In any other window, "Kuis saya" (`/host`, `/host?daftar`) and the start page of a quiz (`/host?kuis=12`) only offer
   "Lanjutkan kuis yang berjalan". That link (`/host?lanjut`) takes the game over. A window that lost its game says so, also after a reload or the back button,
-  and offers "Lanjutkan di sini".
+  and offers "Lanjutkan di sini". The server numbers the windows, so a window that was frozen in the background cannot claim the game late:
+  [messages](06-technical.md#game-states).
+- **With two running games, the one that the teacher chose last is offered.** Reloading the window of the other one does not change that. When the offered game is
+  over, the other one is offered again as soon as something changes in its window.
 - **Only a game that can go on is offered.** A finished game is not, and the start page asks the server about any other. Without an answer in 4 seconds it
   offers the game anyway, so a bad connection never keeps a teacher out of a class. Until then the start page is shown without its buttons, and keeps their place.
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
