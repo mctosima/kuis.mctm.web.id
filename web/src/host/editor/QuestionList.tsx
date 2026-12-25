@@ -1,18 +1,21 @@
-import { cn } from '@app/shared';
 import { GripVertical } from 'lucide-react';
 import { type PointerEvent as Press, useEffect, useRef, useState } from 'react';
-import { type Entry, isFresh } from './Editor';
-import { summary } from './words.ts';
+import { cn } from '../../shared';
+import { id } from '../../strings';
 import { Note } from './QuestionForm';
+import { type Entry, problems, type Rules, summary } from './questions.ts';
+
+const t = id.editor;
 
 interface Props {
   list: Entry[];
+  rules: Rules;
   open: number | null;
   onOpen: (key: number) => void;
   onMove: (from: number, to: number) => void;
 }
 
-export function QuestionList({ list, open, onOpen, onMove }: Props) {
+export function QuestionList({ list, rules, open, onOpen, onMove }: Props) {
   const rows = useRef<HTMLOListElement>(null);
   /** The question being dragged and the gap it would land in, 0 being above the first. */
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
@@ -63,7 +66,7 @@ export function QuestionList({ list, open, onOpen, onMove }: Props) {
       {list.map((entry, i) => {
         const { q, key } = entry;
         const current = key === open;
-        const wrong = summary(q);
+        const wrong = summary(problems(entry, rules));
         return (
           <li
             key={key}
@@ -80,15 +83,15 @@ export function QuestionList({ list, open, onOpen, onMove }: Props) {
               id={`row-${key}`}
               aria-current={current ? 'true' : undefined}
               onClick={() => onOpen(key)}
-              className="flex min-h-14 min-w-0 flex-1 items-start gap-3 relative rounded-xl py-3 pl-3 text-left"
+              className="relative flex min-h-14 min-w-0 flex-1 items-start gap-3 rounded-xl py-3 pl-3 text-left"
             >
               <span className="min-w-5 font-extrabold text-accent tabular-nums">
                 <span className="sr-only">Soal </span>
                 {i + 1}
               </span>
               <span className="min-w-0 flex-1">
-                <span className={cn('line-clamp-2 break-words', !q.text.trim() && 'text-mute')}>{q.text.trim() || 'Belum ada pertanyaan'}</span>
-                {wrong && !isFresh(entry) && (
+                <span className={cn('line-clamp-2 break-words', !q.text.trim() && 'text-mute')}>{q.text.trim() || t.noText}</span>
+                {wrong && !entry.fresh && (
                   <span className="mt-1 block">
                     <Note blocked={wrong.blocked}>{wrong.text}</Note>
                   </span>
@@ -97,7 +100,7 @@ export function QuestionList({ list, open, onOpen, onMove }: Props) {
             </button>
             <span
               aria-hidden
-              title="Seret untuk mengubah urutan"
+              title={t.drag}
               onPointerDown={(e) => start(e, i)}
               className={cn('relative flex w-11 shrink-0 touch-none items-center justify-center text-mute select-none', drag ? 'cursor-grabbing' : 'cursor-grab')}
             >

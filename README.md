@@ -21,7 +21,7 @@ Students answer on their phones, bet on how sure they are, talk it over when the
 </div>
 
 > [!NOTE]
-> **Khuizzz is an early prototype.** It has one sample quiz that teachers can duplicate.
+> **Khuizzz is an early prototype.** Teachers can write their own quizzes, or start from a copy of the sample.
 > A first private release is live at `kuis.mctm.web.id`, where only the admin can open a game for now. It also runs on one laptop, with phones
 > on the same Wi-Fi. The app itself is in Indonesian.
 
@@ -36,6 +36,8 @@ that you know it?*
 - **See what was misunderstood.** Each player's recap starts with the answers they were sure about but got wrong.
 - **Fits your class.** Betting, the warm-up, discussions, the leaderboard, and more can be turned off or changed for each quiz.
   For now you do this in the quiz file; a settings screen is planned.
+- **Write without losing anything.** The question editor works on a laptop and on a phone, saves by itself, says which questions are unfinished,
+  and never overwrites what was changed in another window.
 - **Speed earns nothing by default.** Time only breaks ties, unless the quiz turns on a speed bonus.
 
 ## How a round works
@@ -81,8 +83,9 @@ cd ../server && go run .
 2. Scan the QR code with phones on the same Wi-Fi.
 3. Press **Mulai**.
 
-On a Mac, you can double-click `start.command` instead of using the terminal. To use your own questions, edit
-[`server/sample-quiz.json`](server/sample-quiz.json); changes apply to the next game. Duplicates in **Kuis saya** keep the questions they were copied with; without a database they are gone when the server stops.
+On a Mac, you can double-click `start.command` instead of using the terminal. To use your own questions, press **Buat kuis**
+in **Kuis saya**, or duplicate the sample quiz and press **Edit soal**. Without a database, your quizzes are gone when the server stops. The sample itself is
+[`server/sample-quiz.json`](server/sample-quiz.json); changes to that file apply to the next game.
 
 ## How it is built
 
@@ -102,18 +105,18 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 | Folder | What is inside |
 |---|---|
 | [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket, Google login, saving to Postgres |
-| [`web/`](web) | React front end: `src/player` for phones, `src/host` for the projector |
+| [`web/`](web) | React front end: `src/player` for phones, `src/host` for the teacher and the projector, `src/host/editor` for writing questions |
 | [`supabase/`](supabase) | Database migrations |
 | [`deploy/`](deploy) | Automatic releases after approval: [how they work](docs/06-technical.md#deployment) |
 | [`docs/`](docs/README.md) | Design documents, from gameplay to every setting |
 
-Run the tests with `go test ./...` in `server/`. `npm run build` in `web/` also checks the types.
+Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.js 22.18+), where `npm run build` also checks the types.
 
 ## Roadmap
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
 - [ ] **First private release:** database, Google login for hosts, and a site for the first tests (live, not yet played on real phones)
-- [ ] **Quizzes and accounts:** own quizzes (done), question editor, settings screen, paste questions from AI, images, math and code, ID numbers, betting with a balance
+- [ ] **Quizzes and accounts:** own quizzes and question editor (done), live phone preview, settings screen, paste questions from AI, images, math and code, ID numbers, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access

@@ -101,9 +101,20 @@ html {
   background: var(--surface);
 }
 
+/* Above and below the question that is being edited are the bar and the undo notice. */
+html:has([data-editor]) {
+  scroll-padding-block: 6rem 7rem;
+}
+
 /* The class reads this from the back row, so everything grows with the screen. */
 html.projector {
   font-size: clamp(14px, min(1.25vw, 2.2vh), 34px);
+}
+/* Nobody projects a phone, and there every button has to be big enough for a finger. */
+@media (width < 48rem) {
+  html.projector {
+    font-size: 16px;
+  }
 }
 
 body {
@@ -125,6 +136,74 @@ button {
   background: color-mix(in srgb, var(--tile) 78%, transparent);
   backdrop-filter: blur(20px) saturate(1.6);
   -webkit-backdrop-filter: blur(20px) saturate(1.6);
+}
+
+/* The question editor: a signpost beside a billboard, in the desert. */
+@layer components {
+  /* A dark board in both modes: the names of the brand colours stay, their values change. */
+  .night {
+    --surface: #2d0f09;
+    --tile: #4b1a0f;
+    --ink: #fff3df;
+    --mute: #e0bfa9;
+    --line: #6b3323;
+    --accent: #ffb84d;
+    --on-accent: #2d0f09;
+    --bad: #ffb9b1;
+    --bar: #4b1a0f;
+    color: var(--ink);
+  }
+
+  /* Directly on the sky everything takes the one colour that has enough contrast there. */
+  .sky-ink {
+    --ink: #3b130a;
+    --accent: #3b130a;
+    --on-accent: #fff3df;
+    --mute: #3b130a;
+    --bar: rgb(255 243 223 / 0.35);
+    color: var(--ink);
+  }
+  .dark .sky-ink {
+    --ink: #fff3df;
+    --accent: #fff3df;
+    --on-accent: #3b130a;
+    --mute: #fff3df;
+    --bar: rgb(0 0 0 / 0.25);
+  }
+
+  /* A signpost board, pointing at the question. */
+  .plank {
+    --plank: color-mix(in srgb, var(--color-dune) 70%, #b3431a);
+  }
+  .plank:hover {
+    --plank: var(--color-dune);
+  }
+  /* The night sky is almost as dark as the boards by day. */
+  .dark .plank {
+    --plank: color-mix(in srgb, var(--color-ground) 80%, var(--color-dune));
+  }
+  .dark .plank:hover {
+    --plank: var(--color-cactus);
+  }
+  .plank::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--plank);
+    border-radius: 0.6rem 0 0 0.6rem;
+    clip-path: polygon(0 0, calc(100% - 0.9rem) 0, 100% 50%, calc(100% - 0.9rem) 100%, 0 100%);
+  }
+  /* On a phone the list and the question are never seen together, so no board is marked. */
+  @media (width >= 48rem) {
+    .plank.plank-open,
+    .dark .plank.plank-open {
+      --plank: var(--color-ember);
+      --ink: #2d0f09;
+      --mute: #6a3a28;
+      --accent: #8a3f00;
+      --bad: #a81710;
+    }
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {

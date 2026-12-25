@@ -3,7 +3,7 @@
 The single list of planned work. New ideas start under [Ideas](#ideas-not-approved). [07-phases.md](07-phases.md) explains the phases, and
 finished work moves to the [changelog](CHANGELOG.md).
 
-**Last reviewed:** 2026-12-24. Review it whenever a PR is merged and at the start of each phase.
+**Last reviewed:** 2026-12-25. Review it whenever a PR is merged and at the start of each phase.
 
 | Field | Meaning |
 |---|---|
@@ -28,8 +28,8 @@ IDs are never reused.
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready after K-040 |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |
 | K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview. Split into K-074 (server, done), K-075, and K-076 | P1 | L | In progress |
-| K-075 | Question editor, part 2: screen | A host can add, edit, reorder, delete, and save questions; problems show beside their question, a refused save loses no typing, and an unfinished quiz says what is missing before a game is opened. Removing the correct option must set `correct` to 0, or the save is refused or marks another option as correct. Look and saving were [decided](02-screens.md#question-editor) | P1 | M | In progress |
-| K-076 | Question editor, part 3: live phone preview | The question being edited is shown as players will see it, while typing | P1 | S | Waiting for K-075 |
+| K-075 | Question editor, part 2: screen | A host can add, edit, reorder, delete, and save questions; problems show beside their question, a refused save loses no typing, and an unfinished quiz says what is missing before a game is opened. Removing the correct option must set `correct` to 0, or the save is refused or marks another option as correct. Look and saving were [decided](02-screens.md#question-editor) | P1 | M | In review |
+| K-076 | Question editor, part 3: live phone preview | The question being edited is shown as players will see it, while typing | P1 | S | Ready after K-075 is merged |
 | K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code | P1 | M | Ready |
 | K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Waiting for K-016 |
 | K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | Waiting for K-015 |

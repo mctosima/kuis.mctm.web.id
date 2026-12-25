@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { type Call, copier } from './copy.ts';
+
+/** A small server. `fails` says what happens to each request in turn: undefined works, "lost" works without an answer, anything else is an error. */
+function setup(fails: (string | undefined)[], max = 100) {
+  const quizzes: { id: number; title: string; content: string }[] = [{ id: 1, title: 'Graf', content: '["lama"]' }];
+  const log: string[] = [];
+  const call = (async (path: string, method = 'GET', body?: Record<string, unknown>) => {
+    log.push(method);
+    const fail = fails.shift();
+    if (fail && fail !== 'lost') throw { kind: fail };
+    const quiz = quizzes.find((q) => path === `/api/quizzes/${q.id}/questions`);
+    let answer: unknown;
+    if (path === '/api/quizzes' && method === 'GET') answer = { quizzes: quizzes.map(({ id, title, content }) => ({ id, title, questions: JSON.parse(content).length, unfinished: 0 })), title_max: max };
+    else if (method === 'POST') quizzes.push((answer = { id: quizzes.length + 1, title: body!.title as string, content: '[]' }) as (typeof quizzes)[0]);
+    else if (!quiz) throw { kind: 'quiz_not_found' };
+    else if (method === 'GET') answer = { revision: quiz.content };
+    else {
+      const sent = JSON.stringify(body!.questions);
+      if (quiz.content !== body!.revision && quiz.content !== sent) throw { kind: 'quiz_changed' };
+      quiz.content = sent;
+      answer = { revision: sent };
+    }
+    if (fail === 'lost') throw { kind: 'offline' };
+    return answer;
+  }) as Call;
+  return { copy: copier(call), quizzes, log };
+}
+const kind = (want: string) => (p: unknown) => (p as { kind: string }).kind === want;
+
+test('makes a quiz with the questions, and leaves the old one alone', async () => {
+  const { copy, quizzes, log } = setup([]);
+  assert.deepEqual(await copy('Graf', '["baru"]'), { id: 2, title: 'Salinan Graf', revision: '["baru"]', content: '["baru"]' });
+  assert.deepEqual(quizzes.map((q) => q.content), ['["lama"]', '["baru"]']);
+  assert.deepEqual(log, ['GET', 'POST', 'GET', 'PUT']);
+});
+test('never makes a second quiz, whichever step failed', async () => {
+  for (const how of ['lost', 'offline', 'failed', 'login_required']) for (let step = 0; step < 4; step++) {
+    const { copy, quizzes } = setup([...Array(step).fill(undefined), how]);
+    await assert.rejects(copy('Graf', '["satu"]'));
+    const made = await copy('Graf', '["dua"]');
+    assert.equal(quizzes.length, 2, `${how} at step ${step + 1}`);
+    assert.equal(quizzes[1].content, made.content);
+    assert.equal(made.content, step === 3 && how !== 'login_required' ? '["satu"]' : '["dua"]', 'a save that may have worked is repeated as it was');
+  }
+});
+test('the title stays within the maximum', async () => {
+  const { copy } = setup([], 12);
+  assert.equal((await copy('🤠🤠🤠 Graf', '[]')).title, 'Salinan 🤠🤠🤠');
+});
+test('too many quizzes: nothing is made, and it works after one is deleted', async () => {
+  const { copy, quizzes } = setup([undefined, 'quiz_limit']);
+  await assert.rejects(copy('Graf', '["a"]'), kind('quiz_limit'));
+  quizzes.push({ id: 7, title: 'Salinan Graf', content: '[]' }); // the host's own, not from here
+  assert.notEqual((await copy('Graf', '["a"]')).id, 7);
+});
+test('a new quiz that was used or deleted in another window is left alone', async () => {
+  for (const change of [(q: { content: string }[]) => (q[1].content = '["milik jendela lain"]'), (q: { content: string }[]) => (q[1] = { id: 99, title: '', content: '["milik jendela lain"]' } as never)]) {
+    const { copy, quizzes } = setup([undefined, undefined, undefined, 'offline']);
+    await assert.rejects(copy('Graf', '["a"]'));
+    change(quizzes);
+    const made = await copy('Graf', '["a"]');
+    assert.equal(quizzes[1].content, '["milik jendela lain"]');
+    assert.equal(quizzes.find((q) => q.id === made.id)?.content, '["a"]');
+  }
+});

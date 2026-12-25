@@ -1,15 +1,21 @@
-import { cn, Letter } from '@app/shared';
-import { HostButton } from '@app/host/HostButton';
-import { letter } from '@app/strings';
 import { ArrowDown, ArrowUp, Check, CircleAlert, PencilLine, Plus, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { check, isDraft, length, limits, type Question, type QuestionType, types } from './logic.ts';
-import { explain } from './words.ts';
+import { cn, Letter } from '../../shared';
+import { id as words } from '../../strings';
+import { HostButton } from '../HostButton';
+import { explain, isDraft, type Issue, length, offered, type Question, type Rules } from './questions.ts';
+
+const t = words.editor;
+
+/** Problems with a place of their own. Anything else, from a newer server, is said at the top. */
+const placed = [
+  'text_missing', 'text_too_long', 'explanation_too_long', 'correct_missing', 'correct_invalid', 'options_too_few', 'options_too_many',
+  'type_unknown', 'setting_invalid', 'option_empty', 'option_too_long',
+];
 
 /** The two types look like one switch. */
 const kind =
   'flex min-h-11 cursor-pointer items-center rounded-lg px-4 has-checked:bg-ground has-checked:font-semibold has-checked:text-ember dark:has-checked:bg-accent dark:has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent';
-const number = new Intl.NumberFormat('id-ID');
 const field = 'block w-full resize-none rounded-xl field-sizing-content placeholder:text-mute placeholder:opacity-100';
 
 /** Two looks: something is still missing, or this can never be saved. Each has its own icon and words. */
@@ -26,11 +32,14 @@ export function Note({ id, blocked, children }: { id?: string; blocked?: boolean
 function Counter({ text, limit }: { text: string; limit: number }) {
   const n = length(text);
   if (n < limit * 0.8 || n > limit) return null; // over the limit, the note says it
-  return <p className="mt-1 text-mute tabular-nums">{`${number.format(n)} dari ${number.format(limit)} karakter`}</p>;
+  return <p className="mt-1 text-mute tabular-nums">{t.count(n, limit)}</p>;
 }
 
 interface Props {
   question: Question;
+  rules: Rules;
+  /** What is wrong with it. */
+  problems: Issue[];
   index: number;
   total: number;
   /** A question that was just added is not blamed for being empty. */
@@ -38,20 +47,26 @@ interface Props {
   /** The option that was marked correct has been removed. */
   lostCorrect: boolean;
   onChange: (next: Question) => void;
-  onType: (type: QuestionType) => void;
+  onType: (type: string) => void;
   onRemoveOption: (index: number) => void;
+  onRemoveSetting: (name: string) => void;
   onMove: (to: number) => void;
   onDelete: () => void;
 }
 
-export function QuestionForm({ question: q, index, total, quiet, lostCorrect, onChange, onType, onRemoveOption, onMove, onDelete }: Props) {
-  const issues = check(q).filter((i) => !quiet || !isDraft(i));
+export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete }: Props) {
+  const { limits, types } = rules;
+  const issues = problems.filter((i) => !quiet || !isDraft(i));
   const find = (codes: string[], option?: number) => issues.find((i) => codes.includes(i.code) && i.option === option);
   const textIssue = find(['text_missing', 'text_too_long']);
   const explanationIssue = find(['explanation_too_long']);
   const correctIssue = find(['correct_missing', 'correct_invalid']);
-  const { min, max } = types[q.type];
-  const choice = q.type === 'multiple_choice';
+  const countIssue = find(['options_too_few', 'options_too_many']);
+  const typeIssue = find(['type_unknown']);
+  const settingIssue = issues.find((i) => i.code === 'setting_invalid');
+  const otherIssue = issues.find((i) => !placed.includes(i.code));
+  // A type that cannot be played has no limits. Its options stay as they are.
+  const { min, max } = types[q.type] ?? { min: q.options.length, max: q.options.length };
   const big = length(q.text) <= 90;
 
   const add = () => {
@@ -66,10 +81,10 @@ export function QuestionForm({ question: q, index, total, quiet, lostCorrect, on
         name={`q-option-${i + 1}`}
         rows={1}
         autoComplete="off"
-        placeholder={`Isi pilihan ${letter(i)}…`}
+        placeholder={t.optionHint(i)}
         value={option}
         onChange={(e) => onChange({ ...q, options: q.options.map((o, j) => (j === i ? e.target.value : o)) })}
-        aria-label={`Isi pilihan ${letter(i)}`}
+        aria-label={t.optionLabel(i)}
         aria-invalid={issue ? true : undefined}
         aria-describedby={issue && `q-option-${i + 1}-note`}
         className={cn(field, 'py-3.5 text-xl font-medium')}
@@ -78,22 +93,21 @@ export function QuestionForm({ question: q, index, total, quiet, lostCorrect, on
       {issue && (
         <div className="pb-3">
           <Note id={`q-option-${i + 1}-note`} blocked={!isDraft(issue)}>
-            {explain(issue, q)}
+            {explain(issue, q, rules)}
           </Note>
         </div>
       )}
     </div>
   );
   const bin = (i: number) =>
-    choice &&
     q.options.length > min && (
-      <HostButton aria-label={`Hapus pilihan ${letter(i)}`} onClick={() => onRemoveOption(i)} className="size-11 shrink-0 px-0! text-mute">
+      <HostButton aria-label={t.optionDelete(i)} onClick={() => onRemoveOption(i)} className="size-11 shrink-0 px-0! text-mute">
         <Trash2 aria-hidden className="size-5" />
       </HostButton>
     );
   const right = (
     <span className="flex items-center gap-1.5 font-semibold text-good">
-      <Check aria-hidden strokeWidth={3} className="size-5" /> Jawaban benar
+      <Check aria-hidden strokeWidth={3} className="size-5" /> {t.correct}
     </span>
   );
 
@@ -101,40 +115,53 @@ export function QuestionForm({ question: q, index, total, quiet, lostCorrect, on
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 id="q-title" tabIndex={-1} className="text-lg font-semibold tabular-nums">
-          {`Soal ${index + 1} dari ${total}`}
+          {words.questionOf(index + 1, total)}
         </h2>
         <div className="-mx-3 flex">
-          <HostButton aria-label="Geser soal ini ke atas" aria-disabled={index === 0} onClick={() => index > 0 && onMove(index - 1)} className="px-3!">
-            <ArrowUp aria-hidden className="size-5" /> Naik
+          <HostButton aria-label={t.upLabel} aria-disabled={index === 0} onClick={() => index > 0 && onMove(index - 1)} className="px-3!">
+            <ArrowUp aria-hidden className="size-5" /> {t.up}
           </HostButton>
-          <HostButton aria-label="Geser soal ini ke bawah" aria-disabled={index === total - 1} onClick={() => index < total - 1 && onMove(index + 1)} className="px-3!">
-            <ArrowDown aria-hidden className="size-5" /> Turun
+          <HostButton aria-label={t.downLabel} aria-disabled={index === total - 1} onClick={() => index < total - 1 && onMove(index + 1)} className="px-3!">
+            <ArrowDown aria-hidden className="size-5" /> {t.down}
           </HostButton>
-          <HostButton aria-label="Hapus soal ini" onClick={onDelete} className="px-3! text-bad">
-            <Trash2 aria-hidden className="size-5" /> Hapus
+          <HostButton aria-label={t.deleteLabel} onClick={onDelete} className="px-3! text-bad">
+            <Trash2 aria-hidden className="size-5" /> {t.delete}
           </HostButton>
         </div>
       </div>
 
-      <fieldset className="mt-3">
-        <legend className="sr-only">Jenis soal</legend>
+      <fieldset id="q-type" tabIndex={-1} className="mt-3" aria-describedby={typeIssue && 'q-type-note'}>
+        <legend className="sr-only">{t.type}</legend>
         <div className="inline-flex max-w-full rounded-xl bg-bar p-1">
-          {(['multiple_choice', 'true_false'] as const).map((type) => (
+          {offered.filter((type) => types[type]).map((type) => (
             <label key={type} className={kind}>
               <input type="radio" name="q-type" checked={q.type === type} onChange={() => onType(type)} className="sr-only" />
-              {type === 'multiple_choice' ? 'Pilihan ganda' : 'Benar atau salah'}
+              {t.types[type]}
             </label>
           ))}
         </div>
+        {typeIssue && (
+          <div className="mt-2">
+            <Note id="q-type-note" blocked>
+              {explain(typeIssue, q, rules)}
+            </Note>
+          </div>
+        )}
+        {!typeIssue && !offered.includes(q.type) && <p className="mt-2 text-pretty text-mute">{t.otherType}</p>}
       </fieldset>
+      {otherIssue && (
+        <div className="mt-2">
+          <Note blocked={!isDraft(otherIssue)}>{explain(otherIssue, q, rules)}</Note>
+        </div>
+      )}
 
       <textarea
         id="q-text"
         name="q-text"
         rows={1}
         autoComplete="off"
-        aria-label="Pertanyaan"
-        placeholder="Tulis pertanyaannya…"
+        aria-label={t.text}
+        placeholder={t.textHint}
         value={q.text}
         onChange={(e) => onChange({ ...q, text: e.target.value })}
         aria-invalid={textIssue ? true : undefined}
@@ -145,20 +172,26 @@ export function QuestionForm({ question: q, index, total, quiet, lostCorrect, on
       {textIssue && (
         <div className="mt-2">
           <Note id="q-text-note" blocked={!isDraft(textIssue)}>
-            {explain(textIssue, q)}
+            {explain(textIssue, q, rules)}
           </Note>
         </div>
       )}
 
-      <fieldset id="q-options" tabIndex={-1} className="mt-6" aria-describedby={correctIssue && 'q-correct-note'}>
-        <legend className="sr-only">Pilihan jawaban</legend>
-        <div role="alert" id="q-correct-note">
+      <fieldset id="q-options" tabIndex={-1} className="mt-6" aria-describedby={[(correctIssue || lostCorrect) && 'q-correct-note', countIssue && 'q-count-note'].filter(Boolean).join(' ') || undefined}>
+        <legend className="sr-only">{t.options}</legend>
+        {/* Said aloud only when it is news. */}
+        <div role={lostCorrect ? 'alert' : undefined} id="q-correct-note">
           {(correctIssue || lostCorrect) && (
-            <Note blocked={correctIssue && !isDraft(correctIssue)}>
-              {lostCorrect ? 'Jawaban yang tadi benar sudah dihapus. Tandai jawaban benar yang baru.' : explain(correctIssue!, q)}
-            </Note>
+            <Note blocked={correctIssue && !isDraft(correctIssue)}>{lostCorrect ? t.lostCorrect : explain(correctIssue!, q, rules)}</Note>
           )}
         </div>
+        {countIssue && (
+          <div className="mt-2">
+            <Note id="q-count-note" blocked={!isDraft(countIssue)}>
+              {explain(countIssue, q, rules)}
+            </Note>
+          </div>
+        )}
         <ul className="mt-3 space-y-2.5">
           {q.options.map((option, i) => {
             const issue = find(['option_empty', 'option_too_long'], i + 1);
@@ -173,7 +206,7 @@ export function QuestionForm({ question: q, index, total, quiet, lostCorrect, on
                       name="q-correct"
                       checked={good}
                       onChange={() => onChange({ ...q, correct: i + 1 })}
-                      aria-label={`Pilihan ${letter(i)} jawaban yang benar`}
+                      aria-label={t.optionCorrect(i)}
                       className="size-6 shrink-0 accent-good"
                     />
                     <Letter option={i} />
@@ -189,25 +222,24 @@ export function QuestionForm({ question: q, index, total, quiet, lostCorrect, on
             );
           })}
         </ul>
-        {choice &&
-          (q.options.length < max ? (
-            <HostButton onClick={add} className="mt-3 -ml-3 px-3! text-accent">
-              <Plus aria-hidden className="size-5" /> Tambah pilihan
-            </HostButton>
-          ) : (
-            <p className="mt-4 text-mute">{`Sudah ${max} pilihan, paling banyak untuk satu soal.`}</p>
-          ))}
+        {q.options.length < max ? (
+          <HostButton onClick={add} className="mt-3 -ml-3 px-3! text-accent">
+            <Plus aria-hidden className="size-5" /> {t.addOption}
+          </HostButton>
+        ) : (
+          max > min && <p className="mt-4 text-mute">{t.fullQuestion(max)}</p>
+        )}
       </fieldset>
 
       <label htmlFor="q-explanation" className="mt-8 block font-semibold">
-        Penjelasan <span className="font-normal text-mute">(boleh kosong, tampil setelah jawaban dibuka)</span>
+        {t.explanation} <span className="font-normal text-mute">{t.explanationNote}</span>
       </label>
       <textarea
         id="q-explanation"
         name="q-explanation"
         rows={2}
         autoComplete="off"
-        placeholder="Kenapa jawaban itu benar…"
+        placeholder={t.explanationHint}
         value={q.explanation}
         onChange={(e) => onChange({ ...q, explanation: e.target.value })}
         aria-invalid={explanationIssue ? true : undefined}
@@ -218,11 +250,20 @@ export function QuestionForm({ question: q, index, total, quiet, lostCorrect, on
       {explanationIssue && (
         <div className="mt-2">
           <Note id="q-explanation-note" blocked>
-            {explain(explanationIssue, q)}
+            {explain(explanationIssue, q, rules)}
           </Note>
         </div>
       )}
-      {q.settings && <p className="mt-6 text-pretty text-mute">Soal ini punya aturan sendiri, misalnya batas waktu. Aturan itu tidak berubah.</p>}
+      {settingIssue ? (
+        <div id="q-setting" tabIndex={-1} className="mt-6">
+          <Note blocked>{explain(settingIssue, q, rules)}</Note>
+          <HostButton onClick={() => onRemoveSetting(settingIssue.setting ?? '')} className="-ml-3 px-3! text-accent">
+            {t.settingRemove}
+          </HostButton>
+        </div>
+      ) : (
+        q.settings && <p className="mt-6 text-pretty text-mute">{t.ownSettings}</p>
+      )}
     </div>
   );
 }

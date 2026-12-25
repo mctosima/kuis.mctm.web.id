@@ -5,8 +5,10 @@ import { Logo } from '../Logo';
 import { cn } from '../shared';
 import { gain, id } from '../strings';
 import type { QuizInfo } from '../types';
+import { inQuestion, summary } from './editor/questions.ts';
 import type { Room } from './HostApp';
-import { HostButton } from './HostButton';
+import { HostButton, HostLink } from './HostButton';
+import { useShownAgain } from './useShownAgain';
 
 const t = id.host;
 
@@ -22,6 +24,7 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
     call<QuizInfo>(`/api/quizzes/${encodeURIComponent(number)}`).then(setQuiz, setProblem);
   }, [number]);
   useEffect(load, [load]);
+  useShownAgain(load);
 
   const open = () => {
     if (opening) return; // a second click would open a second room
@@ -30,7 +33,9 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
       (g) => onOpen({ type: 'host', code: g.code, token: g.token, joinUrl: g.join_url }),
       (p: Problem) => {
         setOpening(false);
-        setProblem(p);
+        // Changed in another window. The page has the newest state and says what is missing.
+        if (p.kind === 'quiz_unfinished') load();
+        else setProblem(p);
       },
     );
   };
@@ -64,12 +69,45 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
   }
   if (!quiz) return null;
 
+  const own = Number(number) > 0; // the sample can only be copied
+  const editor = `/host?edit=${encodeURIComponent(number)}`;
   if (quiz.questions === 0) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-5xl flex-col items-start justify-center px-8 py-12">
+      <main className="mx-auto flex min-h-dvh max-w-5xl flex-col items-start justify-center px-6 py-12 md:px-8">
         <BackToList />
-        <h1 className="mt-4 max-w-full text-6xl font-bold break-words text-balance">{quiz.title}</h1>
+        <h1 className="mt-4 max-w-full text-4xl font-bold break-words text-balance md:text-6xl">{quiz.title}</h1>
         <p className="mt-4 max-w-[45ch] text-2xl text-pretty">{id.quizzes.noQuestionsBody}</p>
+        {own && (
+          <HostLink primary href={editor} className="mt-10 min-h-14 px-8 text-xl">
+            {id.editor.writeFirst}
+          </HostLink>
+        )}
+      </main>
+    );
+  }
+  const wrong = [...new Set(quiz.issues?.map((i) => i.question))].sort((a, b) => a - b);
+  if (wrong.length > 0) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-5xl flex-col justify-center px-6 py-12 md:px-8">
+        <Logo className="w-40 [&>p]:hidden" />
+        <BackToList className="mt-6 self-start" />
+        <h1 className="mt-2 text-4xl font-bold break-words text-balance md:text-6xl">{quiz.title}</h1>
+        <p role="status" className="mt-4 text-2xl text-pretty">
+          {id.quizzes.unfinishedBody(wrong.length, quiz.questions)}
+        </p>
+        <ul className="mt-6 divide-y divide-line rounded-3xl bg-tile px-6">
+          {wrong.map((n) => (
+            <li key={n} className="flex flex-wrap gap-x-6 py-4 text-xl">
+              <span className="w-20 font-semibold tabular-nums">{id.editor.question(n)}</span>
+              <span className="text-pretty">{summary(inQuestion(quiz.issues, n))!.text}</span>
+            </li>
+          ))}
+        </ul>
+        {own && (
+          <HostLink primary href={editor} className="mt-10 min-h-14 self-start px-8 text-xl">
+            {id.quizzes.complete}
+          </HostLink>
+        )}
       </main>
     );
   }
@@ -111,9 +149,16 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
           </tbody>
         </table>
       )}
-      <HostButton primary aria-disabled={opening} onClick={open} className="mt-10 min-h-14 self-start px-8 text-xl">
-        {opening ? t.opening : t.open}
-      </HostButton>
+      <div className="mt-10 flex flex-wrap items-center gap-4">
+        <HostButton primary aria-disabled={opening} onClick={open} className="min-h-14 px-8 text-xl">
+          {opening ? t.opening : t.open}
+        </HostButton>
+        {own && (
+          <HostLink href={editor} className="min-h-14 text-xl text-accent">
+            {id.quizzes.edit}
+          </HostLink>
+        )}
+      </div>
     </main>
   );
 }

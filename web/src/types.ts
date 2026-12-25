@@ -95,6 +95,8 @@ export interface QuizEntry {
   id: number;
   title: string;
   questions: number;
+  /** How many questions still keep the quiz from being played. */
+  unfinished: number;
 }
 
 export interface QuizList {
@@ -113,4 +115,25 @@ export interface QuizInfo {
   discussion: boolean;
   revote_scoring: RevoteScoring;
   speed_bonus: number;
+  /** What is wrong, without the answers. */
+  issues: Issue[];
+}
+
+/** One problem in one question. All numbers start at 1. */
+export interface Issue {
+  question: number;
+  /** A newer server may know codes that this page does not. */
+  code: string;
+  option?: number;
+  setting?: string;
+}
+
+/** Only for the editor: it contains the correct answers. */
+export interface QuizContent {
+  title: string;
+  questions: unknown[];
+  revision: string;
+  issues: Issue[];
+  limits: { questions: number; text: number; option: number; explanation: number };
+  types: Record<string, { min: number; max: number }>;
 }

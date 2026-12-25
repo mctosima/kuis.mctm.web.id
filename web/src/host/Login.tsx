@@ -30,8 +30,8 @@ function finishLogin() {
   return call('/api/login', 'POST', { id_token, state: fromGoogle.get('state') ?? '' });
 }
 
-/** Shows its children to a teacher who may host, and otherwise the way to log in. */
-export function Login({ children }: { children: ReactNode }) {
+/** Shows its children to a teacher who may host, and otherwise the way to log in. plain: without the account at the top. */
+export function Login({ plain, children }: { plain?: boolean; children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,6 +103,7 @@ export function Login({ children }: { children: ReactNode }) {
       </Page>
     );
   }
+  if (plain) return children;
   return (
     <>
       <header className="flex flex-wrap items-center justify-end gap-x-2 px-6 py-3 sm:absolute sm:inset-x-0 sm:top-0">

@@ -55,6 +55,7 @@ jobs:
       - run: npm ci
       - name: Type-check and build
         run: npm run build
+      - run: npm test
 
   database:
     runs-on: ubuntu-latest
@@ -94,10 +95,10 @@ jobs:
           psql "$DB_URL" -c "alter role kuis_server password 'test'"
           TEST_DB_ADMIN_URL="$DB_URL" TEST_DB_URL="${DB_URL/postgres@/kuis_server@}" go test -race -count=1 ./internal/store
 
-  # Plays one full quiz in real browsers, so every PR is checked the same way from any device.
+  # Plays one full quiz and writes one in real browsers, so every PR is checked the same way from any device.
   game:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -119,6 +120,8 @@ jobs:
           (cd server && exec ../bin/kuis) > "$RUNNER_TEMP/server.log" 2>&1 &
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://localhost:3109/
           PW="$RUNNER_TEMP/pw" timeout 180 node .claude/skills/verify/main-kuis.mjs --out screenshots/game
+      - name: Write a quiz in the question editor
+        run: PW="$RUNNER_TEMP/pw" timeout 300 node .claude/skills/verify/main-editor.mjs --out screenshots/editor
       - name: Check the start pages on phone and laptop sizes
         run: |
           node .claude/skills/verify/cek-layar.mjs http://localhost:3109/ http://localhost:3109/host "http://localhost:3109/host?kuis=0" http://localhost:3109/privasi --out screenshots/pages

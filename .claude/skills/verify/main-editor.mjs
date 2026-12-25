@@ -1,0 +1,497 @@
+#!/usr/bin/env node
+// Mencoba editor soal di aplikasi dan server aslinya, dengan ketikan, klik, sentuhan, dan tombol kembali. Server harus sudah menyala.
+//   PW=<folder playwright-core> node main-editor.mjs [--out DIR] [--tanpa-kontrak]   (BASE=http://localhost:3110 untuk port lain)
+// Yang diperiksa: buat kuis lalu menulis, simpan otomatis dan jedanya, urungkan, urutan, jawaban benar yang dihapus, kuis diubah atau dihapus di jendela
+// lain, simpan sebagai kuis baru, putus koneksi, sesi habis, jawaban server hilang, tombol kembali HP, ukuran tombol, dan jawaban benar tidak
+// tersimpan di browser atau diminta di luar editor. Galat server yang sulit dibuat sungguhan (401, 413, 503) ditirukan di jaringan.
+// --tanpa-kontrak melewati pemeriksaan bertanda [kontrak], yang butuh "unfinished", "issues", dan "quiz_unfinished" dari server.
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { argumen, chrome } from './chrome.mjs';
+if (!process.env.PW) { console.error('Isi PW dengan folder tempat playwright-core dipasang.'); process.exit(2); }
+const { chromium } = createRequire(resolve(process.env.PW) + '/')('playwright-core');
+const at = process.argv.indexOf('--out'), out = at > 0 ? process.argv[at + 1] : join(process.env.PW, 'out'), contract = !process.argv.includes('--tanpa-kontrak');
+mkdirSync(out, { recursive: true });
+const base = process.env.BASE ?? 'http://localhost:3109';
+const browser = await chromium.launch({ executablePath: chrome(), args: argumen });
+const problems = [];
+let passed = 0;
+const is = (name, got, want = true) => {
+  const good = JSON.stringify(got) === JSON.stringify(want);
+  good ? passed++ : problems.push(name);
+  console.log(good ? 'ok  ' : 'FAIL', name, good ? '' : `got ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const q = (text, options, correct, more = {}) => ({ type: 'multiple_choice', text, options, correct, explanation: '', ...more });
+const complete = [
+  q('Rata-rata quicksort?', ['O(n²)', 'O(n log n)', 'O(log n)', 'O(n)'], 2, { explanation: 'Sekitar log n tingkat.' }),
+  q('Binary search pada larik acak?', ['Benar', 'Salah'], 2, { type: 'true_false', settings: { time_limit: 20 } }),
+  q('Struktur data untuk undo?', ['Antrean', 'Tumpukan', 'Pohon'], 2),
+  q('Mana yang pasti lebih cepat?', ['O(n)', 'O(n²)', 'Tidak pasti'], 3, { settings: { 'points.multiplier': 2 } }),
+  q('Perbandingan paling banyak?', ['10', '100'], 1),
+];
+const unfinished = complete.map((one, i) => (i === 2 ? { ...one, correct: 0 } : i === 4 ? { ...one, text: '', options: ['10', ''] } : one));
+
+const made = [];
+const stamp = Date.now();
+const contexts = {};
+/** Satu browser untuk laptop dan satu untuk HP; layar baru untuk setiap keadaan. */
+async function context(kind, dark = false) {
+  return (contexts[kind + dark] ??= await browser.newContext({
+    locale: 'id-ID', colorScheme: dark ? 'dark' : 'light',
+    ...(kind === 'phone' ? { viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 860 } }),
+  }));
+}
+const api = (await context('laptop')).request;
+async function send(method, path, data) {
+  const res = await api.fetch(base + path, { method, data });
+  if (!res.ok()) throw new Error(`${method} ${path}: ${res.status()} ${await res.text()}`);
+  return res.json();
+}
+async function newQuiz(name, questions) {
+  const { id } = await send('POST', '/api/quizzes', { title: `${name} ${stamp}` });
+  made.push(id);
+  const { revision } = await send('GET', `/api/quizzes/${id}/questions`);
+  if (questions.length) await send('PUT', `/api/quizzes/${id}/questions`, { revision, questions });
+  return id;
+}
+const stored = async (id) => (await send('GET', `/api/quizzes/${id}/questions`)).questions;
+
+/** answer: menggantikan jawaban server untuk PUT. "putus" tidak sampai, "hilang" sampai tetapi jawabannya hilang, angka+kode menolak. */
+async function screen(id, kind = 'laptop', dark = false) {
+  const page = await (await context(kind, dark)).newPage();
+  const t = { page, puts: [], asked: [], dialogs: [], expected: false, answer: null };
+  page.on('pageerror', (e) => problems.push(`${kind}: ${e.message}`));
+  // Permintaan yang sengaja digagalkan ditulis Chrome di konsol; galat lain tidak boleh ada.
+  page.on('console', (m) => m.type() === 'error' && !(t.expected && /Failed to load resource/.test(m.text())) && problems.push(`${kind}: ${m.text()}`));
+  page.on('dialog', (d) => { t.dialogs.push(d.type()); void d.accept(); });
+  page.on('request', (r) => r.url().includes('/api/') && t.asked.push(`${r.method()} ${new URL(r.url()).pathname}`));
+  await page.route('**/api/quizzes/*/questions', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    t.puts.push({ at: performance.now(), ...route.request().postDataJSON() });
+    if (!t.answer) return route.fallback();
+    t.expected = true;
+    if (t.answer === 'putus') return route.abort('internetdisconnected');
+    if (t.answer === 'hilang') { await route.fetch(); return route.abort('connectionreset'); }
+    if (t.answer.wait) { await sleep(t.answer.wait); return route.fallback(); }
+    return route.fulfill({ status: t.answer.status, json: t.answer.body });
+  });
+  t.button = (name) => page.getByRole('button', { name, exact: true });
+  t.click = (name) => t.button(name).click();
+  t.has = (text) => page.getByText(text).first().isVisible();
+  t.see = (text, timeout = 5000) => page.getByText(text).first().waitFor({ timeout });
+  t.focus = () => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent);
+  t.status = () => page.locator('header').last().innerText().then((s) => s.split('\n').at(-1).trim());
+  t.saved = (timeout = 12_000) => page.locator('#status', { hasText: 'Tersimpan' }).waitFor({ timeout });
+  t.rows = () => page.locator('ol .line-clamp-2').allTextContents();
+  t.checked = () => page.evaluate(() => { const e = document.querySelector('[name=q-correct]:checked'); return e ? document.getElementById(e.id.replace('correct', 'option')).value : null; });
+  t.value = (id) => page.locator(`#${id}`).inputValue();
+  t.shot = (name) => page.screenshot({ path: join(out, `editor-${name}.png`) });
+  /** Pesannya ada di atas halaman. */
+  t.shotTop = async (name) => { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(100); await t.shot(name); };
+  t.open = async (at) => { await page.goto(`${base}${at}`); await page.locator('h1').first().waitFor(); };
+  if (id !== null) await t.open(`/host?edit=${id}`);
+  await sleep(250);
+  return t;
+}
+const refuse = (status, error, more = {}) => ({ status, body: { error, ...more } });
+
+async function run(name, work) {
+  console.log(`-- ${name}`);
+  try { await work(); } catch (e) { problems.push(`${name}: ${e.message.split('\n')[0]}`); console.log('FAIL', name, e.message.split('\n').slice(0, 6).join('\n')); }
+}
+
+await run('Buat kuis lalu tulis soal', async () => {
+  const t = await screen(null);
+  await t.open('/host');
+  await t.click('Buat kuis');
+  await t.page.getByLabel('Judul kuis').fill(`Kuis Graf ${stamp}`);
+  await t.shot('buat-kuis');
+  await t.page.keyboard.press('Enter');
+  await t.see('Kuis ini belum punya soal.');
+  const id = Number(new URL(t.page.url()).searchParams.get('edit'));
+  made.push(id);
+  is('creating opens the editor', id > 0);
+  await t.shot('kosong');
+  await t.click('Tulis soal pertama');
+  is('the first question has the focus', await t.focus(), 'q-text');
+  is('a new question is not blamed', await t.has('belum ditulis'), false);
+  await sleep(2500);
+  is('an untouched question is not sent', t.puts.length, 0);
+  await t.page.keyboard.type('Apa itu graf?');
+  await t.saved();
+  is('saved as a draft', await stored(id), [q('Apa itu graf?', ['', '', '', ''], 0)]);
+  // Mengetik dengan IME: teks sementara tidak merusak hasilnya.
+  await t.page.locator('#q-option-1').click();
+  const ime = await t.page.context().newCDPSession(t.page);
+  for (const text of ['k', 'かn', 'かんじ']) { await ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }); await sleep(900); }
+  await ime.send('Input.insertText', { text: '漢字' });
+  is('text from an input method arrives whole', await t.value('q-option-1'), '漢字');
+  await sleep(2500);
+  await t.saved();
+  is('and is saved whole', (await stored(id))[0].options[0], '漢字');
+  await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+  await t.page.getByRole('heading', { name: 'Kuis saya' }).waitFor();
+  is('nothing to warn about', t.dialogs, []);
+  await t.page.goBack(); // halaman bisa kembali persis seperti saat ditinggalkan
+  await t.see('Soal 1 dari 1');
+  await t.page.locator('#q-explanation').fill('Kembali lagi');
+  await t.saved();
+  await sleep(300);
+  is('after the back button the editor keeps working', [await t.has('Soal 1 dari 1'), (await stored(id))[0].explanation], [true, 'Kembali lagi']);
+  await t.page.close();
+});
+
+await run('Pilihan, urutan, dan urungkan', async () => {
+  const id = await newQuiz('Laptop', complete), t = await screen(id);
+  is('no projector size', await t.page.evaluate(() => getComputedStyle(document.documentElement).fontSize), '16px');
+  is('the status is there', await t.status(), 'Tersimpan');
+  await t.shot('laptop');
+  await t.click('Hapus pilihan A');
+  is('another option goes: the same one is correct', await t.checked(), 'O(n log n)');
+  is('focus on undo', await t.focus(), 'undo');
+  await t.click('Hapus pilihan A');
+  is('the correct one goes: none is marked', await t.checked(), null);
+  is('asks for a new one', await t.has('Jawaban yang tadi benar sudah dihapus.'));
+  await t.shot('jawaban-dihapus');
+  await sleep(300);
+  await t.saved();
+  const after = await stored(id);
+  is('saved with correct 0', [after[0].correct, after[0].options], [0, ['O(log n)', 'O(n)']]);
+  is('settings that are not shown are kept', [after[1].settings, after[3].settings], [{ time_limit: 20 }, { 'points.multiplier': 2 }]);
+  await t.click('Kembalikan');
+  is('undo after saving brings the mark back', await t.checked(), 'O(n log n)');
+  await t.click('Kembalikan');
+  is('second undo', await t.page.locator('textarea[id^=q-option-]').evaluateAll((all) => all.map((e) => e.value)), complete[0].options);
+  await t.page.locator('#q-title').focus();
+  for (const key of ['Tab', 'Tab', 'Enter', 'Enter']) await t.page.keyboard.press(key);
+  is('keyboard: two down', (await t.rows())[2], complete[0].text);
+  is('the focus stays on the button', await t.focus(), 'Turun, geser soal ini ke bawah');
+  const grip = async (i) => { const g = t.page.locator('ol > li > span[aria-hidden]').nth(i); await g.scrollIntoViewIfNeeded(); const b = await g.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const a = await grip(3), b = await grip(1);
+  await t.page.mouse.move(a.x, a.y); await t.page.mouse.down(); await t.page.mouse.move(a.x, b.y - 15, { steps: 6 }); await t.shot('seret'); await t.page.mouse.up();
+  is('mouse drag 4 to 2', (await t.rows())[1], complete[3].text);
+  await t.click('Hapus soal ini');
+  is('question gone, focus on undo', [(await t.rows()).length, await t.focus()], [4, 'undo']);
+  await sleep(300);
+  await t.saved();
+  is('and gone from the server', (await stored(id)).length, 4);
+  await t.page.keyboard.press('Enter');
+  is('undo by keyboard after saving', [(await t.rows())[3], await t.focus()], [complete[0].text, 'q-title']);
+  await t.page.getByText('Benar atau salah', { exact: true }).click();
+  is('other type', [await t.checked(), await t.value('q-option-1')], [null, 'Benar']);
+  await t.page.getByText('Pilihan ganda', { exact: true }).click();
+  is('and back, nothing lost', await t.checked(), 'O(n log n)');
+  await sleep(300);
+  await t.saved();
+  is('the server has the new order, whole', (await stored(id)).map((x) => x.text), [1, 3, 2, 0, 4].map((i) => complete[i].text));
+  await t.page.close();
+});
+
+await run('Jeda simpan otomatis', async () => {
+  const id = await newQuiz('Jeda', complete), t = await screen(id);
+  await t.page.locator('#q-text').focus();
+  await t.page.keyboard.press('End');
+  await t.page.keyboard.type('xxxxxxxxxx', { delay: 250 });
+  is('nothing is sent while typing', t.puts.length, 0);
+  t.answer = { wait: 1500 };
+  await sleep(2300);
+  is('one save after the pause', t.puts.length, 1);
+  await t.page.keyboard.type('y');
+  is('typing during a save is not called saved', await t.status(), 'Menyimpan…');
+  await sleep(1500);
+  is('also not when that save is done', await t.status(), 'Menyimpan…');
+  t.answer = null;
+  await t.saved();
+  is('the newest text goes next, 5 seconds apart', [t.puts.length, t.puts[1]?.at - t.puts[0].at > 4900, (await stored(id))[0].text.endsWith('xy')], [2, true, true]);
+  t.answer = 'putus';
+  await t.page.keyboard.type('z');
+  await t.page.evaluate((to) => { location.href = to; }, `${base}/host`);
+  await sleep(700);
+  is('closing with unsaved changes warns', t.dialogs, ['beforeunload']);
+  await t.page.close();
+});
+
+await run('Pindah aplikasi di HP langsung menyimpan', async () => {
+  const id = await newQuiz('Sembunyi', complete), t = await screen(id);
+  await t.page.locator('#q-explanation').fill('Sebelum pindah');
+  await t.page.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await sleep(400);
+  is('saved at once', (await stored(id))[0].explanation, 'Sebelum pindah');
+  await t.page.close();
+});
+
+await run('Kuis diubah di jendela lain', async () => {
+  const id = await newQuiz('Konflik', complete), t = await screen(id, 'phone');
+  const theirs = complete.map((x, i) => (i === 0 ? { ...x, text: 'Versi jendela lain' } : x)).slice(0, 4);
+  await t.page.locator('ol button').first().click();
+  await t.see('Soal 1 dari 5');
+  await send('PUT', `/api/quizzes/${id}/questions`, { revision: (await send('GET', `/api/quizzes/${id}/questions`)).revision, questions: theirs });
+  t.expected = true; // 409
+  await t.page.locator('#q-explanation').fill('Tulisanku sendiri');
+  await t.see('Kuis ini sudah diubah di jendela lain.', 9000);
+  await t.shotTop('hp-konflik');
+  is('the status says so', await t.status(), 'Belum tersimpan');
+  await sleep(6000);
+  is('no more saves', t.puts.length, 1);
+  await t.click('Buka versi terbaru');
+  is('asks first', await t.has('Perubahan yang belum tersimpan di halaman ini hilang.'));
+  await t.click('Batal');
+  // Setengah berhasil: kuis barunya dibuat, tetapi menyimpan soalnya gagal.
+  t.answer = 'putus';
+  await t.click('Simpan sebagai kuis baru');
+  await t.page.getByText(/Server Khuizzz tidak menjawab/).waitFor();
+  const count = (await send('GET', '/api/quizzes')).quizzes.length;
+  t.answer = null;
+  await t.click('Simpan sebagai kuis baru');
+  await t.see('Tulisanmu sekarang ada di kuis baru');
+  const { quizzes } = await send('GET', '/api/quizzes'), copy = quizzes[0];
+  made.push(copy.id);
+  is('trying again makes no second quiz', [quizzes.length, copy.title], [count, `Salinan Konflik ${stamp}`]);
+  is('my version is in the new quiz', [(await stored(copy.id))[0].explanation, (await stored(copy.id)).length], ['Tulisanku sendiri', 5]);
+  is('theirs is untouched', (await stored(id))[0].text, 'Versi jendela lain');
+  is('a reload would open the new quiz', new URL(t.page.url()).search, `?edit=${copy.id}`);
+  await t.page.locator('#q-explanation').fill('Lanjut di kuis baru');
+  await sleep(200);
+  await t.saved();
+  is('and saving goes on there', (await stored(copy.id))[0].explanation, 'Lanjut di kuis baru');
+  await t.page.goBack();
+  await sleep(300);
+  is('also after the back button', new URL(t.page.url()).search, `?edit=${copy.id}`);
+  await t.page.close();
+
+  const u = await screen(id);
+  await send('PUT', `/api/quizzes/${id}/questions`, { revision: (await send('GET', `/api/quizzes/${id}/questions`)).revision, questions: complete });
+  u.expected = true;
+  await u.page.locator('#q-explanation').fill('Akan dibuang');
+  await u.see('Kuis ini sudah diubah di jendela lain.', 9000);
+  await u.shotTop('konflik');
+  await u.click('Buka versi terbaru');
+  await u.click('Buang perubahanku');
+  await u.see('Ini versi terbaru dari jendela lain.');
+  is('the newest version is open', [(await u.rows()).length, await u.value('q-explanation'), await u.status()], [5, complete[0].explanation, 'Tersimpan']);
+  await sleep(2500);
+  is('and nothing was overwritten', await stored(id), complete);
+  await u.page.close();
+});
+
+await run('Kuis dihapus di jendela lain', async () => {
+  const id = await newQuiz('Terhapus', complete), t = await screen(id);
+  await send('DELETE', `/api/quizzes/${id}`);
+  t.expected = true;
+  await t.page.locator('#q-explanation').fill('Masih ada');
+  await t.see('Kuis ini tidak ada lagi.', 9000);
+  await t.shotTop('terhapus');
+  await t.click('Simpan sebagai kuis baru');
+  await t.see('Tulisanmu sekarang ada di kuis baru');
+  const copy = (await send('GET', '/api/quizzes')).quizzes[0].id;
+  made.push(copy);
+  is('nothing is lost', (await stored(copy))[0].explanation, 'Masih ada');
+  await t.page.close();
+  const gone = await screen(null);
+  gone.expected = true;
+  await gone.open(`/host?edit=${id}`);
+  await gone.see('Kuis ini tidak ada.');
+  await gone.shot('tidak-ada');
+  await gone.open('/host?edit=0');
+  await gone.see('Kuis ini tidak ada.');
+  is('the sample has no editor', await gone.page.locator('textarea').count(), 0);
+  await gone.page.close();
+});
+
+await run('Koneksi putus dan jawaban server hilang', async () => {
+  const id = await newQuiz('Putus', complete), t = await screen(id);
+  t.answer = 'hilang';
+  await t.page.locator('#q-explanation').fill('Satu');
+  await t.see('Server Khuizzz tidak menjawab.', 6000);
+  await t.shotTop('putus');
+  is('it arrived all the same', (await stored(id))[0].explanation, 'Satu');
+  await t.page.locator('#q-explanation').fill('Dua');
+  t.answer = null;
+  await t.saved(15_000);
+  is('repeated first, then the newer text, without a conflict', [t.puts.map((p) => p.questions[0].explanation), (await stored(id))[0].explanation], [['Satu', 'Satu', 'Dua'], 'Dua']);
+  t.answer = refuse(503, 'failed');
+  await t.page.locator('#q-explanation').fill('Tiga');
+  await t.see('Server Khuizzz sedang bermasalah.', 9000);
+  t.answer = null;
+  await t.click('Coba sekarang');
+  await t.saved();
+  is('trying now works', (await stored(id))[0].explanation, 'Tiga');
+  await t.page.close();
+});
+
+await run('Sesi masuk habis', async () => {
+  const id = await newQuiz('Sesi', complete), t = await screen(id, 'phone');
+  t.answer = refuse(401, 'login_required');
+  await t.page.locator('ol button').nth(2).click();
+  await t.page.locator('#q-explanation').fill('Jangan hilang');
+  await t.see('Sesi masukmu sudah berakhir.', 9000);
+  await t.shotTop('hp-sesi');
+  is('the way to log in opens beside this page', await t.page.getByRole('link', { name: 'Masuk di tab baru' }).getAttribute('target'), '_blank');
+  await t.click('Semua soal');
+  is('back at the list, focus on the question', await t.focus(), await t.page.locator('ol button').nth(2).getAttribute('id'));
+  await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+  is('leaving warns', await t.has('Kalau keluar sekarang'));
+  await t.shot('hp-keluar');
+  await t.click('Tetap di sini');
+  await t.click('Lanjutkan menyimpan');
+  await sleep(300);
+  is('still not logged in: still said', await t.has('Sesi masukmu sudah berakhir.'));
+  t.answer = null;
+  await t.click('Lanjutkan menyimpan');
+  await t.saved();
+  is('saved after logging in', (await stored(id))[2].explanation, 'Jangan hilang');
+  await t.page.locator('ol button').first().click();
+  t.answer = refuse(403, 'not_host');
+  await t.page.locator('#q-explanation').fill('Akun lain');
+  await t.see('Akun yang sedang masuk belum bisa menyimpan kuis.', 9000);
+  await t.click('Semua soal');
+  await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+  t.answer = null;
+  await t.click('Keluar tanpa menyimpan');
+  await t.page.getByRole('heading', { name: 'Kuis saya' }).waitFor();
+  await sleep(300);
+  is('leaving without saving is respected', [(await stored(id))[0].explanation, t.dialogs], [complete[0].explanation, []]);
+  await t.page.close();
+});
+
+await run('Isi yang tidak bisa disimpan', async () => {
+  const id = await newQuiz('Batas', complete), t = await screen(id, 'phone');
+  await t.page.locator('ol button').nth(2).click();
+  await t.page.locator('#q-explanation').fill('a'.repeat(2001));
+  await t.see('Kelebihan 1 karakter.');
+  await sleep(2500);
+  is('too long: nothing is sent', t.puts.length, 0);
+  is('and tied to its field', await t.page.locator('#q-explanation').evaluate((e) => [e.getAttribute('aria-invalid'), e.getAttribute('aria-describedby')]), ['true', 'q-explanation-note']);
+  await t.click('Semua soal');
+  await t.shot('hp-terlalu-panjang');
+  await t.click('Perbaiki soal 3');
+  await sleep(200);
+  is('goes to the field', await t.focus(), 'q-explanation');
+  await t.page.locator('#q-explanation').fill('Pendek');
+  await t.saved();
+  is('saves again by itself', (await stored(id))[2].explanation, 'Pendek');
+  // Terlalu besar, dan aturan yang salah: ditirukan, karena isinya tidak bisa dibuat lewat layar.
+  t.answer = refuse(413, 'quiz_too_large');
+  await t.page.locator('#q-explanation').fill('Besar sekali');
+  await t.see('Kuis ini terlalu besar.', 9000);
+  await t.shotTop('hp-terlalu-besar');
+  t.answer = null;
+  await t.page.locator('#q-explanation').fill('Kecil');
+  await sleep(200);
+  await t.saved();
+  is('a change is enough to go on', (await stored(id))[2].explanation, 'Kecil');
+  await t.page.close();
+
+  const u = await screen(id);
+  u.answer = refuse(422, 'questions_invalid', { issues: [{ question: 2, code: 'setting_invalid', setting: 'time_limit' }] });
+  await u.page.locator('#q-explanation').fill('Aturan');
+  await u.click('Perbaiki soal 2');
+  await sleep(200);
+  is('shows the wrong setting', [await u.focus(), await u.has('Aturan khusus soal ini tidak bisa dipakai: batas waktu.')], ['q-setting', true]);
+  await u.shot('aturan-salah');
+  is('the page ends with its scene', await u.page.evaluate(() => document.documentElement.scrollHeight - document.querySelector('[data-editor]').offsetHeight), 0);
+  u.answer = null;
+  await u.click('Lepas aturan ini');
+  await u.saved();
+  is('saved without it', [(await stored(id))[1].settings, (await stored(id))[0].explanation], [undefined, 'Aturan']);
+  await u.page.close();
+
+  // Jenis soal dari server yang lebih baru: semuanya tetap ada.
+  const strange = q('Jelaskan graf', ['a', 'b', 'c'], 2, { type: 'essay', rubric: ['x'], settings: { time_limit: 45 } });
+  const v = await screen(null);
+  await v.page.route('**/api/quizzes/*/questions', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const res = await route.fetch(), body = await res.json();
+    return route.fulfill({ response: res, json: { ...body, questions: [strange, ...body.questions], issues: [{ question: 1, code: 'type_unknown' }] } });
+  });
+  await v.open(`/host?edit=${id}`);
+  await v.see('Jenis soal ini tidak bisa dimainkan.');
+  await v.shot('jenis-tidak-dikenal');
+  is('no change, no complaint', await v.status(), 'Tersimpan');
+  await v.page.getByText('Pilihan ganda', { exact: true }).click();
+  is('a known type keeps the options', [await v.checked(), await v.value('q-option-3')], ['b', 'c']);
+  v.answer = refuse(422, 'questions_invalid', { issues: [] });
+  await sleep(2600);
+  is('fields that this page does not know go back', v.puts[0]?.questions[0], { ...strange, type: 'multiple_choice' });
+  await v.page.close();
+});
+
+await run('HP', async () => {
+  const id = await newQuiz('HP', unfinished), t = await screen(id, 'phone');
+  await t.shot('hp-daftar');
+  is('says what is unfinished', [await t.has('5 soal, 2 belum selesai. Kuis belum bisa dimainkan.'), await t.has('Belum ada: pertanyaan dan pilihan B')], [true, true]);
+  const small = () => t.page.evaluate(() => [...document.querySelectorAll('main button,header button,header a,main label:has(input)')].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).map((e) => e.outerHTML.slice(0, 90)));
+  is('list: targets of 44 px', await small(), []);
+  await t.page.locator('ol button').nth(4).click();
+  await t.see('Soal 5 dari 5');
+  await t.shot('hp-soal');
+  is('question: targets of 44 px', await small(), []);
+  is('no sideways scroll', await t.page.evaluate(() => document.documentElement.scrollWidth), 360);
+  await t.page.reload();
+  await t.see('Soal 5 dari 5');
+  is('a reload stays at the question', await t.page.locator('#q-text').isVisible());
+  await t.page.goBack();
+  await sleep(300);
+  is('the back button returns to the list', [await t.page.locator('nav').isVisible(), await t.page.locator('#q-text').isVisible(), new URL(t.page.url()).pathname], [true, false, '/host']);
+  await t.page.goForward();
+  await sleep(300);
+  is('and forward to the question', await t.page.locator('#q-text').isVisible());
+  await t.page.goBack();
+  await sleep(300);
+  const box = (i) => t.page.locator('ol > li > span[aria-hidden]').nth(i).boundingBox();
+  await t.page.evaluate(() => window.scrollTo(0, 0));
+  const a = await box(0), b = await box(1), touch = await t.page.context().newCDPSession(t.page), x = a.x + 20, from = a.y + a.height / 2, to = b.y + b.height - 5;
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] });
+  for (let i = 1; i <= 5; i++) { await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from + ((to - from) * i) / 5 }] }); await sleep(50); }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(100);
+  is('touch drag', (await t.rows())[0], unfinished[1].text);
+  await t.page.close();
+  const dark = await screen(id, 'phone', true);
+  await dark.shot('hp-daftar-gelap');
+  await dark.page.close();
+});
+
+await run('Kuis saya dan halaman awal', async () => {
+  const id = await newQuiz('Awal', unfinished), empty = await newQuiz('Kosong', []), t = await screen(null);
+  await t.open('/host');
+  is('the editor is one click away', [await t.page.getByRole('link', { name: `Edit soal Awal ${stamp}` }).getAttribute('href'), await t.page.getByRole('link', { name: `Tulis soal Kosong ${stamp}` }).getAttribute('href')], [`/host?edit=${id}`, `/host?edit=${empty}`]);
+  if (contract) is('[kontrak] the list shows unfinished questions', await t.page.locator('li', { hasText: `Awal ${stamp}` }).getByText('2 soal belum selesai').isVisible());
+  await t.shot('kuis-saya');
+  await t.open(`/host?kuis=${empty}`);
+  await t.see('Kuis ini belum punya soal');
+  is('an empty quiz offers writing', await t.page.getByRole('link', { name: 'Tulis soal pertama' }).getAttribute('href'), `/host?edit=${empty}`);
+  if (contract) {
+    await t.open(`/host?kuis=${id}`);
+    await t.see('Kuis ini belum bisa dimainkan. 2 dari 5 soal belum selesai.');
+    is('[kontrak] the start page says what is missing', await t.page.locator('main li').allInnerTexts().then((all) => all.map((s) => s.replace(/\s+/g, ' '))), ['Soal 3 Belum ada: jawaban benar', 'Soal 5 Belum ada: pertanyaan dan pilihan B']);
+    is('[kontrak] and offers no game', await t.button('Buka ruang tunggu').count(), 0);
+    await t.shot('belum-lengkap');
+    // Selesai saat dibuka, lalu diubah di jendela lain sebelum ruangnya dibuka.
+    const other = await newQuiz('Berubah', complete);
+    await t.open(`/host?kuis=${other}`);
+    await send('PUT', `/api/quizzes/${other}/questions`, { revision: (await send('GET', `/api/quizzes/${other}/questions`)).revision, questions: unfinished });
+    t.expected = true; // 422
+    await t.click('Buka ruang tunggu');
+    await t.see('Kuis ini belum bisa dimainkan.');
+    is('[kontrak] a quiz that changed meanwhile says so too', await t.page.locator('main li').count(), 2);
+  }
+  const ready = await newQuiz('Siap', complete);
+  await t.open(`/host?kuis=${ready}`);
+  is('a finished quiz offers both', [await t.button('Buka ruang tunggu').isVisible(), await t.page.getByRole('link', { name: 'Edit soal' }).isVisible()], [true, true]);
+  await t.shot('siap');
+  await t.open('/host?kuis=0');
+  is('the sample cannot be edited', [await t.button('Buka ruang tunggu').isVisible(), await t.page.getByRole('link', { name: 'Edit soal' }).count()], [true, 0]);
+  is('the answers are asked for only by the editor', t.asked.filter((a) => a.endsWith('/questions')), []);
+  is('and stay out of the browser storage', await t.page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage })), '{}');
+  await t.page.close();
+});
+
+for (const id of new Set(made)) await api.fetch(`${base}/api/quizzes/${id}`, { method: 'DELETE' });
+await browser.close();
+if (!contract) console.log('LEWAT  pemeriksaan bertanda [kontrak]');
+console.log(passed, 'ok');
+console.log(problems.length ? 'PROBLEMS\n' + problems.join('\n') : 'ALL GOOD'); process.exit(problems.length ? 1 : 0);

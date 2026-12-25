@@ -1,10 +1,12 @@
+import { PencilLine } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { call, offlineText, type Problem } from '../api';
 import { Logo } from '../Logo';
 import { id } from '../strings';
 import type { QuizEntry, QuizList as List } from '../types';
-import { HostButton } from './HostButton';
+import { HostButton, HostLink } from './HostButton';
 import { Modal } from './Modal';
+import { useShownAgain } from './useShownAgain';
 
 const t = id.quizzes;
 
@@ -25,6 +27,11 @@ export function QuizList() {
     return call<List>('/api/quizzes').then(setList, setProblem);
   }, []);
   useEffect(() => void load(), [load]);
+  const again = useCallback(() => {
+    setDialog(null); // it is still busy with the quiz that was just created
+    void load();
+  }, [load]);
+  useShownAgain(again);
 
   /** The change is saved. Show the new list first, so the dialog never closes on an old one. */
   const finish = (message: string) =>
@@ -85,6 +92,9 @@ export function QuizList() {
             <Rows>
               {list.quizzes.map((quiz) => (
                 <Row key={quiz.id} quiz={quiz}>
+                  <HostLink href={editorOf(quiz)} aria-label={`${quiz.questions === 0 ? t.write : t.edit} ${quiz.title}`}>
+                    {quiz.questions === 0 ? t.write : t.edit}
+                  </HostLink>
                   <RowButton label={t.rename} quiz={quiz} onClick={() => setDialog({ kind: 'rename', quiz })} />
                   <RowButton label={t.copy} quiz={quiz} onClick={() => setDialog({ kind: 'copy', quiz })} />
                   <RowButton label={t.delete} quiz={quiz} onClick={() => setDialog({ kind: 'delete', quiz })} className="text-bad" />
@@ -117,14 +127,21 @@ export function QuizList() {
 
 const Rows = ({ children }: { children: ReactNode }) => <ul className="mt-3 divide-y divide-line overflow-hidden rounded-3xl bg-tile">{children}</ul>;
 
+const editorOf = ({ id }: { id: number }) => `/host?edit=${id}`;
+
 function Row({ quiz, children }: { quiz: QuizEntry; children: ReactNode }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 px-6 py-4">
       <div className="min-w-0 flex-1 basis-80">
-        <a href={`/host?kuis=${quiz.id}`} className="inline-block max-w-full py-1 text-2xl font-semibold break-words text-accent hover:underline">
+        <a href={quiz.questions === 0 ? editorOf(quiz) : `/host?kuis=${quiz.id}`} className="inline-block max-w-full py-1 text-2xl font-semibold break-words text-accent hover:underline">
           {quiz.title}
         </a>
         <p className="text-lg text-mute tabular-nums">{quiz.questions === 0 ? t.noQuestions : id.host.questions(quiz.questions)}</p>
+        {quiz.questions > 0 && quiz.unfinished > 0 && (
+          <p className="flex items-center gap-2 text-lg font-medium text-accent">
+            <PencilLine aria-hidden className="size-5 shrink-0" /> {t.unfinished(quiz.unfinished)}
+          </p>
+        )}
       </div>
       <div className="-mx-5 flex flex-wrap">{children}</div>
     </li>
@@ -176,11 +193,11 @@ function TitleDialog({ ask, max, onClose, onDone }: DialogProps & { ask: TitleAs
         const { title: now } = await call<{ title: string }>(`/api/quizzes/${ask.quiz.id}`, 'PATCH', { title });
         return onDone(t.renamed(now));
       }
-      const { title: now } = await call<QuizEntry>('/api/quizzes', 'POST', { title, from: ask.kind === 'copy' ? ask.quiz.id : undefined });
-      return onDone(t.created(now));
+      const made = await call<QuizEntry>('/api/quizzes', 'POST', { title, from: ask.kind === 'copy' ? ask.quiz.id : undefined });
+      if (ask.kind === 'create') return location.assign(editorOf(made)); // busy until this page is gone
+      return onDone(t.created(made.title));
     });
   };
-  const notes = [ask.kind === 'create' && 'quiz-title-hint', problem && 'quiz-title-error'].filter(Boolean).join(' ');
   return (
     <Modal label={label} onClose={close}>
       <form onSubmit={submit}>
@@ -198,14 +215,9 @@ function TitleDialog({ ask, max, onClose, onDone }: DialogProps & { ask: TitleAs
           maxLength={max}
           autoComplete="off"
           aria-invalid={problem?.kind === 'title_invalid'}
-          aria-describedby={notes || undefined}
+          aria-describedby={problem ? 'quiz-title-error' : undefined}
           className="mt-2 min-h-12 w-full rounded-xl border-2 border-line bg-surface px-4 text-xl"
         />
-        {ask.kind === 'create' && (
-          <p id="quiz-title-hint" className="mt-3 text-lg text-pretty text-mute">
-            {t.createHint}
-          </p>
-        )}
         {problem && (
           <p id="quiz-title-error" role="alert" className="mt-3 text-lg font-semibold text-pretty text-bad">
             {describe(problem)}
@@ -216,7 +228,7 @@ function TitleDialog({ ask, max, onClose, onDone }: DialogProps & { ask: TitleAs
             {id.host.cancel}
           </HostButton>
           <HostButton primary type="submit" aria-disabled={busy}>
-            {busy ? t.saving : t.save}
+            {ask.kind === 'create' ? (busy ? t.creating : t.createAndWrite) : busy ? t.saving : t.save}
           </HostButton>
         </div>
       </form>

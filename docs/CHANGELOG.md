@@ -13,7 +13,12 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   opens only on the computer that runs the server. Google's page is in Indonesian.
 - A page explains which data is stored, who can see it, and how to have it deleted (K-042). It is linked from the join page and the login page.
 - "Kuis saya": teachers create, rename, duplicate, and delete their own quizzes, and open a game from any of them (K-014). The sample quiz can be
-  opened and duplicated. A new quiz stays empty until the question editor (K-015) is built.
+  opened and duplicated.
+- Teachers write their own questions in the app, on a laptop or a phone (K-074, K-075): multiple choice and true or false, with an explanation. Questions
+  can be added, reordered, and deleted, and "Kembalikan" brings back what was deleted.
+  - Everything is saved automatically, and a small status always shows whether it is. When a save fails, nothing typed is lost and the page says what to do.
+  - An unfinished question can be saved. "Kuis saya" shows how many are unfinished, and the start page of the quiz says what is missing in each.
+  - When a quiz was changed in another window, teachers save their version as a new quiz or open the latest version. Nothing is overwritten.
 - A waiting room can be closed with "Tutup ruang".
 - The first private release is live at `kuis.mctm.web.id` since 2026-12-24. Later ones are built and deployed automatically after Martin approves them (K-045 to K-047).
 
@@ -29,6 +34,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 ### Fixed
 
+- On phones, the buttons of the teacher's pages are big enough for a finger (K-075).
 - In a release, the waiting room no longer asks for the same Wi-Fi, and a lost connection no longer mentions the Terminal window (K-040).
 - Closing a dialog returns keyboard focus to the button that opened it (K-014).
 - When the question is hidden on phones, the answer letters are large again (K-072).
