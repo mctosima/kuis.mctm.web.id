@@ -115,7 +115,7 @@ Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.j
 ## Roadmap
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
-- [ ] **First private release:** database, Google login for hosts, and a site for the first tests (live, not yet played on real phones)
+- [x] **First private release:** database, Google login for hosts, and a site for the first tests
 - [ ] **Quizzes and accounts:** own quizzes and question editor with a live phone preview (done), settings screen, paste questions from AI, images, math and code, ID numbers, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes

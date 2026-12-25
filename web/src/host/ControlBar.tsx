@@ -36,6 +36,13 @@ function mainAction(state: GameState): { type: string; label: string } | null {
   }
 }
 
+/** On a narrow screen the bar has several rows. The last one holds the main button and the small one for full screen. It is solid there, because it covers more of the question. */
+const bar = cn(
+  'glass-bar flex items-center gap-1 rounded-full p-2 shadow-lg ring-1 ring-line pointer-coarse:[&_button]:min-h-[44px]',
+  'max-md:w-full max-md:flex-wrap max-md:bg-tile! max-md:rounded-3xl max-md:[&_button]:min-h-[44px] max-md:[&_button]:min-w-[44px] max-md:[&_button]:grow max-md:[&_button]:px-2',
+);
+const mainButton = 'max-md:basis-[calc(100%-3.5rem)]';
+
 const toggleFullscreen = () => {
   if (document.fullscreenElement) void document.exitFullscreen();
   else void document.documentElement.requestFullscreen?.();
@@ -70,10 +77,10 @@ export function ControlBar({ state, send, onNew }: Props) {
 
   return (
     <>
-      <nav aria-label={t.controls} className="fixed inset-x-0 bottom-0 z-40 flex justify-center pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="glass-bar flex items-center gap-1 rounded-full p-2 shadow-lg ring-1 ring-line">
+      <nav aria-label={t.controls} className="fixed inset-x-0 bottom-0 z-40 flex justify-center max-md:px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className={bar}>
           {state.phase === 'finished' ? (
-            <HostButton primary onClick={onNew}>
+            <HostButton primary onClick={onNew} className={mainButton}>
               {t.again}
             </HostButton>
           ) : (
@@ -103,9 +110,10 @@ export function ControlBar({ state, send, onNew }: Props) {
                   aria-keyshortcuts="Space"
                   title={blocked ? t.needPlayers : undefined}
                   onClick={() => !blocked && send({ type: main.type })}
+                  className={mainButton}
                 >
                   {main.label}
-                  <kbd aria-hidden className="font-sans text-sm font-normal opacity-80">
+                  <kbd aria-hidden className="font-sans text-sm font-normal opacity-80 max-md:hidden">
                     {t.space}
                   </kbd>
                 </HostButton>

@@ -51,6 +51,9 @@ The question also appears on the phone, so students at the back can still read i
 Keyboard shortcuts: Space presses the main (filled) button, D starts a discussion, F toggles full screen. When the class is split,
 the main button is **Diskusikan**.
 
+On screens narrower than 768 px the control bar has several rows, with the main button in the last one. The clock and the warm-up guide move
+below the text beside them, because a page that is wider than the phone pushes the bar out of sight.
+
 The class sees everything on this screen. Never show the correct answer, the distribution, or a student ID here
 before it is meant to be public.
 
@@ -92,8 +95,15 @@ How it works, at `/host?edit=12`:
   - It is only to look at, and shows neither the correct answer nor the explanation, because players do not see them while they answer. An empty field has a placeholder.
   - Options stand in the order in which they were written, also when the quiz shuffles them. When the settings of the quiz have a mistake, it leaves out the clock and the multiplier.
 - The editor keeps the normal text size, because nobody projects it.
-- **"Kuis saya" opens at `/host?daftar`,** which never joins the game that is running in this browser, and links to it instead. `/host` and `/host?kuis=12` do
-  join it, so the projector continues after a reload. This also happens when a quiz is opened from the list in a second window, which is a known issue (K-079).
+- **A running game belongs to the window that the server accepted last.** That window goes straight back into it after a reload, the back button, a lost
+  connection, or a server restart. In any other window, "Kuis saya" (`/host`, `/host?daftar`) and the start page of a quiz (`/host?kuis=12`) only offer
+  "Lanjutkan kuis yang berjalan". That link (`/host?lanjut`) takes the game over. A window that lost its game says so, also after a reload or the back button,
+  and offers "Lanjutkan di sini". The server numbers the windows, so a window that was frozen in the background cannot claim the game late:
+  [messages](06-technical.md#game-states).
+- **With two running games, the one that the teacher chose last is offered.** Reloading the window of the other one does not change that. When the offered game is
+  over, the other one is offered again as soon as something changes in its window.
+- **Only a game that can go on is offered.** A finished game is not, and the start page asks the server about any other. Without an answer in 4 seconds it
+  offers the game anyway, so a bad connection never keeps a teacher out of a class. Until then the start page is shown without its buttons, and keeps their place.
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
   "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
 

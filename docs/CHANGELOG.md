@@ -40,7 +40,12 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 - In the question editor, an answer with a very long word no longer runs off the signboard (K-076).
 - On phones, the buttons of the teacher's pages outside a running game are big enough for a finger (K-075).
 - "Kuis saya" can be opened in a second window without taking over the game on the projector. It then offers "Lanjutkan kuis yang berjalan" (K-075).
-  Opening a quiz from that list still takes the game over (K-079).
+- Opening a quiz from that list in a second window does not take the running game over either (K-079). The start page of the quiz opens and offers
+  "Lanjutkan kuis yang berjalan". Only that button, or "Lanjutkan di sini" in the window that lost the game, moves a game to another window.
+  The browser's back button does not, and a game that is finished or closed is no longer offered. With two running games, the one chosen last stays
+  on offer, also when the window of the other one is reloaded.
+- On phones, the teacher's control bar in a running game has several rows, so every button is inside the screen and big enough for a finger (K-080).
+  The page can no longer be moved sideways.
 - After logging out, the browser's back button no longer shows the page that was open before. When the login cannot be checked, the page stays hidden and
   says what to do, and unsaved text is kept until the same teacher is back (K-075).
 - A quiz file with a text that is too long is refused by the server too, not only by the start page (K-075).

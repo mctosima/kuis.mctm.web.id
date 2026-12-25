@@ -18,8 +18,11 @@ const look = ({ primary, danger }: Look, className?: string) =>
     className,
   );
 
-/** "Kuis saya". Unlike /host, it never takes over the game that is running in another window. */
+/** "Kuis saya". */
 export const listAddress = '/host?daftar';
+
+/** Goes on with the newest game of this browser, and takes it over from the window that is running it. */
+export const resumeAddress = '/host?lanjut';
 
 /** Goes to another page, and looks like a button. */
 export function HostLink({ primary, danger, className, ...rest }: Look & AnchorHTMLAttributes<HTMLAnchorElement>) {

@@ -125,6 +125,10 @@ after a restart: paused -> the state it was in
 | Laptop to server | `start`, `close`, `add_time`, `discuss`, `revote`, `reveal`, `next`, `resume`, `skip_warmup`, `hide_bluff`, `lock`, `kick`, `end` |
 | Server to clients | `joined` (reconnect token), `address` (where players join, for the laptop), `state` (full snapshot after every change), `beat` (clock, every 10 seconds), `error` |
 
+- **`host.claim` in the `state` for the laptop** tells which window has the game. The server raises it each time it accepts a window: the time in milliseconds,
+  or the last number plus 1, so it also rises after a restart and is not stored in the database. Each window keeps its own number, and the browser keeps the highest.
+  A window with a lower one does not reconnect by itself. Players never get it, and a window without a number, from an older version, is not locked out.
+
 ## Login
 
 Login is on when `GOOGLE_CLIENT_ID` and `ADMIN_EMAIL` are both set; with only one of them the server does not start. Without them, as in
@@ -158,6 +162,8 @@ the correct answers.
 - `GET /api/quizzes/{id}` has `issues`, the same list as [below](#editing-questions), and also works for a draft or a quiz without questions.
 - `POST /api/games` refuses an unfinished quiz with `quiz_unfinished` (422) and its `issues`; the list is empty when the quiz has no questions. `quiz_invalid` (422), with
   a `detail`, means a mistake in the sample file or in the settings of the quiz.
+- `POST /api/games/check` with the `code` and `token` of a game answers `{"running": true}` while that game can go on. It does not attach to the game. A wrong token, an
+  unknown code, and a finished game all get `false`, so it tells nothing to anyone without the token. It is a POST to keep the token out of addresses and logs.
 - Issues are found when they are asked for, not stored. The list therefore reads all questions of the host in one query, and checks one quiz at a time.
 
 ## Editing questions

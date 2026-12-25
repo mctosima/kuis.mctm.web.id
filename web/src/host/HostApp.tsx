@@ -1,24 +1,24 @@
-import { lazy, useEffect, useState } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { call } from '../api';
 import { cn, LostBanner } from '../shared';
 import { id } from '../strings';
-import { saved, useGame } from '../useGame';
+import { saved, savedHere, useGame } from '../useGame';
 import { ControlBar } from './ControlBar';
 import { Finish } from './Finish';
-import { HostButton } from './HostButton';
+import { HostButton, HostLink, listAddress, resumeAddress } from './HostButton';
 import { Lobby } from './Lobby';
 import { Login } from './Login';
 import { Paused } from './Paused';
 import { QuizList } from './QuizList';
 import { Setup } from './Setup';
 import { Stage } from './Stage';
+import { useShownAgain } from './useShownAgain';
 
 const Editor = lazy(() => import('./editor/Editor'));
 
 const KEY = 'kuis:host';
 /** The quiz in the address, /host?kuis=12. Without one, the page shows the list. Links load the page again, so it never changes. */
 const quiz = new URLSearchParams(location.search).get('kuis');
-/** The list itself, /host?daftar. Any other address goes on with the game of this browser, so the projector can be loaded again. */
-const onlyList = new URLSearchParams(location.search).has('daftar');
 /** The quiz whose questions are edited, /host?edit=12. */
 const edit = location.pathname === '/host' ? new URLSearchParams(location.search).get('edit') : null;
 
@@ -28,6 +28,50 @@ export interface Room {
   token: string;
   joinUrl: string;
 }
+
+/** The room is kept with the page in the window's history, so a reload and the back button find it again. */
+const ofWindow = {
+  get: () => ((history.state as Room | null)?.type === 'host' ? (history.state as Room) : null),
+  set: (room: Room | null, address?: string) => history.replaceState(room, '', address),
+};
+
+/**
+ * Who has a game. The server gives each window that it accepts a higher claim. A window keeps its own, and the browser keeps the highest one that any
+ * window has seen. So the server decides the order, also when a frozen window reads its messages late. A window goes straight into its game only
+ * while no other has a higher claim: after a reload, a lost connection, or the back button. Otherwise only the teacher can move the game, with take().
+ */
+const claimKey = (room: Room) => `${KEY}:${room.code}`;
+const claimIn = (store: typeof saved, room: Room) => {
+  const claim = store.get(claimKey(room));
+  return typeof claim === 'number' ? claim : 0; // none yet, or the random text of an older version
+};
+const mine = (room: Room) => claimIn(savedHere, room) >= claimIn(saved, room);
+const claim = (room: Room, given = 0) => {
+  // Never lower than before: a server whose clock was set back must not lock the teacher out.
+  if (given > claimIn(savedHere, room)) savedHere.set(claimKey(room), given);
+  const own = claimIn(savedHere, room); // unchanged when the window cannot keep it, so it never locks itself out
+  if (own > claimIn(saved, room)) saved.set(claimKey(room), own);
+};
+
+/** The teacher chose this window for the game: it opens a new one, or adopts the claim of the window that has it. */
+const take = (room: Room | null, address?: string) => {
+  if (room) savedHere.set(claimKey(room), saved.get(claimKey(room)));
+  ofWindow.set(room, address);
+};
+
+/** KEY holds the game that the teacher chose last, or else any other that is running. The start pages of all windows offer it. */
+const stopOffering = (room: Room) => {
+  if (saved.get<Room>(KEY)?.code === room.code) saved.set(KEY, null); // it may be another game by now
+};
+const forget = (room: Room) => {
+  stopOffering(room);
+  saved.set(claimKey(room), null);
+  savedHere.set(claimKey(room), null);
+  ofWindow.set(null);
+};
+
+// The teacher chose to go on with the game that was offered.
+if (location.pathname + location.search === resumeAddress) take(saved.get<Room>(KEY), '/host');
 
 /** The editor comes first, so opening it never takes over a game that is running in another window. */
 export default function HostApp() {
@@ -40,23 +84,34 @@ export default function HostApp() {
 }
 
 function Host() {
-  const [room, setRoom] = useState(() => (onlyList ? null : saved.get<Room>(KEY)));
-  const { state, deadline, joinUrl, lost, stopped: last, send } = useGame(room);
+  const [room, setRoom] = useState<Room | null>(ofWindow.get);
+  /** The room that the teacher chose in this window, until the server accepts it. */
+  const chosen = useRef<Room | null>(null);
+  const { state, deadline, joinUrl, lost, stopped: last, send } = useGame(room, undefined, {
+    mine: () => mine(room!),
+    onState: ({ phase, host }) => {
+      claim(room!, host?.claim);
+      if (phase === 'finished') stopOffering(room!); // the claim stays, so this window can load its final screen again
+      else if (chosen.current === room || saved.get(KEY) === null) saved.set(KEY, room); // else a newer game may be offered
+      chosen.current = null;
+    },
+  });
   const stopped = last?.hello === room ? last : null; // not the end of the room before this one
 
   const gone = stopped !== null && stopped.reason !== 'replaced' && state?.phase !== 'finished';
 
   useEffect(() => {
-    // Another window may have opened a newer room.
-    if (gone && saved.get<Room>(KEY)?.code === room?.code) saved.set(KEY, null);
+    if (gone) forget(room!);
   }, [gone, room]);
 
+  /** Opens a new game, or takes this one back. */
   const enter = (next: Room) => {
-    saved.set(KEY, next);
-    setRoom(next);
+    take(next);
+    chosen.current = { ...next }; // a new object, so useGame connects again
+    setRoom(chosen.current);
   };
   const leave = () => {
-    saved.set(KEY, null);
+    forget(room!);
     location.assign('/host');
   };
 
@@ -64,14 +119,23 @@ function Host() {
     return (
       <main className="flex min-h-dvh flex-col items-start justify-center gap-6 px-[8vw]">
         <h1 className="text-4xl font-bold text-balance">{id.errors.replaced}</h1>
-        <HostButton primary onClick={() => setRoom(saved.get<Room>(KEY))}>
-          {id.reopen}
-        </HostButton>
+        <div className="flex flex-wrap gap-3">
+          <HostButton primary onClick={() => enter(room!)}>
+            {id.reopen}
+          </HostButton>
+          <HostLink href={listAddress} className="text-accent">
+            {id.quizzes.title}
+          </HostLink>
+        </div>
       </main>
     );
   }
   if (!room || gone) {
-    return <Login>{quiz === null ? <QuizList running={onlyList && saved.get<Room>(KEY) !== null} /> : <Setup quiz={quiz} onOpen={enter} />}</Login>;
+    return (
+      <Login>
+        <Start onOpen={enter} />
+      </Login>
+    );
   }
   if (!state?.host) {
     return (
@@ -85,7 +149,7 @@ function Host() {
   return (
     <div data-game className="flex min-h-dvh flex-col">
       <LostBanner show={lost} />
-      <main className={cn('flex flex-1 flex-col', !scene && 'px-[4vw] pt-[3vh] pb-24')}>
+      <main className={cn('flex flex-1 flex-col', !scene && 'px-[4vw] pt-[3vh] pb-24 max-md:pb-56')}>
         {state.phase === 'lobby' ? (
           <Lobby state={state} joinUrl={joinUrl ?? room.joinUrl} />
         ) : state.phase === 'finished' ? (
@@ -99,4 +163,21 @@ function Host() {
       <ControlBar state={state} send={send} onNew={leave} />
     </div>
   );
+}
+
+function Start({ onOpen }: { onOpen: (room: Room) => void }) {
+  /** Whether this browser has a game that can go on; null until the server has answered. */
+  const [running, setRunning] = useState<boolean | null>(null);
+  const check = useCallback(async () => {
+    const room = saved.get<Room>(KEY);
+    if (room) {
+      const ask = { code: room.code, token: room.token };
+      const answer = await call<{ running: boolean }>('/api/games/check', 'POST', ask, { signal: AbortSignal.timeout(4_000) }).catch(() => null);
+      if (answer?.running === false) stopOffering(room); // without an answer it may still be running
+    }
+    setRunning(saved.get<Room>(KEY) !== null);
+  }, []);
+  useEffect(() => void check(), [check]);
+  useShownAgain(check);
+  return quiz === null ? <QuizList running={running === true} /> : <Setup quiz={quiz} running={running} onOpen={onOpen} />;
 }

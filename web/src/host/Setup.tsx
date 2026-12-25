@@ -7,13 +7,14 @@ import { gain, id } from '../strings';
 import type { QuizInfo } from '../types';
 import { inQuestion, summary } from './editor/questions.ts';
 import type { Room } from './HostApp';
-import { HostButton, HostLink, listAddress } from './HostButton';
+import { HostButton, HostLink, listAddress, resumeAddress } from './HostButton';
 import { useShownAgain } from './useShownAgain';
 
 const t = id.host;
 
-/** One quiz, just before its game is opened. */
-export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: Room) => void }) {
+/** One quiz, just before its game is opened. running: this browser has a game that can go on; null while the server is asked.
+ * Until then the buttons are hidden but keep their place, because the main button depends on the answer. */
+export function Setup({ quiz: number, running, onOpen }: { quiz: string; running: boolean | null; onOpen: (room: Room) => void }) {
   const [quiz, setQuiz] = useState<QuizInfo | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
 
@@ -64,6 +65,7 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
             {problem.kind === 'login_required' ? id.login.again : t.retry}
           </HostButton>
         )}
+        {!notTeacher && <Resume shown={running === true} className="-ml-5 text-accent" />}
       </main>
     );
   }
@@ -82,6 +84,7 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
             {id.editor.writeFirst}
           </HostLink>
         )}
+        <Resume shown={running === true} className="mt-4 -ml-5 text-accent" />
       </main>
     );
   }
@@ -108,6 +111,7 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
             {id.quizzes.complete}
           </HostLink>
         )}
+        <Resume shown={running === true} className="mt-4 -ml-5 self-start text-accent" />
       </main>
     );
   }
@@ -149,8 +153,9 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
           </tbody>
         </table>
       )}
-      <div className="mt-10 flex flex-wrap items-center gap-4">
-        <HostButton primary aria-disabled={opening} onClick={open} className="min-h-14 px-8 text-xl">
+      <div className={cn('mt-10 flex flex-wrap items-center gap-4', running === null && 'invisible')}>
+        <Resume primary shown={running === true} className={cn('px-8 max-sm:w-full max-sm:px-4', !running && 'order-last')} />
+        <HostButton primary={!running} aria-disabled={opening} onClick={open} className={cn('min-h-14 px-8 text-xl max-sm:w-full', running && 'text-accent')}>
           {opening ? t.opening : t.open}
         </HostButton>
         {own && (
@@ -160,6 +165,15 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
         )}
       </div>
     </main>
+  );
+}
+
+/** Always takes its place, so the page does not move when the server's answer comes. */
+function Resume({ primary, shown, className }: { primary?: boolean; shown: boolean; className?: string }) {
+  return (
+    <HostLink primary={primary} href={resumeAddress} className={cn('min-h-14 text-xl max-sm:text-lg max-sm:whitespace-normal', !shown && 'invisible', className)}>
+      {id.quizzes.running}
+    </HostLink>
   );
 }
 
