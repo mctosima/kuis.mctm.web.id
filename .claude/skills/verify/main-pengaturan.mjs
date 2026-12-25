@@ -3,7 +3,7 @@
 //   PW=<folder playwright-core> node main-pengaturan.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: mengubah tiap jenis pengaturan (termasuk mematikan satu), simpan otomatis, muat ulang, nilai yang salah tidak menahan yang benar,
 // peringatan, kembalikan ke bawaan lalu urungkan, cari, pengaturan yang belum dikenal halaman, kuis diubah atau dihapus di jendela lain, simpan sebagai
-// kuis baru (juga dari editor soal), putus koneksi, sesi habis, permainan yang benar-benar memakai nilai baru, halaman awal tanpa kunci jawaban,
+// kuis baru (juga dari editor soal, dengan pratinjau HP yang memakai aturan kuis itu), putus koneksi, sesi habis, permainan yang benar-benar memakai nilai baru, halaman awal tanpa kunci jawaban,
 // kuis yang sedang berjalan tidak diambil alih, dan ukuran tombol di HP. Galat server yang sulit dibuat sungguhan (401) ditirukan di jaringan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -89,8 +89,10 @@ async function screen(id, kind = 'laptop') {
   t.row = (key) => page.locator(`[data-setting="${key}"]`);
   t.more = () => page.locator('#more').click();
   t.focus = () => page.evaluate(() => document.activeElement.id);
-  t.status = () => page.locator('header').last().innerText().then((s) => s.split('\n').at(-1).trim());
+  t.status = () => page.locator('header:not([data-preview] *)').last().innerText().then((s) => s.split('\n').at(-1).trim());
   t.saved = async () => { await sleep(150); await page.locator('#status', { hasText: 'Tersimpan' }).waitFor({ timeout: 12_000 }); };
+  /** Waktu di pratinjau HP pada editor soal. */
+  t.clock = () => page.locator('[data-preview]:visible [role=timer]').evaluate((e) => [...e.childNodes].map((n) => n.data ?? '').join(''));
   t.shot = (name, options) => page.screenshot({ path: join(out, `pengaturan-${name}.png`), ...options });
   t.open = async (address) => { await page.goto(base + address); await page.locator('h1').first().waitFor(); };
   if (id !== null) await t.open(`/host?atur=${id}`);
@@ -358,8 +360,16 @@ await run('Salinan dari editor soal membawa pengaturan', async () => {
     const id = await newQuiz(`Editor ${gone}`, { time_limit: 45 }), t = await screen(null);
     await t.open(`/host?edit=${id}`);
     await t.page.locator('#q-explanation').waitFor();
+    is('the preview has the time limit of the quiz', await t.clock(), '0:45');
     if (gone) await send('DELETE', `/api/quizzes/${id}`);
     else {
+      await other(id, { time_limit: 60 });
+      // Kembali dari tab lain, lalu dengan tombol kembali. Peristiwanya ditirukan: Playwright tidak menyembunyikan tab dan mematikan penyimpanan halaman.
+      await t.page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+      is('changed in another tab: the preview follows', await soon(t.clock, '1:00'), '1:00');
+      await other(id, { time_limit: 70 });
+      await t.page.evaluate(() => { for (const name of ['pagehide', 'pageshow']) window.dispatchEvent(new PageTransitionEvent(name, { persisted: true })); });
+      is('also after the back button', await soon(t.clock, '1:10'), '1:10');
       await other(id, { time_limit: 60 });
       await send('PUT', `/api/quizzes/${id}/questions`, { revision: (await send('GET', `/api/quizzes/${id}/questions`)).revision, questions: (await questions(id)).slice(1) });
     }
@@ -374,11 +384,20 @@ await run('Salinan dari editor soal membawa pengaturan', async () => {
     const copy = (await quizzes())[0].id;
     made.push(copy);
     is(gone ? 'the quiz is gone: with the settings that the editor knew' : 'with the settings of the quiz', [await stored(copy), (await questions(copy)).length, (await questions(copy))[0].explanation, t.posts], [{ time_limit: gone ? 45 : 60 }, 5, 'Punyaku', 1]);
+    is('and the preview shows that of the copy', await soon(t.clock, gone ? '0:45' : '1:00'), gone ? '0:45' : '1:00');
     await t.link('Pengaturan kuis').click();
     await t.page.locator('#title').waitFor();
     is('the editor leads to the settings of the copy', new URL(t.page.url()).search, `?atur=${copy}`);
+    await t.field('time_limit').fill('25');
     await t.link('Edit soal').click();
     await t.see('Soal 1 dari 5');
+    is('changed there, the preview shows it', await t.clock(), '0:25');
+    if (!gone) {
+      await t.shot('pratinjau-salinan');
+      await t.open(`/host?edit=${id}`);
+      await t.page.locator('ol button').nth(1).click(); // soal tanpa batas waktu sendiri
+      is('and the original keeps its own', [await t.clock(), await stored(id)], ['1:00', { time_limit: 60 }]);
+    }
     await t.page.close();
   }
 });

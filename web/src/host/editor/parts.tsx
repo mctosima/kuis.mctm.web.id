@@ -37,12 +37,12 @@ export function Opening({ problem, failed, onRetry }: { problem: Problem | null;
   return (
     <div className="relative isolate min-h-dvh bg-sky">
       <Scene />
-      <header className="sky-ink mx-auto flex min-h-16 max-w-[76rem] items-center px-4 md:px-6">
+      <header className="sky-ink mx-auto flex min-h-16 max-w-[90rem] items-center px-4 md:px-6">
         <a href={listAddress} className={cn(link, '-ml-1.5 hover:underline')}>
           <ChevronLeft aria-hidden className="size-6 shrink-0" /> {t.back}
         </a>
       </header>
-      <main className="sky-ink mx-auto max-w-[76rem] px-4 pt-10 pb-60 md:px-6 md:pt-20">
+      <main className="sky-ink mx-auto max-w-[90rem] px-4 pt-10 pb-60 md:px-6 md:pt-20">
         {problem ? (
           <>
             <h1 role="alert" className="max-w-[26ch] text-4xl font-bold text-balance">

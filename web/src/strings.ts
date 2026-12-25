@@ -289,6 +289,14 @@ export const id = {
       options_too_many: 'jumlah pilihan', explanation_too_long: 'penjelasan', type_unknown: 'jenis soal', setting_invalid: 'aturan khusus', other: 'isi soal',
     } as Record<string, string>,
 
+    preview: {
+      open: 'Lihat di HP',
+      title: 'Tampilan di HP peserta',
+      close: 'Tutup',
+      lettersOnly: 'Di kuis ini, teks soal hanya ada di layar kelas.',
+      option: (i: number) => `Pilihan ${letter(i)}`,
+    },
+
     quote: (text: string, max = 40) => {
       const all = [...text.trim().replace(/\s+/g, ' ')];
       return all.length ? `“${all.slice(0, max).join('')}${all.length > max ? '…' : ''}”` : '';

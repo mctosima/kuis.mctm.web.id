@@ -407,14 +407,23 @@ func TestSettingsGoAlongInACopy(t *testing.T) {
 		b.send("GET", path(id, "settings"), nil, 200, `"values":`+want)
 	}
 	has(source, `{"time_limit":60}`)
+	phone := func(id int64, limit int) {
+		t.Helper()
+		b.send("GET", path(id, "questions"), nil, 200, fmt.Sprintf(`"phone":{"time_limit":%d,`, limit))
+	}
+	phone(source, 60)
 	b.send("GET", path(source, "questions"), nil, 200, `"settings":{"time_limit":60}`)
 	has(b.send("POST", "/api/quizzes", ask{"title": "a", "from": source}, 201, `"questions":5`), `{"time_limit":60}`)
 	has(b.send("POST", "/api/quizzes", ask{"title": "b", "from": source, "settings": ask{"add_time_step": 20}}, 201, `"questions":5`), `{"add_time_step":20}`)
 	// The editor makes an empty copy and sends the questions after it.
 	mine := ask{"time_limit": 90}
-	has(b.send("POST", "/api/quizzes", ask{"title": "c", "settings_from": source, "settings": mine}, 201, `"questions":0`), `{"time_limit":60}`)
+	made := b.send("POST", "/api/quizzes", ask{"title": "c", "settings_from": source, "settings": mine}, 201, `"questions":0`)
+	has(made, `{"time_limit":60}`)
+	phone(made, 60)
 	b.send("DELETE", fmt.Sprint("/api/quizzes/", source), nil, 200, "ok")
-	has(b.send("POST", "/api/quizzes", ask{"title": "d", "settings_from": source, "settings": mine}, 201, `"questions":0`), `{"time_limit":90}`)
+	made = b.send("POST", "/api/quizzes", ask{"title": "d", "settings_from": source, "settings": mine}, 201, `"questions":0`)
+	has(made, `{"time_limit":90}`)
+	phone(made, 90)
 	b.send("POST", "/api/quizzes", ask{"title": "e", "from": source, "settings": mine}, 404, "quiz_not_found")
 	b.send("POST", "/api/quizzes", ask{"title": "e", "settings": ask{"x": strings.Repeat("x", maxSettingsBody)}}, 413, "quiz_too_large")
 }
@@ -450,4 +459,42 @@ func TestUnknownSettingsDoNotStopAQuiz(t *testing.T) {
 	// A value that is no longer allowed is shown and can be fixed, but never replaced silently.
 	try(s.settings, wrong, "", 200, `"problems":[{"code":"out_of_range","setting":"time_limit"}]`)
 	try(s.quizInfo, wrong, "", 422, "quiz_invalid")
+}
+
+// The editor shows a question as a phone does, by the rules of its quiz.
+func TestQuestionsHaveThePhoneRules(t *testing.T) {
+	quizzes := library.NewMemory()
+	s := &server{quizzes: quizzes}
+	for name, c := range map[string]struct {
+		settings settings.Values
+		want     string
+	}{
+		"other rules": {settings.Values{"time_limit": json.RawMessage("75"), "points.multiplier": json.RawMessage("3"), "question_on_phone": json.RawMessage("false")},
+			`{"time_limit":75,"multiplier":3,"question_on_phone":false}`},
+		"no limit": {settings.Values{"time_limit": json.RawMessage("null"), "points.multiplier": json.RawMessage("0")}, `{"time_limit":null,"multiplier":0,"question_on_phone":true}`},
+		// Only the default of the value that cannot be used is shown, and the other rules stay.
+		"a mistake": {settings.Values{"time_limit": json.RawMessage("-1"), "points.multiplier": json.RawMessage("2")}, `{"time_limit":30,"multiplier":2,"question_on_phone":true}`},
+		"elsewhere": {settings.Values{"time_limit": json.RawMessage("75"), "leaderboard.size": json.RawMessage("99")}, `{"time_limit":75,"multiplier":1,"question_on_phone":true}`},
+		"unknown":   {settings.Values{"time_limit": json.RawMessage("75"), "gone": json.RawMessage("1")}, `{"time_limit":75,"multiplier":1,"question_on_phone":true}`},
+	} {
+		// The question has a limit of its own, which must not be mixed in.
+		question := settings.Question{Type: "true_false", Text: "Benar?", Options: []string{"Benar", "Salah"}, Correct: 1, Settings: settings.Values{"time_limit": json.RawMessage("20")}}
+		id, err := quizzes.AddQuiz(t.Context(), 1, game.Quiz{Title: name, Settings: c.settings, Questions: []settings.Question{question}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, w := httptest.NewRequest("GET", "/", nil), httptest.NewRecorder()
+		r.SetPathValue("id", fmt.Sprint(id))
+		s.questions(w, r, 1)
+		var answer struct {
+			Phone     json.RawMessage
+			Questions []ask
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &answer); err != nil || w.Code != 200 || len(answer.Questions) != 1 {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+		if string(answer.Phone) != c.want {
+			t.Errorf("%s: phone rules %s, want %s", name, answer.Phone, c.want)
+		}
+	}
 }

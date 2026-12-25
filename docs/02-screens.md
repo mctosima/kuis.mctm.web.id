@@ -59,7 +59,7 @@ before it is meant to be public.
 | Screen (UI label) | Content |
 |---|---|
 | My quizzes (Kuis saya) | The teacher's start page: list, create, edit, rename, duplicate, delete, and the sample quiz, which can only be opened and duplicated. Opening one shows its rules and "Buka ruang tunggu", or what is missing in each unfinished question. Sharing by link comes with K-024 |
-| Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right (K-076, not built yet): [decisions](#question-editor) |
+| Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right: [decisions](#question-editor) |
 | Paste from AI (Tempel dari AI) | Prompt to copy, paste box, parsed questions with their errors |
 | Quiz settings (Pengaturan kuis) | Common settings first, the rest under "Lanjutan": [how it works](#quiz-settings). Presets come with K-017 |
 | Reports (Laporan) | Misconception map, results per question and per player, export |
@@ -84,6 +84,14 @@ How it works, at `/host?edit=12`:
 - **An unfinished question is marked, not refused.** A new question is marked only after it is left, and is not saved while it is completely empty.
 - **A question with a type or a rule that the server does not accept** is marked too. The teacher chooses another type, or removes the rule with "Lepas aturan ini".
 - **Reordering** works with "Naik" and "Turun" or by dragging. On a phone, the back button returns from the question to the list.
+- **The phone preview shows the open question as players see it,** while typing. It stands beside the question in windows of 1280 px and wider. In smaller ones
+  "Lihat di HP" opens it, on a phone over the whole screen.
+  - It is made of the same parts as the player's screen (`web/src/player/Question.tsx`), at a width of 360 px and as a whole made smaller, so lines break where they do on
+    a phone of that width.
+  - The time limit, the multiplier, and whether the text is on phones at all come from the rules of the quiz, unless the question has its own. The clock stands still.
+  - Settings that were changed on their own page or in another tab are read again when the editor comes back into view.
+  - It is only to look at, and shows neither the correct answer nor the explanation, because players do not see them while they answer. An empty field has a placeholder.
+  - Options stand in the order in which they were written, also when the quiz shuffles them. A setting with a value that cannot be used counts as its default there.
 - The editor keeps the normal text size, because nobody projects it.
 - **"Kuis saya" opens at `/host?daftar`,** which never joins the game that is running in this browser, and links to it instead. `/host` and `/host?kuis=12` do
   join it, so the projector continues after a reload. This also happens when a quiz is opened from the list in a second window, which is a known issue (K-079).

@@ -27,6 +27,11 @@ export function Clock({ deadline, className, done }: { deadline: number | null; 
   if (deadline === null) return null;
   const left = Math.max(0, Math.ceil((deadline - now) / 1000));
   if (left === 0 && done) return <span role="status" className="text-3xl font-semibold">{done}</span>;
+  return <ClockFace left={left} className={className} />;
+}
+
+/** left: in seconds. */
+export function ClockFace({ left, className }: { left: number; className?: string }) {
   return (
     <span role="timer" aria-label={id.timeLeft} className={cn('rounded-[0.3em] px-[0.3em] font-semibold tabular-nums', left <= 5 ? 'bg-accent text-on-accent' : 'text-ink', className)}>
       {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}

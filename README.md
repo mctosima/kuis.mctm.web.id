@@ -37,7 +37,7 @@ that you know it?*
 - **Fits your class.** Betting, the warm-up, discussions, the leaderboard, and more can be turned off or changed for each quiz.
   The settings screen saves by itself, marks what differs from the defaults, and explains when a choice weakens the quiz.
 - **Write without losing anything.** The question editor works on a laptop and on a phone, saves by itself, says which questions are unfinished,
-  and never overwrites what was changed in another window.
+  and never overwrites what was changed in another window. A phone preview shows each question as players will see it, while you type.
 - **Speed earns nothing by default.** Time only breaks ties, unless the quiz turns on a speed bonus.
 
 ## How a round works
@@ -116,7 +116,7 @@ Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.j
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
 - [ ] **First private release:** database, Google login for hosts, and a site for the first tests (live, not yet played on real phones)
-- [ ] **Quizzes and accounts:** own quizzes, question editor, and settings screen (done), live phone preview, presets, paste questions from AI, images, math and code, ID numbers, betting with a balance
+- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, and settings screen (done), presets, paste questions from AI, images, math and code, ID numbers, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access

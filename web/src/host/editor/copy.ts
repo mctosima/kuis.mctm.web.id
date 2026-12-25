@@ -1,7 +1,7 @@
 // "Simpan sebagai kuis baru": three requests, any of which can fail. Trying again continues where it stopped, so it never makes a second quiz.
 import type { Problem } from '../../api.ts';
 import { id } from '../../strings.ts';
-import type { QuizContent, QuizEntry, QuizList } from '../../types.ts';
+import type { PhoneRules, QuizContent, QuizEntry, QuizList } from '../../types.ts';
 
 export type Call = <T>(path: string, method?: 'GET' | 'POST' | 'PUT', body?: object) => Promise<T>;
 
@@ -11,6 +11,8 @@ export interface Copy {
   revision: string;
   /** What is stored in it, which can be older than what is on the page. */
   content: string;
+  /** Its own rules, not those of the quiz it was copied from. */
+  phone?: PhoneRules;
 }
 
 /** The answer did not come, so the request may have worked. */
@@ -53,7 +55,7 @@ export interface Source {
 /** Returns a function that does it once, or again after it failed. The empty quiz is made with its settings, so a copy with questions is always whole. */
 export function copier(call: Call): (title: string, content: string, source: Source) => Promise<Copy> {
   const make = maker(call);
-  let made: { id: number; title: string; revision?: string; sent?: string; unsure?: boolean } | null = null;
+  let made: { id: number; title: string; revision?: string; phone?: PhoneRules; sent?: string; unsure?: boolean } | null = null;
 
   const run = async (title: string, content: string, source: Source): Promise<Copy> => {
     const again = made !== null;
@@ -61,11 +63,11 @@ export function copier(call: Call): (title: string, content: string, source: Sou
       made ??= await make(title, { settings_from: source.id, settings: source.settings }, (q) => q.questions === 0);
       made = { ...made };
       const path = `/api/quizzes/${made.id}/questions`;
-      made.revision ??= (await call<QuizContent>(path)).revision;
+      if (made.revision === undefined) ({ revision: made.revision, phone: made.phone } = await call<QuizContent>(path));
       // A save without an answer may have worked, so exactly the same goes again. The editor saves the rest later.
       made.sent ??= content;
       const { revision } = await call<{ revision: string }>(path, 'PUT', { revision: made.revision, questions: JSON.parse(made.sent) });
-      const copy = { id: made.id, title: made.title, revision, content: made.sent };
+      const copy = { id: made.id, title: made.title, revision, content: made.sent, phone: made.phone };
       made = null;
       return copy;
     } catch (p) {

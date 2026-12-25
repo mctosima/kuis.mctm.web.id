@@ -319,6 +319,12 @@ func Merge(stored, sent Values) (Values, []Problem) {
 	return next, problems
 }
 
+// Usable leaves out what this version does not know or cannot use, so the defaults apply there.
+func Usable(stored Values) Values {
+	usable, _ := Merge(nil, Known(stored))
+	return usable
+}
+
 // Check lists what is wrong with values that are already stored. It is never nil.
 func Check(stored Values) []Problem {
 	_, problems := Merge(nil, Known(stored))
@@ -360,7 +366,7 @@ type Advice struct {
 
 // Advise looks at the values that can be used, and leaves the others out. The ranges belong to the levels in use.
 func Advise(stored Values) (advice []Advice, ranges []Range, err error) {
-	usable, _ := Merge(nil, Known(stored))
+	usable := Usable(stored)
 	advice = []Advice{}
 	r, err := Resolve(usable)
 	if err != nil {
@@ -418,7 +424,7 @@ type Change struct {
 }
 
 func Changes(stored Values) []Change {
-	usable, _ := Merge(nil, Known(stored))
+	usable := Usable(stored)
 	list := []Change{}
 	for _, d := range Definitions {
 		raw, ok := usable[d.Key]
