@@ -158,6 +158,10 @@ the correct answers.
 - `GET /api/quizzes/{id}` has `issues`, the same list as [below](#editing-questions), and also works for a draft or a quiz without questions.
 - `POST /api/games` refuses an unfinished quiz with `quiz_unfinished` (422) and its `issues`; the list is empty when the quiz has no questions. `quiz_invalid` (422), with
   a `detail`, means a mistake in the sample file or in the settings of the quiz.
+- `GET /api/quizzes/{id}` has `changed`, the settings that differ from the defaults in a few words. It never has the text of the warm-up question, because the start page may
+  be on the projector.
+- `POST /api/quizzes` makes an empty quiz from a `title`, or a copy of the quiz in `from`. `settings` replace those of the copy. `settings_from` copies only the settings of a quiz, and then
+  `settings` are used when that quiz is gone. Quiz and settings are stored in one statement.
 - Issues are found when they are asked for, not stored. The list therefore reads all questions of the host in one query, and checks one quiz at a time.
 
 ## Editing questions
@@ -167,7 +171,7 @@ Only the owner of a quiz can use these two requests, because they contain the co
 
 | Request | Sends | Answer |
 |---|---|---|
-| `GET /api/quizzes/{id}/questions` | | `title`, `questions` (in order, in the format of a [quiz file](03-quizzes-and-questions.md#paste-from-ai), plus `settings`), `revision`, `issues`, `limits`, and `types` with the number of options of each type |
+| `GET /api/quizzes/{id}/questions` | | `title`, `questions` (in order, in the format of a [quiz file](03-quizzes-and-questions.md#paste-from-ai), plus `settings`), `revision`, `issues`, the `settings` of the quiz (for a copy), `limits`, and `types` with the number of options of each type |
 | `PUT /api/quizzes/{id}/questions` | `revision` and all `questions` | The new `revision`, and `issues` |
 
 - **A save replaces all questions in one transaction, or changes nothing.** The editor sends back every field it received, also those it does not show, such as
@@ -192,6 +196,24 @@ reported once per question.
 | `quiz_changed` | 409 | Saved from another window in the meantime |
 | `quiz_too_large` | 413 | The request is larger, or has more separate values, than a full quiz can have. It is refused before it is decoded, because a few megabytes of tiny values would fill the server's memory |
 | `bad_request` | 400 | Not the expected format, or no `questions` at all |
+
+## Changing settings
+
+Only for the owner of the quiz, with the same refusals as for its questions, because the warm-up question contains its answer.
+
+| Request | Sends | Answer |
+|---|---|---|
+| `GET /api/quizzes/{id}/settings` | | `title`, `groups` and `settings` (the [schema](09-configuration.md#fields-of-an-entry), in order), `values` (only what differs from the defaults), `revision`, `problems`, `advice`, `ranges` of the confidence levels, and the `limits` and `types` of a question |
+| `PUT /api/quizzes/{id}/settings` | `revision` and all `values` that differ from the defaults | The new `revision`, `problems`, `advice`, and `ranges` |
+
+- **A save stores every value that can be used.** For the others the stored value stays, and `problems` names them: `{"setting": "time_limit", "code": "out_of_range"}`, with `level` and
+  `field` for a confidence level, `option` for the warm-up question, and `other` for the second setting of a pair. A setting that is not sent goes back to its default.
+- `revision` works as for questions and stands only for the settings, so the two never conflict. The row of the quiz is locked while a save compares and stores.
+- **Settings that this version does not know,** for example after going back to an older release, stay stored but are not sent or used. A known setting with a stored value that is no
+  longer allowed keeps the quiz from being played (`quiz_invalid`) until it is changed; the settings screen shows it.
+- `advice` holds warnings about allowed values: `warn` (the text is in the schema), `never_best` for a level, and `guess_pays` with the number of options for which a blind guess does
+  best at the highest level.
+- The errors are those of the questions: `quiz_changed`, `quiz_too_large`, and `bad_request`.
 
 ## Configuration
 

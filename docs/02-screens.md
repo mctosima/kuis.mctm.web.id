@@ -61,7 +61,7 @@ before it is meant to be public.
 | My quizzes (Kuis saya) | The teacher's start page: list, create, edit, rename, duplicate, delete, and the sample quiz, which can only be opened and duplicated. Opening one shows its rules and "Buka ruang tunggu", or what is missing in each unfinished question. Sharing by link comes with K-024 |
 | Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right (K-076, not built yet): [decisions](#question-editor) |
 | Paste from AI (Tempel dari AI) | Prompt to copy, paste box, parsed questions with their errors |
-| Quiz settings (Pengaturan kuis) | Presets and common settings first, the rest under "Lanjutan" |
+| Quiz settings (Pengaturan kuis) | Common settings first, the rest under "Lanjutan": [how it works](#quiz-settings). Presets come with K-017 |
 | Reports (Laporan) | Misconception map, results per question and per player, export |
 | Profile (Profil) | Name, photo, game history, delete account |
 | Admin (Admin, Martin only) | Host requests, host list, server and R2 usage |
@@ -90,6 +90,24 @@ How it works, at `/host?edit=12`:
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
   "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
 
+### Quiz settings
+
+At `/host?atur=12`, for the owner of the quiz. It is linked from the start page of the quiz, "Kuis saya", and the question editor.
+
+- **Look:** the same signboard in the desert as the question editor, with the normal text size. On phones it is a sheet below the title.
+- **Four settings are always in view:** confidence, time limit, revote scoring, and leaderboard. "Lanjutan" holds the rest, and says how many of them are changed or
+  need a look. The search box also finds the names of choices and groups.
+- **Changed settings are marked with a word,** their default, and "Kembalikan". "Kembalikan ke bawaan" resets everything. "Urungkan" brings the old values back, but
+  not over something that was changed since.
+- **Saving works as in the [question editor](#question-editor),** with the same messages when it fails. A conflict is only about settings: writing questions in another window is
+  none. "Simpan sebagai kuis baru" makes a copy with the same questions and the settings on the page; when the quiz was deleted, its questions are gone and the page says so.
+- **A value that cannot be used** stays in its field with the reason, and the quiz keeps the last value that was saved. The other changes are saved. The status counts what
+  is not saved and leads to it, and leaving the page warns.
+- **A setting that does nothing now,** such as the points without confidence while confidence is on, says which setting is in the way instead of showing a control.
+- **Warnings** stand below the setting with a triangle, and never block. The ranges of the confidence levels come from the server after each save.
+- It never joins or takes over a running game, and a running game keeps the settings it started with. The link to the start page of the quiz does join a running game,
+  as it does from "Kuis saya" (K-079).
+
 ## Visual rules
 
 - Base components come from **Konsta UI** (MIT). Laptop screens are custom-built with the same colors and spacing.
@@ -114,5 +132,5 @@ How it works, at `/host?edit=12`:
 | Class is split | Kelas terbelah. Yakinkan teman di sebelahmu |
 | Server full | Server sedang penuh |
 | Request to host | Ajukan jadi host |
-| Quiz settings / Advanced / Restore defaults | Pengaturan kuis / Lanjutan / Kembalikan ke bawaan |
+| Quiz settings / Advanced / Restore defaults / Undo that | Pengaturan kuis / Lanjutan / Kembalikan ke bawaan / Urungkan |
 | Lock lobby | Kunci ruang |

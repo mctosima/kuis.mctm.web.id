@@ -19,6 +19,11 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - Everything is saved automatically, and a small status always shows whether it is. When a save fails, nothing typed is lost and the page says what to do.
   - An unfinished question can be saved. "Kuis saya" shows how many are unfinished, and the start page of the quiz says what is missing in each.
   - When a quiz was changed in another window, teachers save their version as a new quiz or open the latest version. Nothing is overwritten.
+- Every quiz has a settings screen, on a laptop or a phone (K-016): the settings that are changed most come first, and the rest is under "Lanjutan", with a search box.
+  - Changes are saved automatically. A value that cannot be used stays on the screen with the reason, and the other changes are saved all the same.
+  - Changed settings are marked with their default. One or all can go back with "Kembalikan ke bawaan", and "Urungkan" undoes that.
+  - The screen shows when each confidence level pays best, and warns when a choice weakens the quiz. A warning never blocks anything.
+  - The start page of a quiz says in one line what differs from the defaults.
 - A waiting room can be closed with "Tutup ruang".
 - The first private release is live at `kuis.mctm.web.id` since 2026-12-24. Later ones are built and deployed automatically after Martin approves them (K-045 to K-047).
 
@@ -34,6 +39,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 ### Fixed
 
+- "Simpan sebagai kuis baru" in the question editor takes the settings of the quiz along, as "Duplikat" does (K-016).
 - On phones, the buttons of the teacher's pages outside a running game are big enough for a finger (K-075).
 - "Kuis saya" can be opened in a second window without taking over the game on the projector. It then offers "Lanjutkan kuis yang berjalan" (K-075).
   Opening a quiz from that list still takes the game over (K-079).

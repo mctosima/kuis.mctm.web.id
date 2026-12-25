@@ -35,7 +35,7 @@ that you know it?*
 - **Discuss, then vote again.** When 30–70% of the class is right, Khuizzz suggests a discussion before showing the answer.
 - **See what was misunderstood.** Each player's recap starts with the answers they were sure about but got wrong.
 - **Fits your class.** Betting, the warm-up, discussions, the leaderboard, and more can be turned off or changed for each quiz.
-  For now you do this in the quiz file; a settings screen is planned.
+  The settings screen saves by itself, marks what differs from the defaults, and explains when a choice weakens the quiz.
 - **Write without losing anything.** The question editor works on a laptop and on a phone, saves by itself, says which questions are unfinished,
   and never overwrites what was changed in another window.
 - **Speed earns nothing by default.** Time only breaks ties, unless the quiz turns on a speed bonus.
@@ -105,7 +105,7 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 | Folder | What is inside |
 |---|---|
 | [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket, Google login, saving to Postgres |
-| [`web/`](web) | React front end: `src/player` for phones, `src/host` for the teacher and the projector, `src/host/editor` for writing questions |
+| [`web/`](web) | React front end: `src/player` for phones, `src/host` for the teacher and the projector, `src/host/editor` for writing questions, `src/host/settings` for the quiz settings |
 | [`supabase/`](supabase) | Database migrations |
 | [`deploy/`](deploy) | Automatic releases after approval: [how they work](docs/06-technical.md#deployment) |
 | [`docs/`](docs/README.md) | Design documents, from gameplay to every setting |
@@ -116,7 +116,7 @@ Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.j
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
 - [ ] **First private release:** database, Google login for hosts, and a site for the first tests (live, not yet played on real phones)
-- [ ] **Quizzes and accounts:** own quizzes and question editor (done), live phone preview, settings screen, paste questions from AI, images, math and code, ID numbers, betting with a balance
+- [ ] **Quizzes and accounts:** own quizzes, question editor, and settings screen (done), live phone preview, presets, paste questions from AI, images, math and code, ID numbers, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access
