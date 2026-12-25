@@ -1,6 +1,6 @@
 // Pure rules of the editor. The same codes as server/internal/settings and server/internal/library.
 import { id } from '../../strings.ts';
-import type { Issue as Reported, QuizContent } from '../../types.ts';
+import type { Issue as Reported, PhoneRules, QuizContent } from '../../types.ts';
 
 const t = id.editor;
 
@@ -16,8 +16,8 @@ export interface Question {
 }
 
 export type Issue = Omit<Reported, 'question'>;
-/** How long a quiz may be and which types there are. The server decides it. */
-export type Rules = Pick<QuizContent, 'limits' | 'types'>;
+/** How long a quiz may be, which types there are, and how phones show it. The server decides it. */
+export type Rules = Pick<QuizContent, 'limits' | 'types' | 'phone'>;
 
 /** The types that this page can offer, in this order. */
 export const offered = ['multiple_choice', 'true_false'];
@@ -170,4 +170,18 @@ export function summary(issues: Issue[]): { text: string; blocked: boolean } | n
   const names = about.map((i) => (i.option ? (options.length > 2 ? t.optionCount(options.length) : t.option(i.option - 1)) : (t.parts[i.code] ?? t.parts.other)));
   const kind = !blocked.length ? t.missing : blocked.every((i) => i.code.endsWith('_too_long')) ? t.tooLong : t.wrong;
   return { text: kind([...new Set(names)]), blocked: blocked.length > 0 };
+}
+
+/** How a phone shows this question: by its own rules, then by those of the quiz. What is not known is left out: no clock, no extra points. */
+export function phoneRules(q: Question, issues: Issue[], { phone }: Rules): PhoneRules {
+  const quiz = phone ?? { time_limit: null, multiplier: 1, question_on_phone: true };
+  const own = (name: string) => (issues.some((i) => i.code === 'setting_invalid' && i.setting === name) ? undefined : q.settings?.[name]);
+  const whole = (value: unknown, min: number): value is number => Number.isInteger(value) && (value as number) >= min;
+  const limit = own('time_limit');
+  const multiplier = own('points.multiplier');
+  return {
+    ...quiz,
+    time_limit: limit === null || whole(limit, 1) ? limit : quiz.time_limit,
+    multiplier: whole(multiplier, 0) ? multiplier : quiz.multiplier,
+  };
 }
