@@ -149,6 +149,17 @@ development, only the computer that runs the server can open the teacher page.
 - Logging in and out, and "Kuis saya", share two database connections of their own, so they cannot hold up the answers of a class.
 - To try it on a computer: `GOOGLE_CLIENT_ID=… ADMIN_EMAIL=… go run .` in `server/`, then open `http://localhost:3109/host`.
 
+## Quizzes
+
+`GET /api/quizzes` lists the host's own quizzes and the sample, and `GET /api/quizzes/{id}` describes one for the start page. Neither sends the questions or
+the correct answers.
+
+- Every quiz in the list, and the answer of `POST /api/quizzes`, has `unfinished`: the number of questions with at least one issue, 0 when there are none.
+- `GET /api/quizzes/{id}` has `issues`, the same list as [below](#editing-questions), and also works for a draft or a quiz without questions.
+- `POST /api/games` refuses an unfinished quiz with `quiz_unfinished` (422) and its `issues`; the list is empty when the quiz has no questions. `quiz_invalid` (422), with
+  a `detail`, means a mistake in the sample file or in the settings of the quiz.
+- Issues are found when they are asked for, not stored. The list therefore reads all questions of the host in one query, and checks one quiz at a time.
+
 ## Editing questions
 
 Only the owner of a quiz can use these two requests, because they contain the correct answers. For another host the quiz does not exist: the answer is
@@ -168,7 +179,7 @@ Only the owner of a quiz can use these two requests, because they contain the co
 
 | Codes | Result |
 |---|---|
-| `text_missing`, `options_too_few`, `option_empty`, `correct_missing` (`correct` is 0) | Saved, but no game can be opened |
+| `text_missing`, `options_too_few`, `option_empty`, `correct_missing` (`correct` is 0) | Saved, but no game can be opened (`quiz_unfinished`) |
 | `type_unknown`, `options_too_many`, `correct_invalid`, `setting_invalid`, `text_too_long`, `option_too_long`, `explanation_too_long` | Not saved |
 
 The list stays short whatever is sent: only as many options are checked as the type can have, and settings that do not belong on a question are

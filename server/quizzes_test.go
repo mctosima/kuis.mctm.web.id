@@ -37,10 +37,10 @@ func TestHostManagesOwnQuizzes(t *testing.T) {
 	b := newTeacher(t, srv)
 	b.logIn(google, "admin@example.com")
 	b.send("GET", "/api/quizzes", nil, 200, `"quizzes":[]`)
-	b.send("GET", "/api/quizzes", nil, 200, `"sample":{"id":0,"title":"Dasar Algoritma","questions":5}`)
+	b.send("GET", "/api/quizzes", nil, 200, `"sample":{"id":0,"title":"Dasar Algoritma","questions":5,"unfinished":0}`)
 
-	empty := b.send("POST", "/api/quizzes", ask{"title": "  Baru  "}, 201, `"title":"Baru","questions":0`)
-	copied := b.send("POST", "/api/quizzes", ask{"title": "Salinan", "from": 0}, 201, `"questions":5`)
+	empty := b.send("POST", "/api/quizzes", ask{"title": "  Baru  "}, 201, `"title":"Baru","questions":0,"unfinished":0`)
+	copied := b.send("POST", "/api/quizzes", ask{"title": "Salinan", "from": 0}, 201, `"questions":5,"unfinished":0`)
 	again := b.send("POST", "/api/quizzes", ask{"title": "Salinan kedua", "from": copied}, 201, `"questions":5`)
 	b.send("GET", fmt.Sprint("/api/quizzes/", again), nil, 200, `"title":"Salinan kedua"`)
 	b.send("PATCH", fmt.Sprint("/api/quizzes/", copied), ask{"title": "Ujian"}, 200, `"title":"Ujian"`)
@@ -48,7 +48,10 @@ func TestHostManagesOwnQuizzes(t *testing.T) {
 	b.send("GET", fmt.Sprint("/api/quizzes/", again), nil, 200, `"title":"Salinan kedua"`)
 
 	b.send("POST", "/api/games", ask{"quiz": copied}, 201, "code")
-	b.send("POST", "/api/games", ask{"quiz": empty}, 422, "quiz_invalid")
+	b.send("POST", "/api/games", ask{"quiz": empty}, 422, `{"error":"quiz_unfinished","issues":[]}`)
+	b.send("GET", fmt.Sprint("/api/quizzes/", empty), nil, 200, `"issues":[]`)
+	b.send("GET", "/api/quizzes/0", nil, 200, `"issues":[]`)
+	b.send("GET", "/api/quiz", nil, 404, "") // gone since "My quizzes"
 	b.send("DELETE", fmt.Sprint("/api/quizzes/", copied), nil, 200, "ok")
 	b.send("POST", "/api/games", ask{"quiz": copied}, 404, "quiz_not_found")
 	b.send("GET", fmt.Sprint("/api/quizzes/", again), nil, 200, `"questions":5`)
@@ -91,14 +94,25 @@ func TestQuizzesNeedTheirHost(t *testing.T) {
 	if _, err := s.quiz(t.Context(), 2, mine); err != library.ErrNotFound {
 		t.Errorf("host 2 reads the quiz of host 1: %v", err)
 	}
-	for method, handle := range map[string]hostHandler{"GET": s.questions, "PUT": s.saveQuestions} {
-		for host, want := range map[int64]int{1: 200, 2: 404} {
-			w, r := httptest.NewRecorder(), httptest.NewRequest(method, "/", strings.NewReader(`{"questions":[]}`))
+	for what, c := range map[string]struct {
+		handle hostHandler
+		body   string
+		own    int
+	}{
+		"read": {s.questions, "", 200}, "save": {s.saveQuestions, `{"questions":[]}`, 200}, "info": {s.quizInfo, "", 200},
+		"open": {s.createGame, fmt.Sprintf(`{"quiz":%d}`, mine), 422},
+	} {
+		for host, want := range map[int64]int{1: c.own, 2: 404} {
+			w, r := httptest.NewRecorder(), httptest.NewRequest("POST", "/", strings.NewReader(c.body))
 			r.SetPathValue("id", fmt.Sprint(mine))
-			if handle(w, r, host); w.Code != want {
-				t.Errorf("host %d, %s: %d %s", host, method, w.Code, w.Body)
+			if c.handle(w, r, host); w.Code != want || host == 2 && strings.Contains(w.Body.String(), "issues") {
+				t.Errorf("host %d, %s: %d %s", host, what, w.Code, w.Body)
 			}
 		}
+	}
+	w := httptest.NewRecorder()
+	if s.listQuizzes(w, httptest.NewRequest("GET", "/", nil), 2); !strings.Contains(w.Body.String(), `"quizzes":[]`) {
+		t.Errorf("host 2 lists the quiz of host 1: %s", w.Body)
 	}
 }
 
@@ -151,7 +165,7 @@ func TestBrokenSample(t *testing.T) {
 	b.send("POST", "/api/quizzes", ask{"title": "Ada"}, 201, "id")
 	b.send("GET", "/api/quizzes", nil, 200, `"sample_error":"quiz has no questions"`)
 	b.send("GET", "/api/quizzes", nil, 200, `"title":"Ada"`)
-	b.send("POST", "/api/games", ask{"quiz": 0}, 422, "quiz_invalid")
+	b.send("POST", "/api/games", ask{"quiz": 0}, 422, `"detail":"quiz has no questions","error":"quiz_invalid"`)
 	b.send("POST", "/api/quizzes", ask{"title": "x", "from": 0}, 422, "quiz_invalid")
 }
 
@@ -215,12 +229,22 @@ func TestHostEditsQuestions(t *testing.T) {
 	b.send("PUT", path, ask{"revision": empty, "questions": []ask{draft}}, 200,
 		`"issues":[{"question":1,"code":"option_empty","option":2},{"question":1,"code":"correct_missing"}]`)
 	b.send("GET", path, nil, 200, `"code":"correct_missing"`)
-	b.send("POST", "/api/games", ask{"quiz": quiz}, 422, "quiz_invalid")
+	issues := `"issues":[{"question":1,"code":"option_empty","option":2},{"question":1,"code":"correct_missing"}]`
+	b.send("POST", "/api/games", ask{"quiz": quiz}, 422, `{"error":"quiz_unfinished",`+issues+`}`)
+	info := fmt.Sprint("/api/quizzes/", quiz)
+	b.send("GET", info, nil, 200, issues)
+	if _, text, _ := b.do("GET", info, nil); strings.Contains(text, "Jakarta") || strings.Contains(text, "Ibu kota") || strings.Contains(text, `"options"`) {
+		t.Errorf("the start page gets the questions: %s", text)
+	}
+	b.send("GET", "/api/quizzes", nil, 200, `"title":"Baru","questions":1,"unfinished":1}`)
+	b.send("POST", "/api/quizzes", ask{"title": "Salinan draf", "from": quiz}, 201, `"questions":1,"unfinished":1}`)
 	now := read(path).Revision
 	b.send("PUT", path, ask{"revision": empty, "questions": []ask{}}, 409, "quiz_changed")
 	draft["options"], draft["correct"], draft["settings"] = []string{"Jakarta", "Bandung"}, 1, ask{"time_limit": nil}
 	b.send("PUT", path, ask{"revision": now, "questions": []ask{draft}}, 200, `"issues":[]`)
 	b.send("POST", "/api/games", ask{"quiz": quiz}, 201, "code")
+	b.send("GET", info, nil, 200, `"issues":[]`)
+	b.send("GET", "/api/quizzes", nil, 200, `"title":"Baru","questions":1,"unfinished":0}`)
 
 	// Nothing is saved when one question can never be right, or the request is not whole.
 	now = read(path).Revision

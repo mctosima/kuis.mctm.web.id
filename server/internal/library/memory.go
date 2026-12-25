@@ -32,7 +32,7 @@ func (m *Memory) Quizzes(_ context.Context, host int64) ([]Entry, error) {
 	defer m.mu.Unlock()
 	list := []Entry{}
 	for _, q := range slices.Backward(m.hosts[host]) {
-		list = append(list, Entry{ID: q.ID, Title: q.Title, Questions: len(q.Questions)})
+		list = append(list, NewEntry(q))
 	}
 	return list, nil
 }

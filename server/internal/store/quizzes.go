@@ -38,16 +38,25 @@ func jsonList(questions []settings.Question) ([]byte, error) {
 	return json.Marshal(questions)
 }
 
+// Quizzes checks one quiz at a time while they come in, so only one is in memory.
 func (s *Store) Quizzes(ctx context.Context, host int64) ([]library.Entry, error) {
 	ctx, cancel := context.WithTimeout(ctx, deskTimeout)
 	defer cancel()
 	rows, err := s.desk.Query(ctx, `
-		select id, title, (select count(*) from kuis.questions where quiz_id = quizzes.id)
+		select id, title, `+questionList+`
 		from kuis.quizzes where `+owned+` order by id desc`, host)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[library.Entry])
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (library.Entry, error) {
+		var q game.Quiz
+		var questions []byte
+		if err := row.Scan(&q.ID, &q.Title, &questions); err != nil {
+			return library.Entry{}, err
+		}
+		err := json.Unmarshal(questions, &q.Questions)
+		return library.NewEntry(q), err
+	})
 }
 
 // Quiz reads everything in one query, so an edit cannot come in between.
