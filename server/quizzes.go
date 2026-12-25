@@ -203,10 +203,22 @@ func (s *server) questions(w http.ResponseWriter, r *http.Request, host int64) {
 	if q.Questions == nil {
 		q.Questions = []settings.Question{} // not null
 	}
-	reply(w, http.StatusOK, map[string]any{
+	answer := map[string]any{
 		"title": q.Title, "revision": revision, "questions": q.Questions, "issues": library.Issues(q.Questions),
 		"limits": library.MaxContent, "types": settings.Types,
-	})
+	}
+	// A mistake in the settings must not keep the host from the questions. Without this, the preview shows only the question.
+	if rules, err := settings.Resolve(q.Settings); err == nil {
+		answer["phone"] = phoneRules{rules.TimeLimit, rules.Multiplier, rules.QuestionOnPhone}
+	}
+	reply(w, http.StatusOK, answer)
+}
+
+// phoneRules are the rules of a quiz that change how a question looks on a phone. A question can have its own time limit and multiplier.
+type phoneRules struct {
+	TimeLimit       *int `json:"time_limit"` // null is no limit
+	Multiplier      int  `json:"multiplier"`
+	QuestionOnPhone bool `json:"question_on_phone"`
 }
 
 // saveQuestions replaces all questions of a quiz. Unfinished ones are saved too, and
