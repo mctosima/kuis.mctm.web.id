@@ -366,7 +366,7 @@ func TestHostChangesSettings(t *testing.T) {
 	if len(now.Values) != 2 || now.Values["time_limit"] != 60.0 {
 		t.Errorf("stored %v", now.Values)
 	}
-	b.send("GET", info, nil, 200, `"changed":[{"label":"Tanya keyakinan","on":false},{"label":"Batas waktu","value":"60 detik"}]`)
+	b.send("GET", info, nil, 200, `"changed":[{"label":"Tanya keyakinan","on":false},{"label":"Batas waktu","number":60,"unit":"detik"}]`)
 	b.send("GET", info, nil, 200, `"time_limit":60`)
 	b.send("PUT", path, ask{"revision": start.Revision, "values": ask{"time_limit": 90}}, 409, "quiz_changed")
 	b.send("PUT", path, ask{"revision": start.Revision, "values": ask{"confidence.enabled": false, "time_limit": 60}}, 200, now.Revision) // the first answer was lost

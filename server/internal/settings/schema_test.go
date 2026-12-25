@@ -191,8 +191,8 @@ func TestChanges(t *testing.T) {
 		"confidence.enabled": raw("false"), "time_limit": raw("null"), "add_time_step": raw("20"), "leaderboard.show": raw(`"never"`), "leaderboard.size": raw("8"),
 		"warmup.question": raw(`{"type":"true_false","text":"Rahasia","options":["B","S"],"correct":1,"explanation":""}`), "podium.enabled": raw("true"), "x": raw("1"), "join.max_players": raw("0"),
 	}))
-	want := `[{"label":"Tanya keyakinan","on":false},{"label":"Batas waktu","value":"Tanpa batas"},{"label":"Tambahan waktu","value":"20 detik"},{"label":"Isi soal pemanasan"},` +
-		`{"label":"Tampilkan papan peringkat","value":"Tidak pernah"},{"label":"Jumlah nama di papan peringkat","value":"8"}]`
+	want := `[{"label":"Tanya keyakinan","on":false},{"label":"Batas waktu","value":"Tanpa batas"},{"label":"Tambahan waktu","number":20,"unit":"detik"},{"label":"Isi soal pemanasan"},` +
+		`{"label":"Tampilkan papan peringkat","value":"Tidak pernah"},{"label":"Jumlah nama di papan peringkat","number":8}]`
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}

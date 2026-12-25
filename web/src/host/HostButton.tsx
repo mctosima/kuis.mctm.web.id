@@ -20,6 +20,7 @@ const look = ({ primary, danger }: Look, className?: string) =>
 
 /** "Kuis saya". Unlike /host, it never takes over the game that is running in another window. */
 export const listAddress = '/host?daftar';
+export const settingsAddress = (quiz: number | string) => `/host?atur=${encodeURIComponent(quiz)}`;
 
 /** Goes to another page, and looks like a button. */
 export function HostLink({ primary, danger, className, ...rest }: Look & AnchorHTMLAttributes<HTMLAnchorElement>) {

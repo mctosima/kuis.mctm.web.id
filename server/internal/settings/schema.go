@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -411,8 +410,11 @@ func guessPays(levels []Level) int {
 // because the start page may be on the projector.
 type Change struct {
 	Label string `json:"label"`
-	Value string `json:"value,omitempty"` // empty when it takes more than a few words
-	On    *bool  `json:"on,omitempty"`
+	// At most one of these. None when the value takes more than a few words.
+	Value  string `json:"value,omitempty"`
+	On     *bool  `json:"on,omitempty"`
+	Number *int   `json:"number,omitempty"`
+	Unit   string `json:"unit,omitempty"` // of the number
 }
 
 func Changes(stored Values) []Change {
@@ -433,7 +435,7 @@ func Changes(stored Values) []Change {
 			on := string(raw) == "true"
 			c.On = &on
 		case d.Type == "int" && json.Unmarshal(raw, &n) == nil:
-			c.Value = strings.TrimSpace(strconv.Itoa(n) + " " + d.Unit)
+			c.Number, c.Unit = &n, d.Unit
 		case d.Type == "enum" && json.Unmarshal(raw, &text) == nil:
 			c.Value = d.Values[slices.IndexFunc(d.Values, func(one Choice) bool { return one.Value == text })].Label
 		}

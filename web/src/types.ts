@@ -106,6 +106,14 @@ export interface QuizList {
   sample_error?: string;
 }
 
+export interface ChangedSetting {
+  label: string;
+  value?: string;
+  on?: boolean;
+  number?: number;
+  unit?: string;
+}
+
 export interface QuizInfo {
   title: string;
   questions: number;
@@ -115,6 +123,8 @@ export interface QuizInfo {
   discussion: boolean;
   revote_scoring: RevoteScoring;
   speed_bonus: number;
+  /** What differs from the defaults, with its value when that takes only a few words. */
+  changed: ChangedSetting[];
   /** What is wrong, without the answers. */
   issues: Issue[];
 }
@@ -133,7 +143,65 @@ export interface QuizContent {
   title: string;
   questions: unknown[];
   revision: string;
+  /** Of the whole quiz, only to take along in a copy. */
+  settings?: Record<string, unknown>;
   issues: Issue[];
   limits: { questions: number; text: number; option: number; explanation: number };
   types: Record<string, { min: number; max: number }>;
+}
+
+/** One setting, as in server/internal/settings/defaults.json. The settings screen knows nothing else about it. */
+export interface Definition {
+  key: string;
+  group: string;
+  /** Shown first, outside "Lanjutan". */
+  common?: boolean;
+  type: string;
+  label: string;
+  help?: string;
+  unit?: string;
+  min?: number;
+  max?: number;
+  min_items?: number;
+  max_items?: number;
+  max_label?: number;
+  values?: { value: string; label: string }[];
+  /** The name of null, when that is allowed. */
+  null_label?: string;
+  /** The first number to offer when the default is null. */
+  start?: number;
+  /** Without one of these values of that setting, this one does nothing. */
+  needs?: { key: string; in: unknown[] };
+  warn?: { when: unknown; text: string };
+  default: unknown;
+}
+
+/** Why a value is not stored. */
+export interface SettingProblem {
+  code: string;
+  setting: string;
+  /** Both start at 1. */
+  level?: number;
+  option?: number;
+  field?: 'label' | 'correct' | 'wrong';
+  /** The key of the setting that it does not go together with. */
+  other?: string;
+}
+
+/** What the server says about the settings after every save. */
+export interface SettingsState {
+  revision: string;
+  problems: SettingProblem[];
+  advice: { setting: string; code: string; level?: number; options?: number }[];
+  /** Of the confidence levels that are stored. */
+  ranges: Level['range'][];
+}
+
+/** Only for the settings screen: the warm-up question contains its answer. */
+export interface SettingsPage extends SettingsState, Pick<QuizContent, 'limits' | 'types'> {
+  title: string;
+  /** What differs from the defaults. */
+  values: Record<string, unknown>;
+  groups: { key: string; label: string }[];
+  settings: Definition[];
 }

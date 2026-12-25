@@ -21,7 +21,7 @@ const field = 'block w-full resize-none rounded-xl field-sizing-content placehol
 const grows = CSS.supports('field-sizing', 'content');
 
 /** As high as its text, also in browsers that cannot do that by themselves. */
-function Area(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Area(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fit = () => {
     const area = ref.current!;
@@ -80,9 +80,11 @@ interface Props {
   onRemoveSetting: (name: string) => void;
   onMove: (to: number) => void;
   onDelete: () => void;
+  /** A question that is not in a list, so it cannot be moved or deleted. */
+  alone?: boolean;
 }
 
-export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete }: Props) {
+export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete, alone }: Props) {
   const { limits, types } = rules;
   const issues = problems.filter((i) => !quiet || !isDraft(i));
   const find = (codes: string[], option?: number) => issues.find((i) => codes.includes(i.code) && i.option === option);
@@ -141,7 +143,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-1', alone && 'hidden')}>
         <h2 id="q-title" tabIndex={-1} className="text-lg font-semibold tabular-nums">
           {words.questionOf(index + 1, total)}
         </h2>

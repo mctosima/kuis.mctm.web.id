@@ -1,18 +1,18 @@
-import { Check, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, Plus, Undo2, X } from 'lucide-react';
-import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { call, offlineText, type Problem } from '../../api';
-import { Desert } from '../../Desert';
+import { Check, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, Plus, SlidersHorizontal, Undo2, X } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { call, type Problem } from '../../api';
 import { cn } from '../../shared';
 import { id } from '../../strings';
 import type { QuizContent } from '../../types';
-import { HostButton, listAddress } from '../HostButton';
-import { Hidden } from '../Login';
-import { Confirm, Modal } from '../Modal';
+import { HostButton, listAddress, settingsAddress } from '../HostButton';
+import { Confirm } from '../Modal';
 import { type Answer, Autosave } from './autosave.ts';
-import { copier, isContent, isLost } from './copy.ts';
+import { copier } from './copy.ts';
+import { later, LeaveDialog, link, Opening, Scene, useLeaving } from './parts';
 import { QuestionForm } from './QuestionForm';
 import { QuestionList } from './QuestionList';
 import { changeType, content, emptyQuestion, type Entry, inQuestion, isDraft, move, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules } from './questions.ts';
+import { inTime, refusal, refusedHost } from './saving.ts';
 import { Message, Trouble } from './Trouble';
 import { useAutosave } from './useAutosave';
 
@@ -29,35 +29,16 @@ const entries = ({ questions, issues }: QuizContent): Entry[] =>
     return { key: ++lastKey, q, reported: { q, issues: inQuestion(issues, i + 1) } };
   });
 
-/** Trying again helps only after the host has done something. */
-const refusedHost = ['quiz_changed', 'quiz_not_found', 'login_required', 'not_host', 'not_teacher'];
-
-/** A browser lets only small requests outlive their page: 64 KB together. */
-const outlives = (body: string) => new Blob([body]).size < 60_000;
-
-/** A dead connection must not look like a slow server forever. */
-const inTime = <T,>(path: string, method?: 'GET' | 'POST' | 'PUT', body?: object, keepalive?: boolean) =>
-  call<T>(path, method, body, { keepalive, signal: AbortSignal.timeout(30_000) });
-
 async function put(quiz: number, sent: string, revision: string, closing: boolean, onIssues: (problem: Problem) => void): Promise<Answer> {
   try {
-    const answer = await inTime<{ revision: string }>(path(quiz), 'PUT', { revision, questions: JSON.parse(sent) }, closing && outlives(sent));
+    const answer = await inTime<{ revision: string }>(path(quiz), 'PUT', { revision, questions: JSON.parse(sent) }, closing);
     return { kind: 'saved', revision: answer.revision };
   } catch (p) {
     const problem = p as Problem;
     if (problem.kind === 'questions_invalid') onIssues(problem);
-    if (isContent(problem)) return { kind: 'refused', reason: problem.kind, edit: true };
-    if (refusedHost.includes(problem.kind)) return { kind: 'refused', reason: problem.kind };
-    return { kind: 'lost', reason: isLost(problem) ? problem.kind : 'failed' };
+    return refusal(problem);
   }
 }
-
-/** Focuses the first of these that is on the page, once React has drawn it. */
-const later = (...ids: string[]) =>
-  setTimeout(() => {
-    const found = ids.map((one) => document.getElementById(one)).find((e) => e?.checkVisibility());
-    found?.focus({ preventScroll: found.id === 'undo' });
-  });
 
 /** The question editor of one of the host's own quizzes, at /host?edit=12. */
 export default function Editor({ quiz }: { quiz: string }) {
@@ -70,48 +51,8 @@ export default function Editor({ quiz }: { quiz: string }) {
   useEffect(load, [load]);
 
   if (loaded) return <Board quiz={Number(quiz)} loaded={loaded} />;
-  const titles: Partial<Record<Problem['kind'], string>> = {
-    quiz_not_found: id.quizzes.missing, login_required: id.login.ended, not_host: id.login.notHost, not_teacher: id.host.notTeacher, failed: t.loadFailed,
-  };
-  const again = problem?.kind === 'login_required' || problem?.kind === 'not_host';
-  return (
-    <div className="relative isolate min-h-dvh bg-sky">
-      <Scene />
-      <header className="sky-ink mx-auto flex min-h-16 max-w-[76rem] items-center px-4 md:px-6">
-        <a href={listAddress} className={cn(link, '-ml-1.5 hover:underline')}>
-          <ChevronLeft aria-hidden className="size-6 shrink-0" /> {t.back}
-        </a>
-      </header>
-      <main className="sky-ink mx-auto max-w-[76rem] px-4 pt-10 pb-60 md:px-6 md:pt-20">
-        {problem ? (
-          <>
-            <h1 role="alert" className="max-w-[26ch] text-4xl font-bold text-balance">
-              {titles[problem.kind] ?? offlineText}
-            </h1>
-            {problem.kind !== 'quiz_not_found' && problem.kind !== 'not_teacher' && (
-              <HostButton primary onClick={again ? () => location.reload() : load} className="mt-8 min-h-14 px-8 text-xl">
-                {again ? id.login.again : id.host.retry}
-              </HostButton>
-            )}
-          </>
-        ) : (
-          <p role="status" className="text-xl">
-            {id.loading}
-          </p>
-        )}
-      </main>
-    </div>
-  );
+  return <Opening problem={problem} failed={t.loadFailed} onRetry={load} />;
 }
-
-const link = 'inline-flex min-h-11 items-center gap-1 rounded-lg pr-2 text-lg font-semibold whitespace-nowrap text-accent';
-
-/** Beside the board it stays in view. On a phone it ends the page, so that no text comes to stand in front of a cactus. list: only bits of the cacti would show between its boards. */
-const Scene = ({ list }: { list?: boolean }) => (
-  <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-72 overflow-hidden md:fixed md:inset-0 md:h-auto flat:hidden">
-    <Desert sun={420} className={cn('absolute inset-x-0 bottom-0 h-36 w-full md:h-[30vh]', list && 'md:[&_.stroke-cactus]:hidden')} />
-  </div>
-);
 
 type Removed = { kind: 'question'; name: string; entry: Entry; index: number } | { kind: 'option'; name: string; key: number; index: number; text: string; correct: boolean };
 
@@ -123,6 +64,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const [quiz, setQuiz] = useState(first);
   const [title, setTitle] = useState(loaded.title);
   const [rules, setRules] = useState<Rules>(loaded);
+  const settings = useRef(loaded.settings);
   const [list, setList] = useState(() => entries(loaded));
   const [open, setOpen] = useState<number | null>(() => (list[inHistory() ?? 0] ?? list[0])?.key ?? null);
   /** On a phone the list and the question are two screens. */
@@ -131,7 +73,6 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const [told, setTold] = useState('');
   const [said, setSaid] = useState('');
   const [asking, setAsking] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState<'copy' | 'newest' | null>(null);
   const [failed, setFailed] = useState<{ way: 'copy' | 'newest'; problem: Problem } | null>(null);
   const [copy] = useState(() => copier(inTime));
@@ -176,31 +117,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     if (inside && index >= 0 && inHistory() !== undefined && inHistory() !== index) history.replaceState({ soal: index }, '');
   }, [inside, index]);
 
-  const leaveNow = useCallback(() => {
-    auto.sleep(false); // also when the host leaves the last change behind
-    location.assign(listAddress);
-  }, [auto]);
-  // The last change is saved before the page is left.
-  useEffect(() => {
-    if (leaving && !dirty) leaveNow();
-  }, [leaving, dirty, leaveNow]);
-  // The browser's back button can show this page exactly as it was left.
-  useEffect(() => {
-    const back = (e: PageTransitionEvent) => {
-      if (!e.persisted) return;
-      setLeaving(false);
-      auto.wake();
-    };
-    window.addEventListener('pageshow', back);
-    return () => window.removeEventListener('pageshow', back);
-  }, [auto]);
-
-  // The same account is logged in again, so what stopped a save meanwhile is solved.
-  const hidden = useContext(Hidden);
-  useEffect(() => {
-    const { failures, stop } = auto.status;
-    if (!hidden && (failures > 0 || stop === 'login_required' || stop === 'not_host')) auto.retry();
-  }, [hidden, auto]);
+  const { leaving, stay, leaveNow, link: way } = useLeaving(auto, dirty);
 
   const show = (key: number) => {
     setList((all) => all.map((e) => (e.fresh && e.key !== key ? { ...e, fresh: false } : e)));
@@ -302,7 +219,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   };
   const saveAsNew = () =>
     wayOut('copy', async () => {
-      const made = await copy(title, now);
+      const made = await copy(title, now, { id: target.current, settings: settings.current });
       target.current = made.id;
       setQuiz(made.id);
       setTitle(made.title);
@@ -315,6 +232,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       const newest = await inTime<QuizContent>(path(target.current));
       const next = entries(newest);
       setRules(newest);
+      settings.current = newest.settings;
       setTitle(newest.title);
       setList(next);
       setOpen(next[0]?.key ?? null);
@@ -371,14 +289,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
             </button>
           )}
           <a
-            href={listAddress}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey) return; // opens beside this page
-              e.preventDefault();
-              if (!dirty) return leaveNow();
-              setLeaving(true);
-              auto.hurry(false);
-            }}
+            {...way(listAddress)}
             className={cn(link, '-ml-1.5 hover:underline', inside && 'max-md:hidden')}
           >
             <ChevronLeft aria-hidden className="size-6 shrink-0" /> {t.back}
@@ -429,6 +340,9 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
                 {id.host.questions(list.length)}
                 {missing > 0 && t.cannotPlay(missing)}
               </p>
+              <a {...way(settingsAddress(quiz))} className={cn(link, 'mt-1 -mb-2 hover:underline')}>
+                <SlidersHorizontal aria-hidden className="mr-1 size-5 shrink-0" /> {id.settings.title}
+              </a>
             </div>
             {/* The post of the signpost. */}
             <div aria-hidden className="relative -z-10 max-md:hidden">
@@ -491,20 +405,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       )}
 
       {asking && <Confirm title={t.newestTitle} body={t.newestBody} action={t.newestAction} onClose={() => setAsking(false)} onConfirm={openNewest} />}
-      {leaving && trouble && (
-        <Modal label={t.leaveTitle} alert onClose={() => setLeaving(false)}>
-          <h2 className="text-2xl font-bold text-balance">{t.leaveTitle}</h2>
-          <p className="mt-2 text-lg text-pretty">{t.leaveBody}</p>
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row-reverse">
-            <HostButton primary onClick={() => setLeaving(false)}>
-              {t.stay}
-            </HostButton>
-            <HostButton onClick={leaveNow} className="text-bad">
-              {t.leave}
-            </HostButton>
-          </div>
-        </Modal>
-      )}
+      {leaving && trouble && <LeaveDialog onStay={stay} onLeave={leaveNow} />}
     </div>
   );
 }
