@@ -169,6 +169,21 @@ func TestBrokenSample(t *testing.T) {
 	b.send("POST", "/api/quizzes", ask{"title": "x", "from": 0}, 422, "quiz_invalid")
 }
 
+// The start page and the server agree on which quizzes can be played.
+func TestSampleWithLongText(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "panjang.json")
+	long := strings.Repeat("x", library.MaxContent.Text+1)
+	if err := os.WriteFile(file, []byte(`{"title":"x","questions":[{"type":"true_false","text":"`+long+`","options":["Benar","Salah"],"correct":1}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	srv, google := loginServer(t, file)
+	b := newTeacher(t, srv)
+	b.logIn(google, "admin@example.com")
+	issues := `"issues":[{"question":1,"code":"text_too_long"}]`
+	b.send("GET", "/api/quizzes/0", nil, 200, issues)
+	b.send("POST", "/api/games", ask{"quiz": 0}, 422, `{"error":"quiz_unfinished",`+issues)
+}
+
 func TestValueLimit(t *testing.T) {
 	for text, values := range map[string]int{
 		`{"a":[1,2,3]}`: 4, `["a,[{\",,","b\\",[[]]]`: 5, `"a"`: 0, `[{},{},{}]`: 6,

@@ -304,11 +304,12 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request, host int64) 
 	}
 	q, err := s.quiz(r.Context(), host, ask.Quiz)
 	if err == nil {
+		// The same issues as on the start page, which offers no game when there are any.
+		if issues := library.Issues(q.Questions); len(issues) > 0 || len(q.Questions) == 0 {
+			reply(w, http.StatusUnprocessableEntity, map[string]any{"error": "quiz_unfinished", "issues": issues})
+			return
+		}
 		if wrong := q.Check(); wrong != nil {
-			if issues := library.Issues(q.Questions); len(issues) > 0 || len(q.Questions) == 0 {
-				reply(w, http.StatusUnprocessableEntity, map[string]any{"error": "quiz_unfinished", "issues": issues})
-				return
-			}
 			err = broken{wrong}
 		}
 	}
