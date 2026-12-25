@@ -192,6 +192,25 @@ reported once per question.
 | `quiz_changed` | 409 | Saved from another window in the meantime |
 | `quiz_too_large` | 413 | The request is larger, or has more separate values, than a full quiz can have. It is refused before it is decoded, because a few megabytes of tiny values would fill the server's memory |
 | `bad_request` | 400 | Not the expected format, or no `questions` at all |
+| `failed` | 503 | The server cannot save now: the database does not answer, too many quizzes are handled at once, or the request arrived too slowly. The editor tries again by itself |
+
+### Memory
+
+The server's container has 256 MB, and a full quiz of 2.5 MB takes many times its size while it is handled. Every request that reads or writes a whole quiz
+(list, details, copy, questions, save, open a game) therefore goes through `bounded` in `server/bounded.go`:
+
+1. **Reserve** the bytes that come in or go out: about 21 MB for everyone, a quarter of it for one host. Slow connections of one host cannot block the
+   others, and ordinary quizzes are so small that they hardly count.
+2. **Receive** the whole body.
+3. **Take one of 3 slots** to decode, check, and store the quiz. It is kept during the database call, because the quiz is still in memory then. That costs
+   no speed: these calls share two database connections.
+4. **Give the slot back, then send the answer,** so a slow browser never holds a slot. An answer that is not received within 30 seconds is cut off.
+
+Whoever has to wait does so for at most the 10 seconds of a request, and then gets `failed`. The wait for a slot also ends when the browser leaves. A new
+request that handles whole quizzes must use `bounded` too.
+
+Measured on 2026-12-25 with 20 full-size saves at the same moment, a real Postgres, and 0.1 second per query: 204 to 218 MB before, and 68 to 70 MB after.
+With the limit per host lifted, as if they were different hosts, it is 89 to 97 MB, and 128 MB when the database answers at once.
 
 ## Configuration
 
