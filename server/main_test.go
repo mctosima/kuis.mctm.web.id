@@ -80,9 +80,24 @@ func TestSocketRoundTrip(t *testing.T) {
 			t.Fatalf("want %s, got %s (%v)", part, raw, err)
 		}
 	}
+	check := func(code, token, want string) {
+		t.Helper()
+		res, err := http.Post(srv.URL+"/api/games/check", "application/json", strings.NewReader(`{"code":"`+code+`","token":"`+token+`"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if body, _ := io.ReadAll(res.Body); res.StatusCode != 200 || strings.TrimSpace(string(body)) != want {
+			t.Errorf("check %s: %d %s, want %s", code, res.StatusCode, body, want)
+		}
+	}
 	host := dial(`{"type":"host","code":"` + g.Code + `","token":"` + g.Token + `"}`)
 	expect(host, `"phase":"lobby"`)
 	expect(host, `"join_url":"http://join.test"`)
+	// Only the holder of the token learns that the game exists, and the teacher's window keeps it.
+	check(g.Code, g.Token, `{"running":true}`)
+	check(g.Code, "bad", `{"running":false}`)
+	check("000000", g.Token, `{"running":false}`)
 	ani := dial(`{"type":"join","code":"` + g.Code + `","name":"Ani"}`)
 	expect(ani, `"type":"joined"`)
 	expect(ani, `"phase":"lobby"`)

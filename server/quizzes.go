@@ -430,3 +430,13 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request, host int64) 
 	}
 	reply(w, http.StatusCreated, map[string]string{"code": code, "token": token, "join_url": s.joinURL()})
 }
+
+// checkGame tells a window whether the game that its browser remembers can still go on, without attaching to it.
+// It is a POST so that the token stays out of addresses and logs.
+func (s *server) checkGame(w http.ResponseWriter, r *http.Request, _ int64) {
+	var ask struct{ Code, Token string }
+	if !readBody(w, r, &ask) {
+		return
+	}
+	reply(w, http.StatusOK, map[string]bool{"running": s.hub.Running(ask.Code, ask.Token)})
+}

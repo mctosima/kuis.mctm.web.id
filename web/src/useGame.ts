@@ -16,8 +16,16 @@ export interface Stopped {
 const SILENCE_MS = 25_000;
 const FINAL = ['kicked', 'replaced', 'ended', 'cancelled'];
 
+/** The teacher's window. Two of them can know the same game, so each asks before it connects, also after a lost connection. */
+export interface Owner {
+  /** Whether no other window has taken the game over since this one had it. */
+  mine: () => boolean;
+  /** The game changed. first: the server has just accepted this window, also after a lost connection. */
+  onState: (state: GameState, first: boolean) => void;
+}
+
 /** Keeps one browser attached to a game and reconnects until told to stop. */
-export function useGame(hello: Hello | null, onJoined?: (code: string, token: string) => void) {
+export function useGame(hello: Hello | null, onJoined?: (code: string, token: string) => void, owner?: Owner) {
   const [state, setState] = useState<GameState | null>(null);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [joinUrl, setJoinUrl] = useState<string | null>(null);
@@ -26,11 +34,13 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
   const socket = useRef<WebSocket | null>(null);
   const joined = useRef(onJoined);
   joined.current = onJoined;
+  const owning = useRef(owner);
+  owning.current = owner;
 
   useEffect(() => {
     if (!hello) return;
     let current = hello;
-    let ws: WebSocket;
+    let ws: WebSocket | undefined;
     let retry = 0;
     let retryTimer = 0;
     let heard = performance.now();
@@ -49,10 +59,12 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
 
     const connect = () => {
       window.clearTimeout(retryTimer);
+      if (owning.current?.mine() === false) return stop('replaced');
       heard = performance.now();
       const mine = new WebSocket(`${apiOrigin.replace(/^http/, 'ws')}/ws`);
       ws = mine;
       socket.current = mine;
+      let first = true;
       mine.onopen = () => mine.send(JSON.stringify(current));
       mine.onmessage = (event) => {
         if (ws !== mine) return;
@@ -66,6 +78,8 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
           setLost(false);
           setDeadline(until);
           setState(m);
+          owning.current?.onState(m, first);
+          first = false;
         } else if (m.type === 'beat' && m.phase_id === phaseId) {
           setDeadline(until);
         } else if (m.type === 'joined') {
@@ -85,7 +99,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
     };
 
     const check = () => {
-      if (over || document.hidden) return;
+      if (over || !ws || document.hidden) return;
       const silent = performance.now() - heard > SILENCE_MS;
       if (ws.readyState === WebSocket.CLOSED || silent) {
         const old = ws;
@@ -105,7 +119,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
       window.clearInterval(watchdog);
       document.removeEventListener('visibilitychange', check);
       window.removeEventListener('online', check);
-      ws.close();
+      ws?.close();
     };
   }, [hello]);
 
@@ -119,20 +133,25 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
 }
 
 /** Small JSON store that survives private mode and blocked storage. */
-export const saved = {
+const store = (area: () => Storage) => ({
   get<T>(key: string): T | null {
     try {
-      return JSON.parse(localStorage.getItem(key) ?? 'null');
+      return JSON.parse(area().getItem(key) ?? 'null');
     } catch {
       return null;
     }
   },
   set(key: string, value: unknown) {
     try {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, JSON.stringify(value));
+      if (value === null) area().removeItem(key);
+      else area().setItem(key, JSON.stringify(value));
     } catch {
       // Without storage the game still works; it just cannot resume.
     }
   },
-};
+});
+
+/** Shared by all windows of this browser. */
+export const saved = store(() => localStorage);
+/** Only for this window. A duplicated window starts with a copy. */
+export const savedHere = store(() => sessionStorage);

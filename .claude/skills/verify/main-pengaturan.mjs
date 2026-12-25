@@ -4,7 +4,7 @@
 // Yang diperiksa: mengubah tiap jenis pengaturan (termasuk mematikan satu), simpan otomatis, muat ulang, nilai yang salah tidak menahan yang benar,
 // peringatan, kembalikan ke bawaan lalu urungkan, cari, pengaturan yang belum dikenal halaman, kuis diubah atau dihapus di jendela lain (juga saat yang dikirim salah), simpan sebagai
 // kuis baru (juga dari editor soal, dengan pratinjau HP yang memakai aturan kuis itu), putus koneksi, sesi habis, permainan yang benar-benar memakai nilai baru, halaman awal tanpa kunci jawaban,
-// kuis yang sedang berjalan tidak diambil alih, dan ukuran tombol di HP. Galat server yang sulit dibuat sungguhan (401) ditirukan di jaringan.
+// kuis yang sedang berjalan tidak diambil alih (juga lewat tautan ke halaman awal), dan ukuran tombol di HP. Galat server yang sulit dibuat sungguhan (401) ditirukan di jaringan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -151,6 +151,20 @@ await run('Mengubah, memuat ulang, dan memainkan', async () => {
   await beside.field('time_limit').fill('20');
   await beside.saved();
   is('the settings open beside a running game', [await beside.page.locator('#title').isVisible(), await t.button('Tutup ruang').isVisible()], [true, true]);
+  // Begitu juga tautannya ke halaman awal kuis (K-079): halaman itu hanya menawarkan kuis yang berjalan, di samping ringkasan dan tautan pengaturan.
+  const resume = beside.link('Lanjutkan kuis yang berjalan'), kept = async () => { await sleep(500); return [await t.button('Tutup ruang').isVisible(), await t.has('Kuis ini dibuka di jendela lain.'), await beside.button('Tutup ruang').isVisible()]; };
+  await beside.link('Halaman awal kuis').click();
+  await resume.waitFor();
+  is('its link to the start page offers the running game', [new URL(beside.page.url()).search, await beside.has(/^Diubah dari bawaan: /), await beside.link('Pengaturan').isVisible(), await beside.button('Buka ruang tunggu').isVisible()], [`?kuis=${id}`, true, true, true]);
+  is('and does not take it over', await kept(), [true, false, false]);
+  await beside.shot('halaman-awal-berjalan');
+  // Pengaturan yang rusak (dari versi lama) ditirukan: perbaikannya dan kuis yang berjalan sama-sama bisa dibuka.
+  beside.expected = true;
+  await beside.page.route(`**/api/quizzes/${id}`, (route) => route.fulfill({ status: 422, json: { error: 'quiz_invalid', detail: 'x' } }));
+  await beside.page.reload();
+  await resume.waitFor();
+  is('a quiz with broken settings offers both ways on', [await beside.link('Perbaiki pengaturan').getAttribute('href'), await kept()], [`/host?atur=${id}`, [true, false, false]]);
+  await beside.shot('halaman-awal-rusak-berjalan');
   await beside.page.close();
   await t.page.keyboard.press('Space');
   await phone.see('Canberra');
@@ -369,10 +383,12 @@ await run('Nilai yang salah di halaman yang sudah lama terbuka', async () => {
 
   // Jawaban yang hilang untuk satu nilai yang benar dan satu yang salah: ditanyakan, dan tidak ada ketikan yang hilang.
   const twice = await newQuiz('Hilang'), u = await screen(twice);
+  // Yang salah dulu, supaya keduanya pasti terkirim bersama: pindah ke isian lain langsung menyimpan.
   await u.more();
+  await u.field('leaderboard.size').fill('99');
+  await u.see('Isi angka bulat 3 sampai 20.');
   u.answer = 'hilang';
   await u.field('time_limit').fill('41');
-  await u.field('leaderboard.size').fill('99');
   await u.see('Server Khuizzz tidak menjawab.');
   u.answer = null;
   await u.click('Coba sekarang');
@@ -467,8 +483,6 @@ await run('Nama tingkat terpanjang', async () => {
   const wide = { correct: 5000, wrong: -5000 };
   const id = await newQuiz('Panjang', { 'confidence.levels': ['W'.repeat(24), 'M'.repeat(24), 'Masih sangat ragu sekali', 'Q'.repeat(24)].map((label) => ({ label, ...wide })) });
   const t = await screen(null), phone = await screen(null, 'phone'), over = (s) => s.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  await t.open('/privasi');
-  await t.page.evaluate(() => localStorage.removeItem('kuis:host')); // permainan dari bagian pertama masih berjalan
   await t.open(`/host?kuis=${id}`);
   await t.button('Buka ruang tunggu').waitFor();
   is('the start page has no sideways scroll', await over(t), 0);

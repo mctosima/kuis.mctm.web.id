@@ -152,6 +152,7 @@ func (s *server) routes(web string) http.Handler {
 	api.HandleFunc("GET /api/quizzes/{id}/settings", s.hostOnly(s.settings))
 	api.HandleFunc("PUT /api/quizzes/{id}/settings", s.hostOnly(s.saveSettings))
 	api.HandleFunc("POST /api/games", s.hostOnly(s.createGame))
+	api.HandleFunc("POST /api/games/check", s.hostOnly(s.checkGame))
 	if s.login != nil {
 		api.HandleFunc("POST /api/login/start", s.startLogin)
 		api.HandleFunc("POST /api/login", s.finishLogin)

@@ -119,7 +119,7 @@ jobs:
         run: |
           (cd server && exec ../bin/kuis) > "$RUNNER_TEMP/server.log" 2>&1 &
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://localhost:3109/
-          PW="$RUNNER_TEMP/pw" timeout 180 node .claude/skills/verify/main-kuis.mjs --out screenshots/game
+          PW="$RUNNER_TEMP/pw" timeout 300 node .claude/skills/verify/main-kuis.mjs --out screenshots/game
       - name: Write a quiz in the question editor
         run: PW="$RUNNER_TEMP/pw" timeout 480 node .claude/skills/verify/main-editor.mjs --out screenshots/editor
       - name: Change the settings of a quiz

@@ -51,6 +51,9 @@ The question also appears on the phone, so students at the back can still read i
 Keyboard shortcuts: Space presses the main (filled) button, D starts a discussion, F toggles full screen. When the class is split,
 the main button is **Diskusikan**.
 
+On screens narrower than 768 px the control bar has several rows, with the main button in the last one. The clock and the warm-up guide move
+below the text beside them, because a page that is wider than the phone pushes the bar out of sight.
+
 The class sees everything on this screen. Never show the correct answer, the distribution, or a student ID here
 before it is meant to be public.
 
@@ -93,8 +96,12 @@ How it works, at `/host?edit=12`:
   - It is only to look at, and shows neither the correct answer nor the explanation, because players do not see them while they answer. An empty field has a placeholder.
   - Options stand in the order in which they were written, also when the quiz shuffles them. A setting with a value that cannot be used counts as its default there.
 - The editor keeps the normal text size, because nobody projects it.
-- **"Kuis saya" opens at `/host?daftar`,** which never joins the game that is running in this browser, and links to it instead. `/host` and `/host?kuis=12` do
-  join it, so the projector continues after a reload. This also happens when a quiz is opened from the list in a second window, which is a known issue (K-079).
+- **A running game belongs to the window that the server accepted last.** That window goes straight back into it after a reload, the back button, a lost
+  connection, or a server restart. In any other window, "Kuis saya" (`/host`, `/host?daftar`) and the start page of a quiz (`/host?kuis=12`) only offer
+  "Lanjutkan kuis yang berjalan". That link (`/host?lanjut`) takes the game over. A window that lost its game says so, also after a reload or the back button,
+  and offers "Lanjutkan di sini".
+- **Only a game that can go on is offered.** A finished game is not, and the start page asks the server about any other. Without an answer in 4 seconds it
+  offers the game anyway, so a bad connection never keeps a teacher out of a class. Until then the start page is shown without its buttons, and keeps their place.
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
   "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
 
@@ -113,8 +120,8 @@ At `/host?atur=12`, for the owner of the quiz. It is linked from the start page 
   is not saved and leads to it, and leaving the page warns.
 - **A setting that does nothing now,** such as the points without confidence while confidence is on, says which setting is in the way instead of showing a control.
 - **Warnings** stand below the setting with a triangle, and never block. The ranges of the confidence levels come from the server after each save.
-- It never joins or takes over a running game, and a running game keeps the settings it started with. The link to the start page of the quiz does join a running game,
-  as it does from "Kuis saya" (K-079).
+- It never joins or takes over a running game, and a running game keeps the settings it started with. The link to the start page of the quiz
+  does not take it over either: that page only offers "Lanjutkan kuis yang berjalan", as it does from "Kuis saya".
 
 ## Visual rules
 

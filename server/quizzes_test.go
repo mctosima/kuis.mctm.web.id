@@ -79,7 +79,7 @@ func TestQuizzesNeedTheirHost(t *testing.T) {
 	one := fmt.Sprint("/api/quizzes/", id)
 	for _, c := range []struct{ method, path string }{
 		{"GET", "/api/quizzes"}, {"POST", "/api/quizzes"}, {"GET", one}, {"PATCH", one}, {"DELETE", one},
-		{"GET", one + "/questions"}, {"PUT", one + "/questions"}, {"GET", one + "/settings"}, {"PUT", one + "/settings"},
+		{"GET", one + "/questions"}, {"PUT", one + "/questions"}, {"GET", one + "/settings"}, {"PUT", one + "/settings"}, {"POST", "/api/games/check"},
 	} {
 		player.send(c.method, c.path, ask{"title": "x"}, 403, "not_host")
 		nobody.send(c.method, c.path, ask{"title": "x"}, 401, "login_required")
