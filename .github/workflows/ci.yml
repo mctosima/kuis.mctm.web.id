@@ -98,7 +98,7 @@ jobs:
   # Plays one full quiz and writes one in real browsers, so every PR is checked the same way from any device.
   game:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -122,6 +122,8 @@ jobs:
           PW="$RUNNER_TEMP/pw" timeout 180 node .claude/skills/verify/main-kuis.mjs --out screenshots/game
       - name: Write a quiz in the question editor
         run: PW="$RUNNER_TEMP/pw" timeout 480 node .claude/skills/verify/main-editor.mjs --out screenshots/editor
+      - name: Play a quiz with math and code
+        run: PW="$RUNNER_TEMP/pw" timeout 240 node .claude/skills/verify/main-rumus.mjs --out screenshots/math
       - name: Check the start pages on phone and laptop sizes
         run: |
           node .claude/skills/verify/cek-layar.mjs http://localhost:3109/ http://localhost:3109/host "http://localhost:3109/host?kuis=0" http://localhost:3109/privasi --out screenshots/pages
