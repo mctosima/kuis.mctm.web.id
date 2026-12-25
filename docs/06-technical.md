@@ -158,6 +158,8 @@ the correct answers.
 - `GET /api/quizzes/{id}` has `issues`, the same list as [below](#editing-questions), and also works for a draft or a quiz without questions.
 - `POST /api/games` refuses an unfinished quiz with `quiz_unfinished` (422) and its `issues`; the list is empty when the quiz has no questions. `quiz_invalid` (422), with
   a `detail`, means a mistake in the sample file or in the settings of the quiz.
+- `POST /api/games/check` with the `code` and `token` of a game answers `{"running": true}` while that game can go on. It does not attach to the game. A wrong token, an
+  unknown code, and a finished game all get `false`, so it tells nothing to anyone without the token. It is a POST to keep the token out of addresses and logs.
 - Issues are found when they are asked for, not stored. The list therefore reads all questions of the host in one query, and checks one quiz at a time.
 
 ## Editing questions

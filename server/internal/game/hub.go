@@ -142,12 +142,29 @@ func (h *Hub) saved(g *Game, p *player, a *answer) {
 	}
 }
 
+// hosted finds a game for whoever holds its host token.
+func (h *Hub) hosted(code, token string) *Game {
+	g := h.games[code]
+	if g == nil || subtle.ConstantTimeCompare(g.hostTokenHash, hash(token)) != 1 {
+		return nil
+	}
+	return g
+}
+
+// Running tells whether a game can still go on. A wrong token gets the same answer as a game that does not exist.
+func (h *Hub) Running(code, token string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	g := h.hosted(code, token)
+	return g != nil && g.phase != finished
+}
+
 // Host attaches the teacher's laptop, replacing an older window.
 func (h *Hub) Host(m Message, c Conn) (*Session, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	g := h.games[m.Code]
-	if g == nil || subtle.ConstantTimeCompare(g.hostTokenHash, hash(m.Token)) != 1 {
+	g := h.hosted(m.Code, m.Token)
+	if g == nil {
 		return nil, ErrExpired
 	}
 	if g.host != nil {

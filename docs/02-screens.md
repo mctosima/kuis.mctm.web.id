@@ -51,7 +51,8 @@ The question also appears on the phone, so students at the back can still read i
 Keyboard shortcuts: Space presses the main (filled) button, D starts a discussion, F toggles full screen. When the class is split,
 the main button is **Diskusikan**.
 
-On screens narrower than 768 px the control bar has several rows, with the main button in the last one.
+On screens narrower than 768 px the control bar has several rows, with the main button in the last one. The clock and the warm-up guide move
+below the text beside them, because a page that is wider than the phone pushes the bar out of sight.
 
 The class sees everything on this screen. Never show the correct answer, the distribution, or a student ID here
 before it is meant to be public.
@@ -87,9 +88,12 @@ How it works, at `/host?edit=12`:
 - **A question with a type or a rule that the server does not accept** is marked too. The teacher chooses another type, or removes the rule with "Lepas aturan ini".
 - **Reordering** works with "Naik" and "Turun" or by dragging. On a phone, the back button returns from the question to the list.
 - The editor keeps the normal text size, because nobody projects it.
-- **A running game belongs to one window.** That window goes straight back into it after a reload, a lost connection, or a server restart. In any other window,
-  "Kuis saya" (`/host`, `/host?daftar`) and the start page of a quiz (`/host?kuis=12`) only offer "Lanjutkan kuis yang berjalan". That link
-  (`/host?lanjut`) takes the game over, and the first window then says so and offers "Lanjutkan di sini".
+- **A running game belongs to the window that the server accepted last.** That window goes straight back into it after a reload, the back button, a lost
+  connection, or a server restart. In any other window, "Kuis saya" (`/host`, `/host?daftar`) and the start page of a quiz (`/host?kuis=12`) only offer
+  "Lanjutkan kuis yang berjalan". That link (`/host?lanjut`) takes the game over. A window that lost its game says so, also after a reload or the back button,
+  and offers "Lanjutkan di sini".
+- **Only a game that can go on is offered.** A finished game is not, and the start page asks the server about any other. Without an answer in 4 seconds it
+  offers the game anyway, so a bad connection never keeps a teacher out of a class.
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
   "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
 

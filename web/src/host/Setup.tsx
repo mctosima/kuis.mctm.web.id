@@ -12,8 +12,8 @@ import { useShownAgain } from './useShownAgain';
 
 const t = id.host;
 
-/** One quiz, just before its game is opened. running: this browser has a game that can go on. */
-export function Setup({ quiz: number, running, onOpen }: { quiz: string; running: boolean; onOpen: (room: Room) => void }) {
+/** One quiz, just before its game is opened. running: this browser has a game that can go on; null while the server is asked. */
+export function Setup({ quiz: number, running, onOpen }: { quiz: string; running: boolean | null; onOpen: (room: Room) => void }) {
   const [quiz, setQuiz] = useState<QuizInfo | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
 
@@ -64,10 +64,11 @@ export function Setup({ quiz: number, running, onOpen }: { quiz: string; running
             {problem.kind === 'login_required' ? id.login.again : t.retry}
           </HostButton>
         )}
+        {running && !notTeacher && <Resume className="-ml-5 text-accent" />}
       </main>
     );
   }
-  if (!quiz) return null;
+  if (!quiz || running === null) return null; // the main button depends on both
 
   const own = Number(number) > 0; // the sample can only be copied
   const editor = `/host?edit=${encodeURIComponent(number)}`;

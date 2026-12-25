@@ -69,6 +69,7 @@ IDs are never reused.
 | K-078 | Nothing limits how many quizzes are saved at once. In a test, 20 full-size saves at the same moment took 272 MB, more than the 256 MB of the server's container. Only an account that may host can do this. Limit how many are decoded at the same time | P2 | S | Ready. Do it before K-013 |
 | K-079 | While a game is running, opening a quiz title from "Kuis saya" in a second window takes over that game from the first window. It should open the start page of that quiz, which offers to continue the running game | P2 | S | In review |
 | K-080 | On a screen 360 px wide, the teacher's control bar in a live game is cut off: "Tutup ruang" and "Mulai" are partly outside the screen | P2 | S | In review |
+| K-081 | On phones, the teacher's live screen breaks answers in the middle of words, and squeezes the result page | P3 | S | Ready |
 
 ## Ideas, not approved
 

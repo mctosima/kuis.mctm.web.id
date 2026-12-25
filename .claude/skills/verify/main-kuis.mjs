@@ -2,7 +2,7 @@
 // Memainkan satu kuis contoh penuh: satu guru dan lima pemain, lewat layar aslinya. Server harus sudah menyala.
 //   npm i --prefix <folder sementara> playwright-core
 //   PW=<folder sementara> node main-kuis.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
-// Yang diperiksa: bilah kendali guru di 320 dan 360 px, Kuis saya (duplikat, ganti nama, buat, hapus), masuk, taruhan, diskusi, jawab ulang, nilai, muat ulang di tengah soal, jendela kedua, hasil akhir, galat konsol, dan
+// Yang diperiksa: layar guru di HP (320 dan 360 px), Kuis saya (duplikat, ganti nama, buat, hapus), masuk, taruhan, diskusi, jawab ulang, nilai, muat ulang di tengah soal, jendela kedua, hasil akhir, galat konsol, dan
 // jawaban benar tidak terkirim sebelum dibuka. Editor soal dicoba oleh main-editor.mjs. Angkanya mengikuti server/sample-quiz.json dan setelan bawaan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -20,6 +20,7 @@ const watch = (page, who) => {
   page.on('console', (m) => m.type() === 'error' && problems.push(`${who}: ${m.text()}`));
   page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => {
     let s; try { s = JSON.parse(payload); } catch { return; }
+    if (s.type === 'state') page.last = s;
     if (s.type !== 'state' || ['result', 'finished'].includes(s.phase)) return;
     page.checked = (page.checked ?? 0) + 1;
     if (s.reveal || s.host?.key || s.host?.leaderboard || s.me?.right != null) problems.push(`${who}: answer visible in ${s.phase}: ${payload.slice(0, 300)}`);
@@ -36,18 +37,37 @@ const withoutText = (page) => page.routeWebSocket(/\/ws/, (ws) => {
   });
 });
 const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, locale: 'id-ID' });
+await hostCtx.addInitScript(() => { window.sockets = []; window.WebSocket = class extends WebSocket { constructor(...a) { super(...a); sockets.push(this); } }; });
 const host = await hostCtx.newPage(); watch(host, 'host');
 const shot = async (p, name) => { await p.waitForTimeout(350); await p.screenshot({ path: join(out, `${name}.png`) }); };
-// Bilah kendali guru di layar sempit (K-080): semua tombol utuh di dalam layar dan cukup besar untuk jari.
-const bar = async (phase) => {
-  for (const width of [320, 360]) {
-    await host.setViewportSize({ width, height: 780 }); await host.waitForTimeout(100);
-    const bad = await host.locator('nav button').evaluateAll((all) => all.map((b) => [b.getAttribute('aria-label') ?? b.innerText.split('\n')[0], b.getBoundingClientRect(), b.scrollWidth > b.clientWidth])
-      .filter(([, r, cut]) => cut || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || r.height < 44 || r.width < 44).map(([name]) => name));
-    ok(bad.length === 0, `the control bar fits ${width} px: ${phase}${bad.length ? ` (not: ${bad.join(', ')})` : ''}`);
-    if (width === 360) await shot(host, `hp-kendali-${phase}`);
+// Layar guru di HP (K-080): tidak bisa digeser ke samping, dan semua tombol kendali utuh di dalam layar dan cukup besar untuk jari.
+// Harus isMobile: di HP, isi yang terlalu lebar ikut melebarkan halaman, sehingga bilah di bawah keluar dari layar. Jendela desktop yang disempitkan tidak begitu.
+// HP ini menampilkan keadaan terakhir dari jendela guru tanpa menyambung ke server, supaya tidak mengambil alih kuisnya.
+const phones = [];
+for (const width of [320, 360]) {
+  const c = await browser.newContext({ viewport: { width, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'id-ID' });
+  await c.addInitScript(() => { localStorage.clear(); history.replaceState({ type: 'host', code: '0', token: '0', joinUrl: 'http://localhost', claim: null }, ''); });
+  const p = await c.newPage(); watch(p, `teacher phone ${width}`);
+  await p.routeWebSocket(/\/ws/, (ws) => ws.onMessage(() => ws.send(JSON.stringify(p.show))));
+  phones.push([width, p]);
+}
+const bar = async (phase, state = host.last) => {
+  for (const [width, p] of phones) {
+    p.show = state; await p.goto(`${base}/host`); await p.locator('nav button').first().waitFor();
+    const bad = await p.evaluate((width) => {
+      const view = visualViewport, bad = [], name = (e) => (e.getAttribute('aria-label') ?? e.innerText).split('\n')[0].slice(0, 30);
+      const wide = Math.max(document.documentElement.scrollWidth, innerWidth, view.width);
+      if (wide > width) bad.push(`the page is ${Math.round(wide)} px wide`);
+      for (const e of document.querySelectorAll('main :is(h1, h2, p, li, dt, dd, [role=timer])')) if (e.getBoundingClientRect().right > width + 1) bad.push(`text: ${name(e)}`);
+      for (const b of document.querySelectorAll('nav button')) {
+        const r = b.getBoundingClientRect();
+        if (b.scrollWidth > b.clientWidth || r.left < 0 || r.right > width || r.top < 0 || r.bottom > view.height || r.height < 44 || r.width < 44) bad.push(`button: ${name(b)}`);
+      }
+      return bad;
+    }, width);
+    ok(bad.length === 0, `the teacher's screen fits a phone of ${width} px: ${phase}${bad.length ? ` (${bad.join(', ')})` : ''}`);
+    if (width === 360) await shot(p, `hp-guru-${phase}`);
   }
-  await host.setViewportSize({ width: 1280, height: 800 });
 };
 // Kuis saya: duplikat kuis contoh, ganti namanya, buat dan hapus kuis kosong, lalu buka duplikatnya.
 const title = `Uji ${Date.now()}`, dialog = host.getByRole('dialog').or(host.getByRole('alertdialog'));
@@ -104,6 +124,8 @@ await players[4].getByText('Pilih huruf sesuai layar kelas').waitFor();
 ok((await players[4].locator('main ul button span').first().boundingBox()).height > 50, 'Putri: large letters when the question is hidden on phones');
 hideText = false;
 // Jendela kedua di browser yang sama (K-079): judul kuis dan /host tidak mengambil alih kuis ini; hanya "Lanjutkan" yang boleh.
+const here = (p) => p.getByRole('button', { name: 'Lanjutkan di sini' });
+const remember = (code, token) => second.evaluate((room) => localStorage.setItem('kuis:host', JSON.stringify(room)), { type: 'host', code, token, joinUrl: base });
 const live = (p) => p.getByRole('button', { name: /^Tutup soal/ }), resume = (p) => p.getByRole('link', { name: 'Lanjutkan kuis yang berjalan' });
 const replaced = (p) => p.getByText('Kuis ini dibuka di jendela lain.');
 const still = async (m) => { await second.waitForTimeout(500); ok((await live(host).isVisible()) && !(await live(second).isVisible()), m); };
@@ -121,19 +143,43 @@ if (offered) {
   await second.goto(`${base}/host?kuis=${new URL(host.url()).searchParams.get('kuis')}`); await resume(second).click();
   await live(second).waitFor(); await replaced(host).waitFor(); ok(true, 'choosing to go on takes the game over');
   await second.reload(); await live(second).waitFor(); ok(true, 'and a reload stays in it');
-  await host.reload(); await resume(host).waitFor();
-  await host.waitForTimeout(500); ok(await live(second).isVisible(), 'a reload of the replaced window does not take it back');
-  await resume(host).click(); await live(host).waitFor(); await replaced(second).waitFor();
+  await host.reload(); await host.waitForTimeout(500);
+  ok((await live(second).isVisible()) && (await replaced(host).isVisible()), 'a reload of the replaced window does not take it back');
+  await here(host).click(); await live(host).waitFor(); await replaced(second).waitFor();
+  // Tombol kembali: langsung masuk lagi, kecuali jendela lain sudah melanjutkan kuisnya.
+  await host.goto(`${base}/host?daftar`); await resume(host).waitFor();
+  await host.goBack(); await live(host).waitFor(); ok(true, 'the back button returns straight to the game');
+  await host.goto(`${base}/host?daftar`); await resume(host).waitFor();
+  await second.goto(`${base}/host?daftar`); await resume(second).click(); await live(second).waitFor();
+  await host.goBack(); await host.waitForTimeout(700);
+  ok((await live(second).isVisible()) && (await replaced(host).isVisible()), 'the back button does not take the game back from the other window');
+  if (await here(host).isVisible()) await here(host).click();
+  await live(host).waitFor();
+  // Koneksi terputus: menyambung lagi sendiri, kecuali jendela lain sudah melanjutkan kuisnya.
+  await host.evaluate(() => sockets.at(-1).close()); await host.waitForFunction(() => sockets.length > 1 && sockets.at(-1).readyState === 1);
+  await host.waitForTimeout(300); ok(await live(host).isVisible(), 'a lost connection returns to the game by itself');
+  await host.evaluate(() => { const ws = sockets.at(-1); window.drop = ws.onclose; ws.onclose = null; });
+  await second.goto(`${base}/host?daftar`); await resume(second).click(); await live(second).waitFor();
+  await host.evaluate(() => drop(new CloseEvent('close', { code: 1006 }))); await host.waitForTimeout(1500);
+  ok((await live(second).isVisible()) && (await replaced(host).isVisible()), 'nor does a window that was offline in the meantime');
+  if (await here(host).isVisible()) await here(host).click();
+  await live(host).waitFor();
   // Ruang kedua dari jendela lain: setiap jendela tetap pada kuisnya sendiri.
   await second.goto(`${base}/host?kuis=0`); await second.getByRole('button', { name: 'Buka ruang tunggu' }).click();
   await second.getByRole('button', { name: 'Tutup ruang' }).waitFor();
   await host.reload(); await live(host).waitFor();
   ok(await second.getByRole('button', { name: 'Tutup ruang' }).isVisible(), 'with a second room open, a reload returns to its own game');
-  await second.getByRole('button', { name: 'Tutup ruang' }).click();
-  await second.getByRole('alertdialog').getByRole('button', { name: 'Tutup ruang' }).click();
-  await second.getByRole('button', { name: 'Buka ruang tunggu' }).waitFor();
+  await second.reload(); await second.getByRole('button', { name: 'Tutup ruang' }).waitFor(); ok(await live(host).isVisible(), 'and so does the window of the second room');
+  // "Lanjutkan di sini" untuk ruang yang sudah ditutup tidak boleh menghapus kuis lain yang masih berjalan.
+  const third = await hostCtx.newPage(); watch(third, 'third window');
+  await third.goto(`${base}/host`); await resume(third).click(); await replaced(second).waitFor();
+  await third.getByRole('button', { name: 'Tutup ruang' }).click();
+  await third.getByRole('alertdialog').getByRole('button', { name: 'Tutup ruang' }).click();
+  await third.getByRole('heading', { name: 'Kuis saya' }).waitFor(); await third.close();
+  await remember(host.last.code, await host.evaluate(() => history.state.token));
+  await here(second).click(); await second.getByRole('button', { name: 'Buka ruang tunggu' }).waitFor();
+  ok((await resume(second).isVisible()) && (await second.evaluate(() => JSON.parse(localStorage.getItem('kuis:host'))?.code)) === host.last.code, 'a closed room does not make the browser forget the other game');
 }
-await second.close();
 await answer(players[1], 1, 1); await answer(players[2], 0, 2); await answer(players[3], 1, 2);
 await shot(host, 'host-question'); await bar('question');
 await pick(players[0], 1); await players[0].getByText('Seberapa yakin?').waitFor(); await shot(players[0], 'phone-confidence');
@@ -143,7 +189,7 @@ await shot(host, 'host-split'); await bar('split');
 await main('Diskusikan'); await players[0].getByText('Jawaban pertamamu').waitFor();
 await shot(host, 'host-discussion'); await bar('discussion'); await shot(players[0], 'phone-discussion');
 await main('Jawab ulang');
-await players[0].getByText('jawab ulang').first().waitFor();
+await players[0].getByText('jawab ulang').first().waitFor(); await bar('revote'); await bar('paused', { ...host.last, phase: 'paused' });
 for (const [i, a] of [[0, [1, 2]], [1, [1, 2]], [2, [1, 1]], [3, [1, 2]], [4, [0, 1]]]) await answer(players[i], ...a);
 await shot(host, 'host-before-after'); await bar('closed');
 await main('Tampilkan hasil');
@@ -165,6 +211,17 @@ for (let q = 0; q < 4; q++) {
 await main('Lihat hasil akhir');
 await host.getByText('Kuis selesai').waitFor(); await players[2].getByText('Kuis selesai').waitFor();
 await shot(host, 'host-finish'); await bar('finished'); await shot(players[2], 'phone-recap'); await shot(players[0], 'phone-recap-winner');
+// Kuis yang sudah selesai atau sudah tidak ada di server tidak ditawarkan lagi, tetapi layar akhirnya tetap bisa dimuat ulang.
+const start = `${base}/host?kuis=0`, openMain = second.getByRole('button', { name: 'Buka ruang tunggu' });
+const fresh = async (m) => { await second.goto(start); await openMain.waitFor(); await second.waitForTimeout(300); ok(!(await resume(second).isVisible()) && (await openMain.getAttribute('class')).includes('bg-accent'), m); };
+await fresh('a finished game is not offered on the start page');
+await host.reload(); await host.getByText('Kuis selesai').waitFor(); ok(true, 'the final screen can be loaded again');
+await remember(host.last.code, await host.evaluate(() => history.state.token)); await fresh('nor is it when it finished without this browser');
+await remember('000000', 'x'); await fresh('a game that the server no longer has is not offered');
+await remember('000000', 'x'); await second.route('**/api/games/check', (r) => r.fulfill({ status: 503, json: { error: 'failed' } }));
+await second.goto(start); await openMain.waitFor(); ok(await resume(second).isVisible(), 'without an answer from the server, the game is still offered');
+problems.splice(0, problems.length, ...problems.filter((p) => !/^second window: .*503/.test(p)));
+await second.close();
 await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click();
 await host.getByRole('link', { name: title, exact: true }).waitFor(); ok(true, 'after the game the teacher is back at the list');
 console.log('state messages checked', host.checked, players.map((p) => p.checked));
