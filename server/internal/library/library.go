@@ -9,7 +9,6 @@ import (
 	"errors"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"kuis/internal/game"
 	"kuis/internal/settings"
@@ -29,7 +28,7 @@ type Limits struct {
 	Explanation int `json:"explanation"`
 }
 
-var MaxContent = Limits{Questions: 100, Text: 2000, Option: 300, Explanation: 2000}
+var MaxContent = Limits{Questions: 100, Text: settings.Longest.Text, Option: settings.Longest.Option, Explanation: settings.Longest.Explanation}
 
 // Entry is one line in a host's list.
 type Entry struct {
@@ -57,7 +56,7 @@ var (
 	ErrNotFound = errors.New("this host has no such quiz")
 	ErrFull     = errors.New("this host has too many quizzes")
 	ErrTitle    = errors.New("the title is empty or too long")
-	ErrChanged  = errors.New("the questions were changed after they were read")
+	ErrChanged  = errors.New("the quiz was changed after it was read")
 	ErrTooMany  = errors.New("the quiz has too many questions")
 )
 
@@ -74,7 +73,40 @@ type Library interface {
 	// always fine, so a save can be repeated. The questions must have passed
 	// CleanQuestions and CheckQuestions. It returns the new revision.
 	SaveQuestions(ctx context.Context, host, id int64, revision string, questions []settings.Question) (string, error)
+	// SaveSettings stores what ChangeSettings returns for the settings that are stored now, or nothing.
+	SaveSettings(ctx context.Context, host, id int64, revision string, sent settings.Values) (SavedSettings, error)
 	DeleteQuiz(ctx context.Context, host, id int64) error
+}
+
+// SavedSettings is what a quiz has after a save.
+type SavedSettings struct {
+	Values   settings.Values
+	Revision string
+	// Problems are the values that were sent but not stored. The rest is stored all the same.
+	Problems []settings.Problem
+}
+
+// ChangeSettings decides what to store. Like SaveQuestions, it returns ErrChanged unless the stored settings
+// still are what revision stands for, and a save can be repeated.
+//
+// With a value that is refused, only a repeat that would change nothing since revision is fine. The stored value stays in
+// its place, so the result can look like a repeat when another window has saved a different value there. Accepting that
+// would give this window the newer revision, and its next save would overwrite the other one unseen. A repeat after a lost
+// answer cannot be told apart from that, so it is a conflict too: the page keeps everything that was typed and asks.
+func ChangeSettings(stored settings.Values, revision string, sent settings.Values) (SavedSettings, error) {
+	next, problems := settings.Merge(stored, sent)
+	now, err := settings.Revision(stored)
+	if err != nil {
+		return SavedSettings{}, err
+	}
+	after, err := settings.Revision(next)
+	if err != nil {
+		return SavedSettings{}, err
+	}
+	if len(problems) > 0 && now != revision {
+		return SavedSettings{}, ErrChanged
+	}
+	return SavedSettings{next, after, problems}, MaySave(now, revision, after)
 }
 
 // CleanTitle removes what cannot be seen and checks the length.
@@ -119,20 +151,10 @@ type Issue struct {
 	settings.Problem
 }
 
-// CleanQuestions makes questions from a browser fit for storage. It only drops the
-// one character that Postgres cannot store: spaces and line breaks matter in code.
+// CleanQuestions makes questions from a browser fit for storage.
 func CleanQuestions(questions []settings.Question) {
-	clean := func(text *string) { *text = strings.ReplaceAll(*text, "\x00", "") }
 	for i := range questions {
-		q := &questions[i]
-		if q.Options == nil {
-			q.Options = []string{} // not null
-		}
-		clean(&q.Text)
-		clean(&q.Explanation)
-		for j := range q.Options {
-			clean(&q.Options[j])
-		}
+		questions[i].Clean()
 	}
 }
 
@@ -154,17 +176,7 @@ func CheckQuestions(questions []settings.Question) (issues []Issue, ok bool, err
 	}
 	issues, ok = []Issue{}, true
 	for i, q := range questions {
-		problems := q.Problems()
-		length := func(code, text string, limit, option int) {
-			if utf8.RuneCountInString(text) > limit {
-				problems = append(problems, settings.Problem{Code: code, Option: option})
-			}
-		}
-		length("text_too_long", q.Text, MaxContent.Text, 0)
-		for j, o := range q.Options[:min(len(q.Options), settings.Types[q.Type].Max)] {
-			length("option_too_long", o, MaxContent.Option, j+1)
-		}
-		length("explanation_too_long", q.Explanation, MaxContent.Explanation, 0)
+		problems := append(q.Problems(), q.TooLong()...)
 		for _, p := range problems {
 			issues = append(issues, Issue{Question: i + 1, Problem: p})
 			ok = ok && p.Unfinished

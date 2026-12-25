@@ -18,7 +18,7 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
 
   return (
     <>
-      <header className="flex items-start justify-between gap-8 text-2xl">
+      <header className="flex items-start justify-between gap-8 text-2xl max-md:flex-wrap max-md:gap-x-6 max-md:gap-y-1">
         <p className="pt-2">
           {state.warmup ? id.warmupNote : id.questionOf(state.number, state.total)}
           {phase === 'revote' && `, ${id.revoteTag.toLowerCase()}`}
@@ -27,28 +27,28 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
           )}
         </p>
         {answering && (
-          <p className="flex items-baseline gap-10">
+          <p className="flex items-baseline gap-10 max-md:w-full max-md:justify-between max-md:gap-4">
             <span>
               <strong className="text-4xl font-semibold tabular-nums">
                 {host.answered}/{present}
               </strong>{' '}
               {t.answered}
             </span>
-            <Clock deadline={deadline} className="-mr-[0.3em] text-right text-6xl" />
+            <Clock deadline={deadline} className="-mr-[0.3em] text-right text-6xl max-md:text-5xl" />
           </p>
         )}
         {phase === 'closed' && <p className="pt-2">{t.closed}</p>}
       </header>
 
       {discussing && (
-        <section className="mt-[2vh] flex items-center justify-between gap-10">
+        <section className="mt-[2vh] flex items-center justify-between gap-10 max-md:flex-wrap max-md:gap-4">
           <div>
             <h1 role="status" className="text-5xl font-bold text-balance">
               {state.prompt}
             </h1>
             {state.revote_scoring && <p className="mt-3 text-xl text-mute">{id.revoteScoring[state.revote_scoring]}</p>}
           </div>
-          <Clock deadline={deadline} done={t.timeUp} className="-mr-[0.3em] text-8xl" />
+          <Clock deadline={deadline} done={t.timeUp} className="-mr-[0.3em] text-8xl max-md:-ml-[0.3em] max-md:text-6xl" />
         </section>
       )}
 
@@ -76,9 +76,9 @@ function QuestionTitle({ text, level, small }: { text: string; level: 1 | 2; sma
 
 function WarmupGuide({ state }: { state: GameState }) {
   return (
-    <dl className="mt-[4vh] grid grid-flow-col justify-between gap-8 text-xl">
+    <dl className="mt-[4vh] grid grid-flow-col justify-between gap-8 text-xl max-md:grid-flow-row max-md:gap-4">
       {state.levels!.map((level) => (
-        <div key={level.label} className="max-w-[26ch]">
+        <div key={level.label} className="max-w-[26ch] min-w-0 break-words max-md:max-w-none">
           <dt className="text-2xl font-semibold">
             {level.label}{' '}
             <span className="tabular-nums">

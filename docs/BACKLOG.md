@@ -24,22 +24,18 @@ IDs are never reused.
 
 | ID | Item | Done when | Priority | Size | Status |
 |---|---|---|---|---|---|
-| K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, and Martin has played it from the tablet and real phones | P1 | M | In progress: live since 2026-12-24, waiting for Martin to play it |
-| K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready after K-040 |
-| K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |
-| K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview. Split into K-074 (server, done), K-075 (screen, done), and K-076 | P1 | L | In progress |
-| K-076 | Question editor, part 3: live phone preview | The question being edited is shown as players will see it, while typing | P1 | S | In review |
-| K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code. "Simpan sebagai kuis baru" in the question editor (`copy.ts`) must take the settings of the quiz along, as "Duplikat" does, without ever leaving a copy that looks finished but has the questions of the other window | P1 | M | Ready |
-| K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Waiting for K-016 |
-| K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | Waiting for K-015 |
-| K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Waiting for K-015 |
-| K-020 | Math (LaTeX) and code in questions, options, and explanations | Both are readable on phones and the projector, load only when used, show in the editor preview, and survive paste from AI: [format](03-quizzes-and-questions.md#math-and-code) | P1 | M | Waiting for K-015 |
-| K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default | P2 | L | Waiting for K-016 |
-| K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Waiting for K-016 |
-| K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent | P3 | S | Waiting for K-016 |
+| K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready |
+| K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready. Do K-084 and K-085 first |
+| K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Ready |
+| K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | Ready |
+| K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Ready. Split it before work starts |
+| K-020 | Math (LaTeX) and code in questions, options, and explanations | Both are readable on phones and the projector, load only when used, show in the editor preview, and survive paste from AI: [format](03-quizzes-and-questions.md#math-and-code) | P1 | M | Ready |
+| K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default | P2 | L | Ready |
+| K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Ready |
+| K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent | P3 | S | Ready |
 | K-024 | Share a quiz by link | Another host gets their own copy | P3 | S | Ready |
-| K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report, never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | Waiting for K-016 |
-| K-026 | Betting with a balance | A host can turn it on instead of confidence levels and set the starting balance, the bet amounts, and what is won or lost: [design](01-gameplay.md#betting-with-a-balance) | P2 | L | Waiting for K-016. Split it before work starts |
+| K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report, never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | Ready |
+| K-026 | Betting with a balance | A host can turn it on instead of confidence levels and set the starting balance, the bet amounts, and what is won or lost: [design](01-gameplay.md#betting-with-a-balance) | P2 | L | Ready. Split it before work starts |
 
 ## Later
 
@@ -63,14 +59,15 @@ IDs are never reused.
 | ID | Issue | Priority | Size | Status |
 |---|---|---|---|---|
 | K-050 | On a phone-sized screen, the columns of the points table on the teacher's start page touch each other | P3 | S | Ready |
-| K-051 | In the prototype test, a phone on the same Wi-Fi kept loading at first and connected later. The cause is unknown, and classroom Wi-Fi may block phones from reaching the laptop | P2 | S | Waiting for K-040. Check it again on the internet address |
+| K-051 | In the prototype test, a phone on the same Wi-Fi kept loading at first and connected later. The cause is unknown, and classroom Wi-Fi may block phones from reaching the laptop | P2 | S | Ready. Check it again on the internet address |
 | K-052 | Login and join requests have no limit per IP address yet. Made-up sessions never reach the database, but a flood could still slow the server down, fill its log, and make it fetch Google's keys again and again. The limit must be loose, because a class shares one address: [security](06-technical.md#security) | P2 | S | In review |
 | K-077 | At the end of a game every phone gets a recap with the full text of all questions. For a quiz near the [limits](09-configuration.md#not-host-settings) that is about 200 KB to 1 MB per phone, which may not arrive within the 5 seconds that the server allows per message. Shorten the question text in the recap (`recap` in `server/internal/game/view.go`) | P3 | S | Ready |
-| K-078 | Nothing limits how many quizzes are saved at once. In a test, 20 full-size saves at the same moment took 272 MB, more than the 256 MB of the server's container. Only an account that may host can do this. Limit how many are decoded at the same time | P2 | S | In review |
-| K-079 | While a game is running, opening a quiz title from "Kuis saya" in a second window takes over that game from the first window. It should open the start page of that quiz, which offers to continue the running game | P2 | S | Ready |
-| K-080 | On a screen 360 px wide, the teacher's control bar in a live game is cut off: "Tutup ruang" and "Mulai" are partly outside the screen | P2 | S | Ready |
 | K-081 | On a player's phone, an answer with a very long unbroken word makes its tile wider than the screen (`QuestionBody` in `web/src/player/Question.tsx`) | P3 | S | Ready |
+| K-082 | A browser remembers only one game to offer, the one chosen last. Of two live games, the older one is offered again when the newer one is over, but only if its own window is still open. Once that window is closed, no page offers the game any more. The same happens when a newer room was opened by mistake and its tab was closed. Reloading a newly opened second game before its first state arrives also leaves the older game on offer (`HostApp.tsx`). Idea: remember a short list of games, and offer those that still run | P3 | S | Ready |
+| K-083 | On phones, the teacher's live screen breaks answers in the middle of words, and squeezes the result page | P3 | S | Ready |
 | K-084 | The [slots for whole quizzes](06-technical.md#memory) have no share per host. One host who opens many large lists at once can make others wait, or get `failed`. Idea: at most two of the three slots for one host (`server/bounded.go`) | P3 | S | Ready. Do it before K-013 |
+| K-085 | Logging out does not make the browser forget a running game. On a shared laptop, the next person can continue the game of the teacher before them. Forget it at logout, or check on the server that the game belongs to the account | P2 | S | Ready. Do it before K-013 |
+| K-086 | In the question editor and the settings, on a busy device: adding two rows quickly leaves the focus on the first new row, and a host who already moved to a button is pulled back (`later()` in `web/src/host/editor/parts.tsx`) | P3 | S | Ready |
 
 ## Ideas, not approved
 

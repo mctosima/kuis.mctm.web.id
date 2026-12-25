@@ -125,6 +125,10 @@ after a restart: paused -> the state it was in
 | Laptop to server | `start`, `close`, `add_time`, `discuss`, `revote`, `reveal`, `next`, `resume`, `skip_warmup`, `hide_bluff`, `lock`, `kick`, `end` |
 | Server to clients | `joined` (reconnect token), `address` (where players join, for the laptop), `state` (full snapshot after every change), `beat` (clock, every 10 seconds), `error` |
 
+- **`host.claim` in the `state` for the laptop** tells which window has the game. The server raises it each time it accepts a window: the time in milliseconds,
+  or the last number plus 1, so it also rises after a restart and is not stored in the database. Each window keeps its own number, and the browser keeps the highest.
+  A window with a lower one does not reconnect by itself. Players never get it, and a window without a number, from an older version, is not locked out.
+
 ## Login
 
 Login is on when `GOOGLE_CLIENT_ID` and `ADMIN_EMAIL` are both set; with only one of them the server does not start. Without them, as in
@@ -158,6 +162,12 @@ the correct answers.
 - `GET /api/quizzes/{id}` has `issues`, the same list as [below](#editing-questions), and also works for a draft or a quiz without questions.
 - `POST /api/games` refuses an unfinished quiz with `quiz_unfinished` (422) and its `issues`; the list is empty when the quiz has no questions. `quiz_invalid` (422), with
   a `detail`, means a mistake in the sample file or in the settings of the quiz.
+- `GET /api/quizzes/{id}` has `changed`, the settings that differ from the defaults in a few words. It never has the text of the warm-up question, because the start page may
+  be on the projector.
+- `POST /api/quizzes` makes an empty quiz from a `title`, or a copy of the quiz in `from`. `settings` replace those of the copy. `settings_from` copies only the settings of a quiz, and then
+  `settings` are used when that quiz is gone. Quiz and settings are stored in one statement.
+- `POST /api/games/check` with the `code` and `token` of a game answers `{"running": true}` while that game can go on. It does not attach to the game. A wrong token, an
+  unknown code, and a finished game all get `false`, so it tells nothing to anyone without the token. It is a POST to keep the token out of addresses and logs.
 - Issues are found when they are asked for, not stored. The list therefore reads all questions of the host in one query, and checks one quiz at a time.
 
 ## Editing questions
@@ -167,7 +177,7 @@ Only the owner of a quiz can use these two requests, because they contain the co
 
 | Request | Sends | Answer |
 |---|---|---|
-| `GET /api/quizzes/{id}/questions` | | `title`, `questions` (in order, in the format of a [quiz file](03-quizzes-and-questions.md#paste-from-ai), plus `settings`), `revision`, `issues`, `limits`, `types` with the number of options of each type, and `phone`: the quiz's own `time_limit`, `multiplier`, and `question_on_phone` for the preview, missing when its settings have a mistake |
+| `GET /api/quizzes/{id}/questions` | | `title`, `questions` (in order, in the format of a [quiz file](03-quizzes-and-questions.md#paste-from-ai), plus `settings`), `revision`, `issues`, the `settings` of the quiz (for a copy), `limits`, `types` with the number of options of each type, and `phone`: the quiz's own `time_limit`, `multiplier`, and `question_on_phone` for the preview. A stored value that cannot be used counts as its default there |
 | `PUT /api/quizzes/{id}/questions` | `revision` and all `questions` | The new `revision`, and `issues` |
 
 - **A save replaces all questions in one transaction, or changes nothing.** The editor sends back every field it received, also those it does not show, such as
@@ -197,7 +207,7 @@ reported once per question.
 ### Memory
 
 The server's container has 256 MB, and a full quiz of 2.5 MB takes many times its size while it is handled. Every request that reads or writes a whole quiz
-(list, details, copy, questions, save, open a game) therefore goes through `bounded` in `server/bounded.go`:
+(list, details, copy, questions, settings, save, open a game) therefore goes through `bounded` in `server/bounded.go`:
 
 1. **Reserve** the bytes that come in or go out: about 21 MB for everyone, a quarter of it for one host. Slow connections of one host cannot block the
    others, and ordinary quizzes are so small that they hardly count. An answer can be somewhat larger than reserved, because JSON writes `<`, `>`,
@@ -211,10 +221,35 @@ The server's container has 256 MB, and a full quiz of 2.5 MB takes many times it
 Whoever has to wait does so for at most the 10 seconds of a request, and then gets `failed`. When the browser leaves, the
 waiting ends. Only a save (`PUT`) that has fully arrived is still made within that time, so a teacher who closes the editor does not lose the last
 edits. A copy or a new game is not, because nobody would be there to use it.
-A new request that handles whole quizzes must use `bounded` too.
+A new request that handles whole quizzes must use `bounded` too. So does a save of the [settings](#changing-settings), although it is small (at most 64 KB): it
+must not get lost either when the teacher closes the page, and one that arrives too slowly must be tried again instead of being called wrong.
 
 Measured on 2026-12-25 with 20 full-size saves at the same moment, a real Postgres, and 0.1 second per query: 204 to 218 MB before, and 68 to 70 MB after.
 With the limit per host lifted, as if they were different hosts, it is 89 to 97 MB, and 128 MB when the database answers at once.
+
+## Changing settings
+
+Only for the owner of the quiz, with the same refusals as for its questions, because the warm-up question contains its answer.
+
+| Request | Sends | Answer |
+|---|---|---|
+| `GET /api/quizzes/{id}/settings` | | `title`, `groups` and `settings` (the [schema](09-configuration.md#fields-of-an-entry), in order), `values` (only what differs from the defaults), `revision`, `problems`, `advice`, `ranges` of the confidence levels, and the `limits` and `types` of a question |
+| `PUT /api/quizzes/{id}/settings` | `revision` and all `values` that differ from the defaults | The new `revision`, `problems`, `advice`, and `ranges` |
+
+- **A save stores every value that can be used.** For the others the stored value stays, and `problems` names them: `{"setting": "time_limit", "code": "out_of_range"}`, with `level` and
+  `field` for a confidence level, `option` for the warm-up question, and `other` for the second setting of a pair. A setting that is not sent goes back to its default.
+- `revision` works as for questions and stands only for the settings, so the two never conflict. The row of the quiz is locked while a save compares and stores.
+- **An old `revision` together with a value that is refused is always `quiz_changed`.** The answer to such a save would otherwise hide that another window changed that setting, and the next
+  save would overwrite it. A save whose answer was lost can therefore be repeated without a conflict only when every value was fine, or when nothing was stored. A needless
+  conflict loses nothing: the page keeps what was typed and offers a new quiz.
+- **Settings that this version does not know,** for example after going back to an older release, stay stored but are not sent or used. A known setting with a stored value outside
+  its range or choices keeps the quiz from being played (`quiz_invalid`) until it is changed; the settings screen shows it.
+- **The limits that came with this screen count only when a host saves a new value:** the length of a level's name, no two levels with the same name, all points written out, and the lengths of the
+  warm-up question. Older quizzes and games that continue after a restart play with what they have. Such a value is no problem on any page and does not hold up other
+  settings, until the host changes it.
+- `advice` holds warnings about allowed values: `warn` (the text is in the schema), `never_best` for a level, and `guess_pays` with the number of options for which a blind guess does
+  best at the highest level.
+- The errors are those of the questions: `quiz_changed`, `quiz_too_large`, `bad_request`, and `failed`, after which the page tries again by itself.
 
 ## Configuration
 

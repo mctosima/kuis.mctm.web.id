@@ -452,7 +452,7 @@ await run('Pratinjau HP', async () => {
     await s.page.close();
   }
 
-  // Aturan kuis selain bawaan belum bisa disetel di aplikasi, jadi ditirukan di jawaban server, hanya untuk kuis ini.
+  // Aturan kuis ditirukan di jawaban server, hanya untuk kuis ini. Dengan pengaturan sungguhan: main-pengaturan.mjs.
   const r = await screen(null);
   let phone = { time_limit: 75, multiplier: 3, question_on_phone: false };
   await r.page.route(`**/api/quizzes/${id}/questions`, async (route) => {
@@ -577,10 +577,11 @@ await run('Tombol kembali: halaman tersembunyi sampai akunnya pasti', async () =
   await t.back();
   await t.see('Masuk lagi untuk membuka halaman ini');
   is('logged out: nothing to see or reach', await t.shut(), shut);
+  const reads = () => t.asked.filter((x) => x === `GET /api/quizzes/${t.quiz}/questions`).length, before = reads();
   t.me = B;
   await t.click('Sudah masuk, lanjutkan');
   await sleep(600);
-  is('another account starts with a fresh page', [t.asked.filter((x) => x === `GET /api/quizzes/${t.quiz}/questions`).length > 1, await t.seen()], [true, true]);
+  is('another account starts with a fresh page', [reads() > before, await t.seen()], [true, true]);
   await t.page.close();
 
   for (const [me, answer, says] of [

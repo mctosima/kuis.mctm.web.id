@@ -46,10 +46,12 @@ interface Props {
   onRetry: () => void;
   onCopy: () => void;
   onNewest: () => void;
+  /** Other words for the same problems. */
+  words?: typeof t.trouble;
 }
 
 /** Why the last change is not saved, and what to do about it. */
-export function Trouble({ kind, blocked, address, saving, busy, failed, onFix, onRetry, onCopy, onNewest }: Props) {
+export function Trouble({ kind, blocked, address, saving, busy, failed, onFix, onRetry, onCopy, onNewest, words = t.trouble }: Props) {
   const fix = blocked && (
     <HostButton onClick={onFix} className={button}>
       {t.fix(blocked.number)}
@@ -62,7 +64,7 @@ export function Trouble({ kind, blocked, address, saving, busy, failed, onFix, o
       </Message>
     );
   }
-  const { title, body } = t.trouble[kind] ?? t.trouble.offline;
+  const { title, body } = words[kind] ?? words.offline;
   const login = (
     <HostLink href={address} target="_blank" className={button}>
       {t.login}

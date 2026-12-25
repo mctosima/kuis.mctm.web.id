@@ -7,13 +7,16 @@ import { gain, id } from '../strings';
 import type { QuizInfo } from '../types';
 import { inQuestion, summary } from './editor/questions.ts';
 import type { Room } from './HostApp';
-import { HostButton, HostLink, listAddress } from './HostButton';
+import { HostButton, HostLink, listAddress, resumeAddress, settingsAddress } from './HostButton';
 import { useShownAgain } from './useShownAgain';
 
 const t = id.host;
+/** How many changed settings the start page names. */
+const named = 3;
 
-/** One quiz, just before its game is opened. */
-export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: Room) => void }) {
+/** One quiz, just before its game is opened. running: this browser has a game that can go on; null while the server is asked.
+ * Until then the buttons are hidden but keep their place, because the main button depends on the answer. */
+export function Setup({ quiz: number, running, onOpen }: { quiz: string; running: boolean | null; onOpen: (room: Room) => void }) {
   const [quiz, setQuiz] = useState<QuizInfo | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
 
@@ -43,6 +46,7 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
   if (problem) {
     const notTeacher = problem.kind === 'not_teacher';
     const missing = problem.kind === 'quiz_not_found';
+    const wrongSettings = problem.kind === 'quiz_invalid' && Number(number) > 0; // the quiz file has no settings screen
     const titles: Partial<Record<Problem['kind'], string>> = {
       not_teacher: t.notTeacher, quiz_invalid: t.quizBroken, failed: t.failed, quiz_not_found: id.quizzes.missing, login_required: id.login.ended, not_host: id.login.notHost,
     };
@@ -50,20 +54,25 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
     return (
       <main className="flex min-h-dvh flex-col items-start justify-center gap-6 px-[8vw]">
         <h1 role="alert" className="max-w-[30ch] text-4xl font-bold text-balance">
-          {title ?? offlineText}
+          {wrongSettings ? id.settings.broken : (title ?? offlineText)}
         </h1>
-        {problem.detail && <p className="font-mono text-lg">{problem.detail}</p>}
+        {problem.detail && !wrongSettings && <p className="font-mono text-lg">{problem.detail}</p>}
         {notTeacher ? (
           <a href="/" className="text-xl font-semibold text-accent hover:underline">
             {t.joinInstead}
           </a>
         ) : missing ? (
           <BackToList />
+        ) : wrongSettings ? (
+          <HostLink primary href={settingsAddress(number)} className="min-h-14 px-8 text-xl">
+            {id.settings.fix}
+          </HostLink>
         ) : (
           <HostButton primary onClick={problem.kind === 'login_required' || problem.kind === 'not_host' ? () => location.reload() : load}>
             {problem.kind === 'login_required' ? id.login.again : t.retry}
           </HostButton>
         )}
+        {!notTeacher && <Resume shown={running === true} className="-ml-5 text-accent" />}
       </main>
     );
   }
@@ -82,6 +91,7 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
             {id.editor.writeFirst}
           </HostLink>
         )}
+        <Resume shown={running === true} className="mt-4 -ml-5 text-accent" />
       </main>
     );
   }
@@ -108,6 +118,7 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
             {id.quizzes.complete}
           </HostLink>
         )}
+        <Resume shown={running === true} className="mt-4 -ml-5 self-start text-accent" />
       </main>
     );
   }
@@ -126,6 +137,11 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
           {t.discussion} {id.revoteScoring[quiz.revote_scoring]}
         </p>
       )}
+      {quiz.changed.length > 0 && (
+        <p className="mt-2 text-xl text-pretty">
+          {id.settings.summary(quiz.changed.slice(0, named).map(id.settings.is), Math.max(0, quiz.changed.length - named))}
+        </p>
+      )}
       {quiz.levels.length > 0 && (
         <table className="mt-10 w-full text-left text-xl">
           <caption className="pb-3 text-left font-semibold">{t.levels}</caption>
@@ -140,7 +156,7 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
           <tbody>
             {quiz.levels.map((level) => (
               <tr key={level.label} className="border-b border-line">
-                <th scope="row" className="py-3 font-semibold">{level.label}</th>
+                <th scope="row" className="py-3 pr-4 font-semibold wrap-anywhere">{level.label}</th>
                 <td className="py-3 tabular-nums">{gain(level.correct)}</td>
                 <td className="py-3 tabular-nums">{gain(level.wrong)}</td>
                 <td className="py-3">{id.range(level)}</td>
@@ -149,8 +165,9 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
           </tbody>
         </table>
       )}
-      <div className="mt-10 flex flex-wrap items-center gap-4">
-        <HostButton primary aria-disabled={opening} onClick={open} className="min-h-14 px-8 text-xl">
+      <div className={cn('mt-10 flex flex-wrap items-center gap-4', running === null && 'invisible')}>
+        <Resume primary shown={running === true} className={cn('px-8 max-sm:w-full max-sm:px-4', !running && 'order-last')} />
+        <HostButton primary={!running} aria-disabled={opening} onClick={open} className={cn('min-h-14 px-8 text-xl max-sm:w-full', running && 'text-accent')}>
           {opening ? t.opening : t.open}
         </HostButton>
         {own && (
@@ -158,8 +175,22 @@ export function Setup({ quiz: number, onOpen }: { quiz: string; onOpen: (room: R
             {id.quizzes.edit}
           </HostLink>
         )}
+        {own && (
+          <HostLink href={settingsAddress(number)} className="min-h-14 text-xl text-accent">
+            {id.settings.short}
+          </HostLink>
+        )}
       </div>
     </main>
+  );
+}
+
+/** Always takes its place, so the page does not move when the server's answer comes. */
+function Resume({ primary, shown, className }: { primary?: boolean; shown: boolean; className?: string }) {
+  return (
+    <HostLink primary={primary} href={resumeAddress} className={cn('min-h-14 text-xl max-sm:text-lg max-sm:whitespace-normal', !shown && 'invisible', className)}>
+      {id.quizzes.running}
+    </HostLink>
   );
 }
 

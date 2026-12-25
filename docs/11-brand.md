@@ -25,7 +25,7 @@ In the app, `web/src/Logo.tsx` draws the logo for light and dark mode, and `web/
 - **Placement:** the name always sits inside the bubble, with the hat centered on top. The tagline goes below, outside the bubble.
 - **Name or word:** Khuizzz is the product. "Kuis" in the app text means the activity, such as "Kuis selesai".
 - **Tagline:** "The smartest draw in the West.", always in English.
-- **Where the theme appears:** the desert scene is for joining, the lobby, the leaderboard, the final result, and the question editor. Question, answer, confidence, and
+- **Where the theme appears:** the desert scene is for joining, the lobby, the leaderboard, the final result, the question editor, and the quiz settings. Question, answer, confidence, and
   discussion screens use only the colors and stay plain.
 
 ## Colors

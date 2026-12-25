@@ -4,7 +4,7 @@ import { call, offlineText, type Problem } from '../api';
 import { Logo } from '../Logo';
 import { id } from '../strings';
 import type { QuizEntry, QuizList as List } from '../types';
-import { HostButton, HostLink } from './HostButton';
+import { HostButton, HostLink, resumeAddress, settingsAddress } from './HostButton';
 import { Modal } from './Modal';
 import { useShownAgain } from './useShownAgain';
 
@@ -75,7 +75,7 @@ export function QuizList({ running }: { running: boolean }) {
         )}
       </div>
       {running && (
-        <HostLink href="/host" className="mt-4 -ml-5 text-xl text-accent">
+        <HostLink href={resumeAddress} className="mt-4 -ml-5 text-xl text-accent">
           {t.running}
         </HostLink>
       )}
@@ -100,6 +100,9 @@ export function QuizList({ running }: { running: boolean }) {
                 <Row key={quiz.id} quiz={quiz}>
                   <HostLink href={editorOf(quiz)} aria-label={`${quiz.questions === 0 ? t.write : t.edit} ${quiz.title}`}>
                     {quiz.questions === 0 ? t.write : t.edit}
+                  </HostLink>
+                  <HostLink href={settingsAddress(quiz.id)} aria-label={`${id.settings.short} ${quiz.title}`}>
+                    {id.settings.short}
                   </HostLink>
                   <RowButton label={t.rename} quiz={quiz} onClick={() => setDialog({ kind: 'rename', quiz })} />
                   <RowButton label={t.copy} quiz={quiz} onClick={() => setDialog({ kind: 'copy', quiz })} />

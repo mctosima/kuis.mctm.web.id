@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import type { Definition, SettingProblem } from '../../types.ts';
+import { change, current, describe, explain, isAbout, layout, notUsed, parseNumber, same, valueOf, without } from './settings.ts';
+
+const here = new URL('.', import.meta.url);
+const file = JSON.parse(readFileSync(new URL('../../../../server/internal/settings/defaults.json', here), 'utf8')) as { groups: { key: string; label: string }[]; settings: Definition[] };
+const find = (key: string) => file.settings.find((d) => d.key === key)!;
+
+test('a setting that nobody here has heard of is shown, found, described and explained', () => {
+  const strange: Definition[] = [
+    { key: 'neu.zahl', group: 'time', type: 'int', label: 'Jeda kopi', unit: 'menit', min: 1, max: 9, default: 3, common: true },
+    { key: 'neu.wahl', group: 'neu', type: 'enum', label: 'Warna topi', values: [{ value: 'r', label: 'Merah bata' }, { value: 'b', label: 'Biru' }], default: 'b', needs: { key: 'neu.zahl', in: [3] } },
+  ];
+  const schema = { groups: file.groups, settings: [...file.settings, ...strange] };
+  assert.ok(layout(schema).common.includes(strange[0]));
+  assert.deepEqual(layout(schema).more.at(-1), { key: '', label: 'Lainnya', settings: [strange[1]] }, 'also in a group without a name');
+  assert.deepEqual(layout(schema, 'bata topi').more.map((s) => s.settings), [[strange[1]]]);
+  assert.equal(describe(strange[0], 5), '5 menit');
+  assert.equal(describe(strange[1], 'r'), '“Merah bata”');
+  assert.equal(explain({ setting: 'neu.zahl', code: 'out_of_range' }, schema.settings), 'Isi angka bulat 1 sampai 9 menit.');
+  assert.equal(notUsed(strange[1], schema.settings, {}), null);
+  assert.equal(notUsed(strange[1], schema.settings, { 'neu.zahl': 4 }), strange[0]);
+});
+
+test('the screen names no setting of its own, so a new one never needs new code here', () => {
+  const code = readdirSync(here).filter((name) => !name.includes('.test.')).map((name) => readFileSync(new URL(name, here), 'utf8')).join('\n');
+  for (const { key } of file.settings) assert.ok(!new RegExp(`['"\`]${key.replaceAll('.', '\\.')}['"\`]`).test(code), key);
+});
+
+test('every setting of the server is shown once', () => {
+  const { common, more } = layout(file);
+  const shown = [...common, ...more.flatMap((s) => s.settings)].map((d) => d.key);
+  assert.deepEqual([...shown].sort(), file.settings.map((d) => d.key).sort());
+  assert.equal(new Set(shown).size, shown.length);
+  assert.ok(more.every((s) => s.key), 'and every group has a name');
+});
+
+test('searching looks at names, help and choices, and says what is shown above', () => {
+  const keys = (query: string) => layout(file, query).more.flatMap((s) => s.settings.map((d) => d.key));
+  assert.ok(keys('  ACAK urutan ').includes('shuffle_questions'));
+  assert.ok(keys('peringkat bersama').includes('tie_break'));
+  assert.deepEqual(layout(file, 'batas waktu').above.map((d) => d.key), ['time_limit']);
+  assert.deepEqual(layout(file, 'xyz'), { common: layout(file).common, more: [], above: [] });
+});
+
+test('a value that is the default again is no change', () => {
+  const def = find('confidence.levels');
+  const turned = (def.default as Record<string, unknown>[]).map(({ label, correct, wrong }) => ({ wrong, correct, label }));
+  assert.ok(same(def.default, turned));
+  const values = change({}, def, turned.slice(1));
+  assert.deepEqual(Object.keys(values), [def.key]);
+  assert.deepEqual(change(values, def, turned), {});
+  assert.equal(valueOf(def, {}), def.default);
+  assert.equal(valueOf(find('time_limit'), { time_limit: null }), null);
+  assert.deepEqual(without({ a: 1, b: 2 }, 'a', 'c'), { b: 2 });
+});
+
+test('numbers as people type them', () => {
+  for (const [text, want] of [['30', 30], [' 1.000 ', 1000], ['−800', -800], ['-800', -800], ['+400', 400], ['-0', 0], ['', ''], ['-', '-'], ['1.5', '1.5'], ['1.0000', '1.0000'], ['12a', '12a'], ['99999999999', '99999999999']] as const)
+    assert.ok(Object.is(parseNumber(text), want), text);
+});
+
+test('defaults in words', () => {
+  const words = Object.fromEntries(file.settings.map((d) => [d.key, describe(d, d.default)]));
+  assert.equal(words['time_limit'], '30 detik');
+  assert.equal(words['auto_advance'], 'Mati');
+  assert.equal(words['confidence.enabled'], 'nyala');
+  assert.equal(words['confidence.levels'], 'Ragu 400/0, Cukup yakin 700/−200, Yakin 1.000/−800');
+  for (const def of file.settings) assert.ok(words[def.key] || def.type === 'question', def.key);
+});
+
+test('a problem counts until its value, or the other one of the pair, is changed', () => {
+  const pair: SettingProblem = { setting: 'a', other: 'b', code: 'above_other' };
+  const reported = { sent: { a: 9, b: 5, c: '' }, problems: [pair, { setting: 'c', code: 'number_invalid' }] };
+  assert.equal(current(reported, { a: 9, b: 5, c: '' }).length, 2);
+  assert.deepEqual(current(reported, { a: 9, b: 10, c: '' }).map((p) => p.setting), ['c']);
+  assert.deepEqual(current(reported, { a: 9, b: 5 }), [pair]);
+});
+
+test('advice is only for the value it is about, not for one that was refused', () => {
+  const reported = { sent: { a: 9, b: 5, c: 1 }, problems: [{ setting: 'a', other: 'b', code: 'above_other' }] };
+  assert.equal(isAbout(reported, { a: 9, b: 5, c: 1 }, 'c'), true);
+  assert.equal(isAbout(reported, { a: 9, b: 5, c: 1 }, 'd'), true, 'a default');
+  assert.equal(isAbout(reported, { a: 9, b: 5, c: 2 }, 'c'), false, 'changed since');
+  assert.equal(isAbout(reported, { a: 9, b: 5, c: 1 }, 'a'), false, 'refused');
+  assert.equal(isAbout(reported, { a: 9, b: 10, c: 1 }, 'a'), false, 'refused, and only the other one was changed since');
+});
+
+test('every problem has words', () => {
+  const say = (setting: string, code: string, other?: string) => explain({ setting, code, other }, file.settings);
+  assert.equal(say('points.wrong', 'number_invalid'), 'Isi angka bulat −5.000 sampai 5.000 poin.');
+  assert.equal(say('confidence.levels', 'levels_count'), 'Perlu 2 sampai 4 tingkat.');
+  assert.equal(say('confidence.levels', 'label_too_long'), 'Terlalu panjang. Paling banyak 24 karakter.');
+  assert.equal(say('discussion.prompt', 'text_too_long'), 'Terlalu panjang. Paling banyak 200 karakter.');
+  assert.equal(say('discussion.suggest_min', 'above_other', 'discussion.suggest_max'), 'Tidak boleh lebih besar dari “Sarankan diskusi sampai”.');
+  for (const code of ['correct_missing', 'text_missing', 'text_too_long']) assert.match(say('warmup.question', code), /^Lengkapi soal/);
+  assert.match(say('gone', 'setting_unknown'), /^Pengaturan ini tidak dikenal/);
+  assert.match(say('time_limit', 'brand_new_code'), /^Nilai ini belum bisa disimpan/);
+});

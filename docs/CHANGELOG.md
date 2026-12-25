@@ -20,6 +20,11 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - An unfinished question can be saved. "Kuis saya" shows how many are unfinished, and the start page of the quiz says what is missing in each.
   - A phone preview shows the question as players will see it, while typing (K-076). On smaller screens "Lihat di HP" opens it.
   - When a quiz was changed in another window, teachers save their version as a new quiz or open the latest version. Nothing is overwritten.
+- Every quiz has a settings screen, on a laptop or a phone (K-016): the settings that are changed most come first, and the rest is under "Lanjutan", with a search box.
+  - Changes are saved automatically. A value that cannot be used stays on the screen with the reason, and the other changes are saved all the same.
+  - Changed settings are marked with their default. One or all can go back with "Kembalikan ke bawaan", and "Urungkan" undoes that.
+  - The screen shows when each confidence level pays best, and warns when a choice weakens the quiz. A warning never blocks anything.
+  - The start page of a quiz says in one line what differs from the defaults.
 - A waiting room can be closed with "Tutup ruang".
 - The server refuses floods of connections, wrong codes, and login requests from one address (K-052). A class that shares one Wi-Fi stays far below the limits.
 - The first private release is live at `kuis.mctm.web.id` since 2026-12-24. Later ones are built and deployed automatically after Martin approves them (K-045 to K-047).
@@ -36,12 +41,20 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 ### Fixed
 
+- "Simpan sebagai kuis baru" in the question editor takes the settings of the quiz along, as "Duplikat" does (K-016).
 - Many large quizzes that are saved at the same moment no longer use up the server's memory; some saves wait a moment instead. A save that arrives
   slowly is tried again, and no longer stops the automatic saving (K-078).
 - In the question editor, an answer with a very long word no longer runs off the signboard (K-076).
+- On a busy device, going straight to the next field after switching a setting or adding an answer no longer moves the cursor back, which put the text in the
+  wrong field (K-016).
 - On phones, the buttons of the teacher's pages outside a running game are big enough for a finger (K-075).
 - "Kuis saya" can be opened in a second window without taking over the game on the projector. It then offers "Lanjutkan kuis yang berjalan" (K-075).
-  Opening a quiz from that list still takes the game over (K-079).
+- Opening a quiz from that list in a second window does not take the running game over either (K-079). The start page of the quiz opens and offers
+  "Lanjutkan kuis yang berjalan". Only that button, or "Lanjutkan di sini" in the window that lost the game, moves a game to another window.
+  The browser's back button does not, and a game that is finished or closed is no longer offered. With two running games, the one chosen last stays
+  on offer, also when the window of the other one is reloaded.
+- On phones, the teacher's control bar in a running game has several rows, so every button is inside the screen and big enough for a finger (K-080).
+  The page can no longer be moved sideways.
 - After logging out, the browser's back button no longer shows the page that was open before. When the login cannot be checked, the page stays hidden and
   says what to do, and unsaved text is kept until the same teacher is back (K-075).
 - A quiz file with a text that is too long is refused by the server too, not only by the start page (K-075).
