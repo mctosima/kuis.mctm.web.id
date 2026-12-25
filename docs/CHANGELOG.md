@@ -35,6 +35,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 ### Fixed
 
+- Many large quizzes that are saved at the same moment no longer use up the server's memory; some saves wait a moment instead. A save that arrives
+  slowly is tried again, and no longer stops the automatic saving (K-078).
 - In the question editor, an answer with a very long word no longer runs off the signboard (K-076).
 - On phones, the buttons of the teacher's pages outside a running game are big enough for a finger (K-075).
 - "Kuis saya" can be opened in a second window without taking over the game on the projector. It then offers "Lanjutkan kuis yang berjalan" (K-075).
