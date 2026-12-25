@@ -210,7 +210,7 @@ func TestTooLargeIsReadToTheEnd(t *testing.T) {
 	} {
 		body := strings.NewReader(text)
 		w, r := httptest.NewRecorder(), httptest.NewRequest("PUT", "/", body)
-		if s.saveQuestions(w, r, 1); w.Code != 413 || body.Len() != 0 {
+		if s.bounded(maxQuestionsBody, 0, s.saveQuestions)(w, r, 1); w.Code != 413 || body.Len() != 0 {
 			t.Errorf("%s: %d with %d bytes not read", name, w.Code, body.Len())
 		}
 	}
