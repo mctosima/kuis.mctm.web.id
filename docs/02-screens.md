@@ -59,12 +59,21 @@ before it is meant to be public.
 | Screen (UI label) | Content |
 |---|---|
 | My quizzes (Kuis saya) | The teacher's start page: list, create, rename, duplicate, delete, and the sample quiz. Opening one shows its rules and "Buka ruang tunggu". Sharing by link comes with K-024 |
-| Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right |
+| Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right: [decisions](#question-editor) |
 | Paste from AI (Tempel dari AI) | Prompt to copy, paste box, parsed questions with their errors |
 | Quiz settings (Pengaturan kuis) | Presets and common settings first, the rest under "Lanjutan" |
 | Reports (Laporan) | Misconception map, results per question and per player, export |
 | Profile (Profil) | Name, photo, game history, delete account |
 | Admin (Admin, Martin only) | Host requests, host list, server and R2 usage |
+
+### Question editor
+
+Martin's decisions of 2026-12-25:
+
+- **Look:** a signboard in the desert, with the question list as wooden signs that point at the open question. On phones the list and the question are two screens.
+- **Saving is automatic,** without a save button. A small status always shows whether everything is saved, and deleting can be undone.
+- **When the quiz was changed in another window,** the teacher can save their version as a new quiz or open the latest version. Nothing is overwritten.
+- **Creating a quiz opens the editor** right away.
 
 ## Visual rules
 
