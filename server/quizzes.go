@@ -75,13 +75,9 @@ func refuse(w http.ResponseWriter, what string, err error) {
 	}
 }
 
-// quizID reads the id from the address. A page from before "My quizzes" sends none and means the sample.
+// quizID reads the id from the address.
 func quizID(r *http.Request) (int64, error) {
-	text := r.PathValue("id")
-	if text == "" {
-		return sampleID, nil
-	}
-	id, err := strconv.ParseInt(text, 10, 64)
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		return 0, library.ErrNotFound
 	}
@@ -137,7 +133,7 @@ func (s *server) listQuizzes(w http.ResponseWriter, r *http.Request, host int64)
 	if q, err := s.sample(); err != nil {
 		answer["sample_error"] = err.Error() // a mistake in the file must not hide the host's own quizzes
 	} else {
-		answer["sample"] = library.Entry{ID: sampleID, Title: q.Title, Questions: len(q.Questions)}
+		answer["sample"] = library.NewEntry(q)
 	}
 	reply(w, http.StatusOK, answer)
 }
@@ -164,7 +160,7 @@ func (s *server) addQuiz(w http.ResponseWriter, r *http.Request, host int64) {
 		refuse(w, "add a quiz", err)
 		return
 	}
-	reply(w, http.StatusCreated, library.Entry{ID: q.ID, Title: q.Title, Questions: len(q.Questions)})
+	reply(w, http.StatusCreated, library.NewEntry(q))
 }
 
 func (s *server) renameQuiz(w http.ResponseWriter, r *http.Request, host int64) {
@@ -204,15 +200,11 @@ func (s *server) questions(w http.ResponseWriter, r *http.Request, host int64) {
 		refuse(w, "read questions", err)
 		return
 	}
-	issues, _, err := library.CheckQuestions(q.Questions)
-	if err != nil {
-		issues = []library.Issue{} // too many; saving says so
-	}
 	if q.Questions == nil {
 		q.Questions = []settings.Question{} // not null
 	}
 	reply(w, http.StatusOK, map[string]any{
-		"title": q.Title, "revision": revision, "questions": q.Questions, "issues": issues,
+		"title": q.Title, "revision": revision, "questions": q.Questions, "issues": library.Issues(q.Questions),
 		"limits": library.MaxContent, "types": settings.Types,
 	})
 }
@@ -272,6 +264,7 @@ func (s *server) deleteQuiz(w http.ResponseWriter, r *http.Request, host int64) 
 	reply(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+// quizInfo never sends the questions, because the start page may be on the projector.
 func (s *server) quizInfo(w http.ResponseWriter, r *http.Request, host int64) {
 	id, err := quizID(r)
 	var q game.Quiz
@@ -295,7 +288,7 @@ func (s *server) quizInfo(w http.ResponseWriter, r *http.Request, host int64) {
 		}
 	}
 	reply(w, http.StatusOK, map[string]any{
-		"title": q.Title, "questions": len(q.Questions), "levels": levels,
+		"title": q.Title, "questions": len(q.Questions), "issues": library.Issues(q.Questions), "levels": levels,
 		"warmup": rules.WarmupEnabled, "time_limit": rules.TimeLimit,
 		"discussion": rules.DiscussionEnabled, "revote_scoring": rules.RevoteScoring,
 		"speed_bonus": rules.SpeedBonusMax,
@@ -312,6 +305,10 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request, host int64) 
 	q, err := s.quiz(r.Context(), host, ask.Quiz)
 	if err == nil {
 		if wrong := q.Check(); wrong != nil {
+			if issues := library.Issues(q.Questions); len(issues) > 0 || len(q.Questions) == 0 {
+				reply(w, http.StatusUnprocessableEntity, map[string]any{"error": "quiz_unfinished", "issues": issues})
+				return
+			}
 			err = broken{wrong}
 		}
 	}

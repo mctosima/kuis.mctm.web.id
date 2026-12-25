@@ -163,6 +163,9 @@ func saveQuestions(t *testing.T, lib library.Library, host, id int64) {
 	draft := settings.Question{Type: "multiple_choice", Text: "\tif x {\r\n\t}  ", Options: []string{"", "🤠"}}
 	edited := []settings.Question{before.Questions[1], draft, before.Questions[0]}
 	second := save(first, edited)
+	if list, err := lib.Quizzes(ctx, host); err != nil || list[0].ID != id || list[0].Questions != 3 || list[0].Unfinished != 1 {
+		t.Errorf("list with a draft: %+v, %v", list, err) // the draft has two issues, but is one question
+	}
 	after, _ := read()
 	if after.Title != before.Title || !reflect.DeepEqual(after.Settings, before.Settings) || len(after.Questions) != 3 {
 		t.Fatalf("after saving: %+v", after)
