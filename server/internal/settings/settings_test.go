@@ -2,7 +2,9 @@ package settings
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -50,8 +52,56 @@ func TestRejectsBadValues(t *testing.T) {
 	if _, err := Resolve(Values{"confidence.levels": json.RawMessage(huge)}); err == nil {
 		t.Error("points that do not fit in the database were accepted")
 	}
-	if CheckOverrides(Values{"leaderboard.size": json.RawMessage("5")}) == nil {
-		t.Error("a quiz-wide setting was accepted on a question")
+}
+
+func TestQuestionProblems(t *testing.T) {
+	good := Question{Type: "multiple_choice", Text: "Satu?", Options: []string{"a", "b"}, Correct: 2,
+		Settings: Values{"time_limit": json.RawMessage("null"), "points.multiplier": json.RawMessage("2")}}
+	if err := good.Check(); err != nil {
+		t.Errorf("a good question: %v", err)
+	}
+	missing := func(code string, option int) Problem { return Problem{Code: code, Option: option, Unfinished: true} }
+	for name, c := range map[string]struct {
+		change func(*Question)
+		want   []Problem
+	}{
+		"new": {func(q *Question) { *q = Question{Type: "multiple_choice"} },
+			[]Problem{missing("options_too_few", 0), missing("text_missing", 0), missing("correct_missing", 0)}},
+		"empty option":  {func(q *Question) { q.Options = []string{"a", " ", "c", ""} }, []Problem{missing("option_empty", 2), missing("option_empty", 4)}},
+		"unknown type":  {func(q *Question) { q.Type = "bluff" }, []Problem{{Code: "type_unknown"}}},
+		"seven options": {func(q *Question) { q.Options = strings.Split("abcdefg", "") }, []Problem{{Code: "options_too_many"}}},
+		"three for true or false": {func(q *Question) { q.Type, q.Options = "true_false", strings.Split("abc", "") },
+			[]Problem{{Code: "options_too_many"}}},
+		"correct too high": {func(q *Question) { q.Correct = 3 }, []Problem{{Code: "correct_invalid"}}},
+		"correct below 0":  {func(q *Question) { q.Correct = -1 }, []Problem{{Code: "correct_invalid"}}},
+		"settings": {func(q *Question) {
+			q.Settings = Values{"time_limit": json.RawMessage("4"), "leaderboard.size": json.RawMessage("5"), "nope": json.RawMessage("1")}
+		}, []Problem{{Code: "setting_invalid", Setting: "leaderboard.size"}, {Code: "setting_invalid", Setting: "time_limit"}}},
+		"many mistakes": {func(q *Question) {
+			q.Options = make([]string, 5000)
+			q.Settings = Values{}
+			for i := range 5000 {
+				q.Settings[fmt.Sprintf("%04d", i)+strings.Repeat("é", 5000)] = json.RawMessage("1")
+			}
+		}, append([]Problem{{Code: "options_too_many"}, missing("option_empty", 1), missing("option_empty", 2), missing("option_empty", 3),
+			missing("option_empty", 4), missing("option_empty", 5), missing("option_empty", 6)},
+			Problem{Code: "setting_invalid", Setting: "0000" + strings.Repeat("é", 56)})},
+	} {
+		q := good
+		c.change(&q)
+		got := q.Problems()
+		for i := range got {
+			if n := len(got[i].Error()); n == 0 || n > 300 {
+				t.Errorf("%s: the explanation of %s has %d bytes", name, got[i].Code, n)
+			}
+			got[i].detail = ""
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %+v, want %+v", name, got, c.want)
+		}
+		if q.Check() == nil {
+			t.Errorf("%s: can be played", name)
+		}
 	}
 }
 

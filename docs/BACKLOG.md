@@ -24,13 +24,13 @@ IDs are never reused.
 
 | ID | Item | Done when | Priority | Size | Status |
 |---|---|---|---|---|---|
-| K-045 | Release workflow | GitHub builds once, waits for Martin's approval, and deploys the static files to Cloudflare | P1 | M | Merged, switched off until K-040 |
-| K-046 | Server image | Each approved release has exactly one published image | P1 | M | Merged, switched off until K-040 |
-| K-047 | The VM fetches releases | It runs only the approved image, checks its health, goes back if it fails, stops the old server before starting the new one, and saves games to Supabase as `kuis_server` | P1 | M | Merged, not on the VM yet |
-| K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, releases are [turned on](06-technical.md#turning-releases-on), and Martin has played it from the tablet and real phones | P1 | M | In progress |
+| K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, and Martin has played it from the tablet and real phones | P1 | M | In progress: live since 2026-12-24, waiting for Martin to play it |
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready after K-040 |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |
-| K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview | P1 | L | Ready |
+| K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview. Split into K-074 to K-076 | P1 | L | In progress |
+| K-074 | Question editor, part 1: server | The owner of a quiz can read its questions and save edited ones, drafts included; a save from an outdated window is refused: [design](06-technical.md#editing-questions) | P1 | M | In review |
+| K-075 | Question editor, part 2: screen | A host can add, edit, reorder, delete, and save questions; problems show beside their question, a refused save loses no typing, and an unfinished quiz says what is missing before a game is opened. Removing the correct option must set `correct` to 0, or the save is refused or marks another option as correct | P1 | M | Waiting for K-074 |
+| K-076 | Question editor, part 3: live phone preview | The question being edited is shown as players will see it, while typing | P1 | S | Waiting for K-075 |
 | K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code | P1 | M | Ready |
 | K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Waiting for K-016 |
 | K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | Waiting for K-015 |
@@ -67,6 +67,8 @@ IDs are never reused.
 | K-050 | On a phone-sized screen, the columns of the points table on the teacher's start page touch each other | P3 | S | Ready |
 | K-051 | In the prototype test, a phone on the same Wi-Fi kept loading at first and connected later. The cause is unknown, and classroom Wi-Fi may block phones from reaching the laptop | P2 | S | Waiting for K-040. Check it again on the internet address |
 | K-052 | Login and join requests have no limit per IP address yet. Made-up sessions never reach the database, but a flood could still slow the server down, fill its log, and make it fetch Google's keys again and again. The limit must be loose, because a class shares one address: [security](06-technical.md#security) | P2 | S | Ready. Best before K-048 |
+| K-077 | At the end of a game every phone gets a recap with the full text of all questions. For a quiz near the [limits](09-configuration.md#not-host-settings) that is about 200 KB to 1 MB per phone, which may not arrive within the 5 seconds that the server allows per message. Shorten the question text in the recap (`recap` in `server/internal/game/view.go`) | P3 | S | Ready |
+| K-078 | Nothing limits how many quizzes are saved at once. In a test, 20 full-size saves at the same moment took 272 MB, more than the 256 MB of the server's container. Only an account that may host can do this. Limit how many are decoded at the same time | P2 | S | Ready. Do it before K-013 |
 
 ## Ideas, not approved
 

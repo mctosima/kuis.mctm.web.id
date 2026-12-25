@@ -19,7 +19,14 @@ import (
 // sampleID stands for the quiz file of the server. Everyone who may host can open and copy it.
 const sampleID = 0
 
-const maxQuizBody = 16 << 10
+const (
+	maxQuizBody = 16 << 10
+	// Room for a quiz that uses all of library.MaxContent in any language.
+	maxQuestionsBody = 5 << 19
+	// A full quiz has about 2,000 values. Small ones, such as empty options, take
+	// many times their size once they are decoded, so the bytes alone are no limit.
+	maxQuestionsValues = 10_000
+)
 
 // sample reads the file each time, so edits apply to the next game.
 func (s *server) sample() (game.Quiz, error) {
@@ -57,6 +64,10 @@ func refuse(w http.ResponseWriter, what string, err error) {
 		reply(w, http.StatusConflict, map[string]string{"error": "quiz_limit"})
 	case errors.Is(err, library.ErrTitle):
 		reply(w, http.StatusBadRequest, map[string]string{"error": "title_invalid"})
+	case errors.Is(err, library.ErrChanged):
+		reply(w, http.StatusConflict, map[string]string{"error": "quiz_changed"})
+	case errors.Is(err, library.ErrTooMany):
+		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "question_limit"})
 	case errors.As(err, &wrong):
 		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "quiz_invalid", "detail": wrong.Error()})
 	default:
@@ -75,6 +86,35 @@ func quizID(r *http.Request) (int64, error) {
 		return 0, library.ErrNotFound
 	}
 	return id, nil
+}
+
+var errTooManyValues = errors.New("the request has too many values")
+
+// valueLimit reads JSON and stops when it has more than left values, before they are decoded.
+type valueLimit struct {
+	io.Reader
+	left            int
+	quoted, escaped bool
+}
+
+func (l *valueLimit) Read(p []byte) (int, error) {
+	n, err := l.Reader.Read(p)
+	for _, c := range p[:n] {
+		switch {
+		case l.escaped:
+			l.escaped = false
+		case l.quoted && c == '\\':
+			l.escaped = true
+		case c == '"':
+			l.quoted = !l.quoted
+		case !l.quoted && (c == ',' || c == '[' || c == '{'): // one before every value, or more
+			l.left--
+		}
+	}
+	if l.left < 0 {
+		return 0, errTooManyValues
+	}
+	return n, err
 }
 
 // readBody accepts a missing body as an empty one.
@@ -147,6 +187,77 @@ func (s *server) renameQuiz(w http.ResponseWriter, r *http.Request, host int64) 
 		return
 	}
 	reply(w, http.StatusOK, map[string]string{"title": title})
+}
+
+// questions sends the correct answers, so it is only for the host who owns the quiz.
+func (s *server) questions(w http.ResponseWriter, r *http.Request, host int64) {
+	id, err := quizID(r)
+	var q game.Quiz
+	if err == nil {
+		q, err = s.quizzes.Quiz(r.Context(), host, id)
+	}
+	var revision string
+	if err == nil {
+		revision, err = library.Revision(q.Questions)
+	}
+	if err != nil {
+		refuse(w, "read questions", err)
+		return
+	}
+	issues, _, err := library.CheckQuestions(q.Questions)
+	if err != nil {
+		issues = []library.Issue{} // too many; saving says so
+	}
+	if q.Questions == nil {
+		q.Questions = []settings.Question{} // not null
+	}
+	reply(w, http.StatusOK, map[string]any{
+		"title": q.Title, "revision": revision, "questions": q.Questions, "issues": issues,
+		"limits": library.MaxContent, "types": settings.Types,
+	})
+}
+
+// saveQuestions replaces all questions of a quiz. Unfinished ones are saved too, and
+// listed in the answer.
+func (s *server) saveQuestions(w http.ResponseWriter, r *http.Request, host int64) {
+	var ask struct {
+		Revision  string               `json:"revision"`
+		Questions *[]settings.Question `json:"questions"` // a missing list must not empty the quiz
+	}
+	body := json.NewDecoder(&valueLimit{Reader: http.MaxBytesReader(w, r.Body, maxQuestionsBody), left: maxQuestionsValues})
+	body.DisallowUnknownFields() // better refused than lost
+	err := body.Decode(&ask)
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) || errors.Is(err, errTooManyValues) {
+		// A browser that is cut off while it still sends reports a lost connection instead of this answer.
+		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 4*maxQuestionsBody))
+		reply(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "quiz_too_large"})
+		return
+	}
+	if err != nil || ask.Questions == nil {
+		reply(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+		return
+	}
+	id, err := quizID(r)
+	var issues []library.Issue
+	ok := true
+	if err == nil {
+		library.CleanQuestions(*ask.Questions)
+		issues, ok, err = library.CheckQuestions(*ask.Questions)
+	}
+	if err == nil && !ok {
+		reply(w, http.StatusUnprocessableEntity, map[string]any{"error": "questions_invalid", "issues": issues})
+		return
+	}
+	var revision string
+	if err == nil {
+		revision, err = s.quizzes.SaveQuestions(r.Context(), host, id, ask.Revision, *ask.Questions)
+	}
+	if err != nil {
+		refuse(w, "save questions", err)
+		return
+	}
+	reply(w, http.StatusOK, map[string]any{"revision": revision, "issues": issues})
 }
 
 func (s *server) deleteQuiz(w http.ResponseWriter, r *http.Request, host int64) {

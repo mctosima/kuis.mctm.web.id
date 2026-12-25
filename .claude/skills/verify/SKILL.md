@@ -7,6 +7,8 @@ description: Membuktikan perubahan di Khuizzz benar-benar jalan sebelum Martin m
 
 Martin tidak seharusnya menjadi penguji pertama. Tes yang hijau saja belum cukup: jalankan aplikasinya dan lihat hasilnya.
 
+Dikerjakan oleh subagen, bukan sesi utama. Sesi utama memeriksa laporannya dan menyampaikannya ke Martin.
+
 ## 1. Sesuaikan dengan perubahannya
 
 | Yang berubah | Yang dilakukan |

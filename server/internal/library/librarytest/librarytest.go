@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
+	"sync"
 	"testing"
 
 	"kuis/internal/game"
@@ -70,11 +72,20 @@ func Run(t *testing.T, lib library.Library, host, other int64) {
 		t.Errorf("empty quiz: %+v, %v", q, err)
 	}
 
+	saveQuestions(t, lib, host, id)
+
 	// Another host cannot see, change, or delete it.
 	_, readErr := lib.Quiz(ctx, other, id)
+	saveAs := func(host, id int64) error {
+		current, err := library.Revision(got.Questions)
+		must(err)
+		_, err = lib.SaveQuestions(ctx, host, id, current, nil)
+		return err
+	}
 	for what, err := range map[string]error{
 		"read": readErr, "rename": lib.RenameQuiz(ctx, other, id, "Dicuri"), "delete": lib.DeleteQuiz(ctx, other, id),
 		"rename unknown": lib.RenameQuiz(ctx, host, 1<<60, "x"), "delete unknown": lib.DeleteQuiz(ctx, host, 1<<60),
+		"save": saveAs(other, id), "save unknown": saveAs(host, 1<<60), "save the sample": saveAs(host, 0),
 	} {
 		if !errors.Is(err, library.ErrNotFound) {
 			t.Errorf("%s: %v, want ErrNotFound", what, err)
@@ -84,6 +95,10 @@ func Run(t *testing.T, lib library.Library, host, other int64) {
 		t.Errorf("another host sees %q", got)
 	}
 
+	if q, err := lib.Quiz(ctx, host, id); err != nil || len(q.Questions) != 2 {
+		t.Errorf("another host changed the quiz: %+v, %v", q, err)
+	}
+
 	must(lib.RenameQuiz(ctx, host, empty, "Baru"))
 	if got := titles(host); !reflect.DeepEqual(got, []string{"Dua soal", "Baru"}) {
 		t.Errorf("after renaming: %q", got)
@@ -91,6 +106,9 @@ func Run(t *testing.T, lib library.Library, host, other int64) {
 	must(lib.DeleteQuiz(ctx, host, id))
 	if _, err := lib.Quiz(ctx, host, id); !errors.Is(err, library.ErrNotFound) {
 		t.Errorf("read a deleted quiz: %v", err)
+	}
+	if err := saveAs(host, id); !errors.Is(err, library.ErrNotFound) {
+		t.Errorf("save a deleted quiz: %v", err)
 	}
 
 	for range library.MaxQuizzes - 1 {
@@ -110,5 +128,100 @@ func Run(t *testing.T, lib library.Library, host, other int64) {
 	must(lib.DeleteQuiz(ctx, other, otherID))
 	for _, e := range entries {
 		must(lib.DeleteQuiz(ctx, host, e.ID))
+	}
+}
+
+// saveQuestions needs a quiz with two questions, and leaves it as it was.
+func saveQuestions(t *testing.T, lib library.Library, host, id int64) {
+	ctx := t.Context()
+	read := func() (game.Quiz, string) {
+		t.Helper()
+		q, err := lib.Quiz(ctx, host, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		revision, err := library.Revision(q.Questions)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return q, revision
+	}
+	save := func(from string, questions []settings.Question) string {
+		t.Helper()
+		revision, err := lib.SaveQuestions(ctx, host, id, from, questions)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, now := read(); now != revision {
+			t.Errorf("save returned revision %s, but reading gives %s", revision, now)
+		}
+		return revision
+	}
+	before, first := read()
+
+	// Turned around, with a draft in between. What is not edited stays the same.
+	draft := settings.Question{Type: "multiple_choice", Text: "\tif x {\r\n\t}  ", Options: []string{"", "🤠"}}
+	edited := []settings.Question{before.Questions[1], draft, before.Questions[0]}
+	second := save(first, edited)
+	after, _ := read()
+	if after.Title != before.Title || !reflect.DeepEqual(after.Settings, before.Settings) || len(after.Questions) != 3 {
+		t.Fatalf("after saving: %+v", after)
+	}
+	for i, want := range edited {
+		got, _ := json.Marshal(after.Questions[i])
+		if want, _ := json.Marshal(want); string(got) != string(want) {
+			t.Errorf("question %d: %s, want %s", i+1, got, want)
+		}
+	}
+
+	// A window that still shows the old questions cannot replace the new ones.
+	for _, stale := range []string{first, "", "made up"} {
+		if _, err := lib.SaveQuestions(ctx, host, id, stale, edited[:1]); !errors.Is(err, library.ErrChanged) {
+			t.Errorf("save from revision %q: %v, want ErrChanged", stale, err)
+		}
+	}
+	if _, now := read(); now != second {
+		t.Error("a refused save changed the questions")
+	}
+	// But the same save again is fine: the answer to the first one may have been lost.
+	if again := save(first, edited); again != second {
+		t.Errorf("the same questions got another revision: %s, want %s", again, second)
+	}
+	// The title is separate.
+	if err := lib.RenameQuiz(ctx, host, id, "Sementara"); err != nil {
+		t.Fatal(err)
+	}
+	none := save(second, nil)
+	if err := lib.RenameQuiz(ctx, host, id, before.Title); err != nil {
+		t.Fatal(err)
+	}
+	if q, _ := read(); len(q.Questions) != 0 {
+		t.Errorf("%d questions left", len(q.Questions))
+	}
+
+	// Of several windows that save at the same moment, one wins and the others are told.
+	var wg sync.WaitGroup
+	won := make(chan int, 6)
+	for n := range cap(won) {
+		wg.Go(func() {
+			_, err := lib.SaveQuestions(ctx, host, id, none, slices.Repeat(before.Questions[:1], n+1))
+			if err == nil {
+				won <- n + 1
+			} else if !errors.Is(err, library.ErrChanged) {
+				t.Errorf("saving at the same moment: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	close(won)
+	q, now := read()
+	if len(won) != 1 {
+		t.Fatalf("%d windows saved, want 1", len(won))
+	}
+	if n := <-won; len(q.Questions) != n {
+		t.Errorf("%d questions stored, want the %d of the winner", len(q.Questions), n)
+	}
+	if save(now, before.Questions) != first {
+		t.Error("the old questions got a new revision")
 	}
 }

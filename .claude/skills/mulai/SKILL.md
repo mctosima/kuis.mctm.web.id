@@ -37,5 +37,6 @@ Paling banyak sekitar 10 baris, bahasa awam:
 2. **Yang sedang berjalan:** cabang dan langkah berikutnya.
 3. **Saran berikutnya** dari backlog, sebagai pilihan ganda.
 
-Pekerjaan yang sudah jelas dari pesan Martin langsung dilanjutkan tanpa bertanya lagi.
+Pekerjaan yang sudah jelas dari pesan Martin langsung dilanjutkan tanpa bertanya lagi, dengan menugaskannya ke subagen. Sesi utama hanya
+mengatur jalannya: `docs/10-development.md`, bagian "Who does the work".
 Jangan melanjutkan cabang yang mungkin masih dikerjakan di perangkat lain (commit terakhirnya baru saja) tanpa bertanya.

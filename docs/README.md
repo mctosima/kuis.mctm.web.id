@@ -2,7 +2,7 @@
 
 A live classroom quiz that measures understanding, not speed.
 
-**Status (2026-12-24):** Martin tested and approved the phase 1 prototype. Phase 2, quizzes and accounts, has started: games can be saved in the database, and teachers log in and have their own quizzes. Nothing is deployed yet; two empty R2 buckets are ready.
+**Status (2026-12-24):** Martin tested and approved the phase 1 prototype. Phase 2, quizzes and accounts, has started: games can be saved in the database, and teachers log in and have their own quizzes. The first private release is live since 2026-12-24, where only the admin can host; Martin still has to play it on the tablet and real phones. Two empty R2 buckets are ready.
 
 **Language rule:** docs, code, identifiers, and commits are in English. Everything the user sees in the app is in Indonesian. The exact Indonesian labels are in [02-screens.md](02-screens.md#indonesian-ui-labels).
 
@@ -14,7 +14,7 @@ players who **understand**, not the fastest ones, and tells the teacher what the
 | Topic | Decision |
 |---|---|
 | Product name | **Khuizzz**, with the tagline "The smartest draw in the West." |
-| Address | `kuis.mctm.web.id` (proposed) |
+| Address | `kuis.mctm.web.id` |
 | Primary users | Teachers, lecturers, trainers, and instructors from many backgrounds |
 | Hosts | Google login, then approved by the admin (Martin) |
 | Players | Game code and nickname; login is optional and saves their history |
@@ -56,7 +56,7 @@ players who **understand**, not the fastest ones, and tells the teacher what the
 - Hosts log in with Google through the existing mctm.web.id setup. The admin is one account, set in `ADMIN_EMAIL`.
 - The database is Supabase Postgres instead of SQLite, with automatic migrations: [06-technical.md](06-technical.md#database).
 - The first private release comes right after login instead of at the end: [07-phases.md](07-phases.md).
-- Deployment is automatic after Martin approves each release; the code is ready but switched off: [06-technical.md](06-technical.md#deployment).
+- Deployment is automatic after Martin approves each release, and on since the first one that day: [06-technical.md](06-technical.md#deployment).
 - The ID number is called "Nomor ID" in the app instead of NIM, with a hint the host can change: [04-reports.md](04-reports.md#id-number).
 - Betting with a balance and power-ups are planned, both optional and off by default: [01-gameplay.md](01-gameplay.md#betting-with-a-balance).
 - Development rules, a backlog, and a changelog are in place. Khuizzz must stay adjustable: see [10-development.md](10-development.md).

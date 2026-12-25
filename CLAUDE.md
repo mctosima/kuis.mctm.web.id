@@ -6,16 +6,16 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 ## Status (2026-12-24)
 
 - **Phase 1, the prototype, is done:** Martin tested and approved it on 2026-12-24. See [docs/07-phases.md](docs/07-phases.md)
-  for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Nothing is deployed. Two empty, private R2 buckets exist:
+  for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Live at `kuis.mctm.web.id` since 2026-12-24; only the admin can host. Two empty, private R2 buckets exist:
   `kuis-media` and `kuis-backup`.
-- Phase 2, quizzes and accounts, has started: games are saved in the database (K-010) and continue after a restart (K-011), and teachers log in with Google (K-012), tried with real accounts, and have their own quizzes (K-014, still without a question editor). Next: the first private release (K-040). All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
+- Phase 2, quizzes and accounts, has started: games are saved in the database (K-010) and continue after a restart (K-011), and teachers log in with Google (K-012), tried with real accounts, and have their own quizzes (K-014, still without a question editor). The first private release (K-040) is live, but Martin has not played it on the tablet and real phones yet. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ## Code
 
 - `server/`: Go. `internal/settings` (`defaults.json`, validation), `internal/game` (state machine, scoring, views, `record.go`: what is saved, `restore.go`: continuing after a restart),
   `internal/login` (Google login, sessions), `internal/library` ("Kuis saya"), `internal/store` (Postgres queue, accounts, and quizzes; used only when `KUIS_DB_URL` is set), `main.go`, `account.go`, `quizzes.go`, `socket.go`.
 - `supabase/`: database migrations, applied automatically after a merge and Martin's approval.
-- `deploy/`, `.github/workflows/release.yml`: automatic releases after Martin's approval. Switched off until K-040. Test: `deploy/test.sh` (needs Docker).
+- `deploy/`, `.github/workflows/release.yml`: automatic releases after Martin's approval, on since 2026-12-24. Test: `deploy/test.sh` (needs Docker).
 - `web/`: React. `src/player`, `src/host`, `src/strings.ts` (all UI text), `src/useGame.ts` (connection).
 - Run: double-click `start.command`, or `npm run build` in `web/`, then `go run .` in `server/`. Teacher page: `http://localhost:3109/host`.
 - Test: `go test ./...` in `server/` (database tests are skipped without `TEST_DB_URL`; GitHub always runs them); `npm run build` in `web/` also type-checks.
@@ -40,6 +40,9 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
   text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass.
 - **In the cloud** (Claude project or web), Martin presses **Create PR** instead of running a `!` command, and `CLAUDE.local.md` is not available:
   [differences](docs/10-development.md#working-in-the-cloud).
+- **Subagents do all actual work:** reading code, building, testing, reviewing, watching releases. The main session only splits and briefs the work,
+  checks reports, asks Martin, and gives him the PR and merge commands. Subagents commit locally but never push, open or merge a PR, and two never edit
+  the same working folder at the same time: [who does the work](docs/10-development.md#who-does-the-work).
 - **Models:** the main session uses Opus at `high` effort. Give routine subagent work to `helper` or `Explore` (Sonnet, `high`). Subagents for design,
   game rules, scoring, security, or reviews keep the main session's model.
 - **Never publish online artifacts** (claude.ai pages, docs, or designs). On the Mac, show mockups and pages on `localhost`. In the cloud, show
@@ -59,7 +62,8 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 
 - Docs, code, identifiers, and commits in English. App text in Indonesian. Talk to Martin in Indonesian.
 - Never hard-code gameplay rules. Read them from the resolved settings: [docs/09-configuration.md](docs/09-configuration.md).
-- The server decides time, score, and state. Never send the correct answer to any client before the reveal (not even when the question closes, because a discussion may follow).
+- The server decides time, score, and state. In a live game, never send the correct answer to any client, phone or laptop, before the reveal (not even when the question closes, because a discussion may follow).
+  The only place that may send it otherwise is the question editor, and only to the logged-in owner of the quiz.
 - Front end is static files only, with no Worker script, to stay in the Cloudflare free tier.
 - Back end is one Go container on Kiri with Supabase Postgres. Only the server connects to it, all tables go in the schema `kuis`, and every
   change is a migration: [docs/06-technical.md](docs/06-technical.md#database). Deployment notes are in `CLAUDE.local.md`.

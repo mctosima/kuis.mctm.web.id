@@ -27,6 +27,21 @@ Approved by Martin on 2026-12-24. They apply to everyone who changes this repo, 
 **One topic per working session.** When a discussion with an AI agent drifts to another topic, the agent suggests a new session, records
 decisions in `docs/`, and writes an opening message for it (`/handover`).
 
+## Who does the work
+
+Martin's rule since 2026-12-25: subagents do all actual work, and the main session only controls progress.
+
+| Who | Does |
+|---|---|
+| Main session | Splits the work and briefs each subagent, checks the reports, asks Martin for decisions, gives him the PR command and, separately after the checks pass, the merge command |
+| Subagents | Read code, build, test, review, and watch releases. They commit locally, but never push, open a PR, or merge |
+| Martin | Decides, opens and merges PRs, and approves releases |
+
+- **Two subagents never edit the same working folder at the same time.** They take turns, or each gets its own git worktree.
+- A brief names the goal, the backlog item, the files to read first, and what is out of scope. A report says what was tried and what was not.
+- The reviewer is never the subagent that wrote the code.
+- **Models:** routine work goes to `helper` or `Explore`. Design, game rules, scoring, security, and reviews keep the main session's model.
+
 ## Code review
 
 Martin's rule since 2026-12-24: no code is merged without a completed review. Changes to docs only can skip it.

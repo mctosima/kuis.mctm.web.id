@@ -3,14 +3,19 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"kuis/internal/game"
 	"kuis/internal/library"
+	"kuis/internal/settings"
 )
 
 // send checks the answer and returns the id in it, if any.
@@ -58,6 +63,8 @@ func TestHostManagesOwnQuizzes(t *testing.T) {
 	// Everyone shares the sample, so nobody can change it.
 	b.send("PATCH", "/api/quizzes/0", ask{"title": "x"}, 404, "quiz_not_found")
 	b.send("DELETE", "/api/quizzes/0", nil, 404, "quiz_not_found")
+	b.send("GET", "/api/quizzes/0/questions", nil, 404, "quiz_not_found")
+	b.send("PUT", "/api/quizzes/0/questions", ask{"questions": []ask{}}, 404, "quiz_not_found")
 }
 
 func TestQuizzesNeedTheirHost(t *testing.T) {
@@ -69,6 +76,7 @@ func TestQuizzesNeedTheirHost(t *testing.T) {
 	one := fmt.Sprint("/api/quizzes/", id)
 	for _, c := range []struct{ method, path string }{
 		{"GET", "/api/quizzes"}, {"POST", "/api/quizzes"}, {"GET", one}, {"PATCH", one}, {"DELETE", one},
+		{"GET", one + "/questions"}, {"PUT", one + "/questions"},
 	} {
 		player.send(c.method, c.path, ask{"title": "x"}, 403, "not_host")
 		nobody.send(c.method, c.path, ask{"title": "x"}, 401, "login_required")
@@ -83,6 +91,15 @@ func TestQuizzesNeedTheirHost(t *testing.T) {
 	if _, err := s.quiz(t.Context(), 2, mine); err != library.ErrNotFound {
 		t.Errorf("host 2 reads the quiz of host 1: %v", err)
 	}
+	for method, handle := range map[string]hostHandler{"GET": s.questions, "PUT": s.saveQuestions} {
+		for host, want := range map[int64]int{1: 200, 2: 404} {
+			w, r := httptest.NewRecorder(), httptest.NewRequest(method, "/", strings.NewReader(`{"questions":[]}`))
+			r.SetPathValue("id", fmt.Sprint(mine))
+			if handle(w, r, host); w.Code != want {
+				t.Errorf("host %d, %s: %d %s", host, method, w.Code, w.Body)
+			}
+		}
+	}
 }
 
 func TestOtherSitesCannotChangeQuizzes(t *testing.T) {
@@ -90,7 +107,11 @@ func TestOtherSitesCannotChangeQuizzes(t *testing.T) {
 	b := newTeacher(t, srv)
 	b.logIn(google, "admin@example.com")
 	path := fmt.Sprint("/api/quizzes/", b.send("POST", "/api/quizzes", ask{"title": "Ada"}, 201, "id"))
-	for _, method := range []string{"PATCH", "DELETE"} {
+	for _, method := range []string{"PATCH", "DELETE", "PUT"} {
+		path := path
+		if method == "PUT" {
+			path += "/questions"
+		}
 		for origin, want := range map[string]bool{"https://evil.example": false, testSite: true} {
 			req, _ := http.NewRequest("OPTIONS", srv.URL+path, nil)
 			req.Header.Set("Origin", origin)
@@ -132,4 +153,136 @@ func TestBrokenSample(t *testing.T) {
 	b.send("GET", "/api/quizzes", nil, 200, `"title":"Ada"`)
 	b.send("POST", "/api/games", ask{"quiz": 0}, 422, "quiz_invalid")
 	b.send("POST", "/api/quizzes", ask{"title": "x", "from": 0}, 422, "quiz_invalid")
+}
+
+func TestValueLimit(t *testing.T) {
+	for text, values := range map[string]int{
+		`{"a":[1,2,3]}`: 4, `["a,[{\",,","b\\",[[]]]`: 5, `"a"`: 0, `[{},{},{}]`: 6,
+	} {
+		for left, fits := range map[int]bool{values: true, values - 1: false} {
+			for name, r := range map[string]io.Reader{"at once": strings.NewReader(text), "in pieces": iotest.OneByteReader(strings.NewReader(text))} {
+				if left < 0 {
+					continue
+				}
+				got, err := io.ReadAll(&valueLimit{Reader: r, left: left})
+				if fits && (err != nil || string(got) != text) || !fits && err != errTooManyValues {
+					t.Errorf("%s with a limit of %d, %s: %q, %v", text, left, name, got, err)
+				}
+			}
+		}
+	}
+}
+
+// Otherwise a browser would say that the connection was lost instead of what is wrong.
+func TestTooLargeIsReadToTheEnd(t *testing.T) {
+	s := &server{quizzes: library.NewMemory()}
+	for name, text := range map[string]string{
+		"bytes": `{"revision":"` + strings.Repeat("x", 2*maxQuestionsBody) + `"}`, "values": `{"questions":[` + strings.Repeat("{},", maxQuestionsValues*10) + `{}]}`,
+	} {
+		body := strings.NewReader(text)
+		w, r := httptest.NewRecorder(), httptest.NewRequest("PUT", "/", body)
+		if s.saveQuestions(w, r, 1); w.Code != 413 || body.Len() != 0 {
+			t.Errorf("%s: %d with %d bytes not read", name, w.Code, body.Len())
+		}
+	}
+}
+
+func TestHostEditsQuestions(t *testing.T) {
+	srv, google := loginServer(t)
+	b := newTeacher(t, srv)
+	b.logIn(google, "admin@example.com")
+	quiz := b.send("POST", "/api/quizzes", ask{"title": "Baru"}, 201, "id")
+	path := fmt.Sprintf("/api/quizzes/%d/questions", quiz)
+	type page struct {
+		Revision  string
+		Questions []ask
+	}
+	read := func(path string) (p page) {
+		t.Helper()
+		_, text, _ := b.do("GET", path, nil)
+		if err := json.Unmarshal([]byte(text), &p); err != nil || p.Revision == "" {
+			t.Fatalf("%s: %v", text, err)
+		}
+		return p
+	}
+	b.send("GET", path, nil, 200, `"questions":[]`)
+	b.send("GET", path, nil, 200, `"multiple_choice":{"min":2,"max":6}`)
+	b.send("GET", path, nil, 200, fmt.Sprintf(`"limits":{"questions":%d,`, library.MaxContent.Questions))
+
+	// A draft is saved, but a game waits until it is finished.
+	empty := read(path).Revision
+	draft := ask{"type": "multiple_choice", "text": "Ibu kota?", "options": []string{"Jakarta", ""}}
+	b.send("PUT", path, ask{"revision": empty, "questions": []ask{draft}}, 200,
+		`"issues":[{"question":1,"code":"option_empty","option":2},{"question":1,"code":"correct_missing"}]`)
+	b.send("GET", path, nil, 200, `"code":"correct_missing"`)
+	b.send("POST", "/api/games", ask{"quiz": quiz}, 422, "quiz_invalid")
+	now := read(path).Revision
+	b.send("PUT", path, ask{"revision": empty, "questions": []ask{}}, 409, "quiz_changed")
+	draft["options"], draft["correct"], draft["settings"] = []string{"Jakarta", "Bandung"}, 1, ask{"time_limit": nil}
+	b.send("PUT", path, ask{"revision": now, "questions": []ask{draft}}, 200, `"issues":[]`)
+	b.send("POST", "/api/games", ask{"quiz": quiz}, 201, "code")
+
+	// Nothing is saved when one question can never be right, or the request is not whole.
+	now = read(path).Revision
+	b.send("PUT", path, ask{"revision": now, "questions": []ask{draft, {"type": "essay", "correct": 0}}}, 422, `"error":"questions_invalid","issues":[{"question":2,"code":"type_unknown"}`)
+	tooMany := make([]ask, library.MaxContent.Questions+1)
+	b.send("PUT", path, ask{"revision": now, "questions": tooMany}, 422, "question_limit")
+	b.send("PUT", path, ask{"revision": now}, 400, "bad_request")
+	b.send("PUT", path, nil, 400, "bad_request")
+	b.send("PUT", path, ask{"revision": now, "questions": []ask{{"type": "true_false", "image": "x"}}}, 400, "bad_request")
+	b.send("PUT", path, ask{"revision": now, "questions": []ask{{"text": strings.Repeat("x", maxQuestionsBody)}}}, 413, "quiz_too_large")
+	b.send("PUT", "/api/quizzes/999/questions", ask{"questions": []ask{}}, 404, "quiz_not_found")
+	if got := read(path); got.Revision != now || len(got.Questions) != 1 {
+		t.Errorf("a refused save changed the quiz: %+v", got)
+	}
+
+	// Whatever a browser sends, the answer stays short.
+	keys := func(n, size int) ask {
+		m := ask{}
+		for i := range n {
+			m[fmt.Sprint(i, strings.Repeat("k", size))] = 1
+		}
+		return m
+	}
+	worst := ask{"type": "multiple_choice", "options": make([]string, 60), "correct": 99, "settings": keys(20, 200),
+		"text": strings.Repeat(" ", library.MaxContent.Text+1), "explanation": strings.Repeat(" ", library.MaxContent.Explanation+1)}
+	for name, c := range map[string]struct {
+		questions []ask
+		status    int
+		part      string
+	}{
+		"seven options":    {[]ask{{"type": "multiple_choice", "options": make([]string, 7)}}, 422, "options_too_many"},
+		"5000 options":     {[]ask{{"type": "multiple_choice", "options": make([]string, 5000)}}, 422, "options_too_many"},
+		"5000 long ones":   {[]ask{{"type": "multiple_choice", "options": slices.Repeat([]string{strings.Repeat("x", library.MaxContent.Option+1)}, 5000)}}, 422, "option_too_long"},
+		"a million":        {[]ask{{"type": "multiple_choice", "options": make([]int, 1_000_000)}}, 413, "quiz_too_large"},
+		"5000 settings":    {[]ask{{"type": "true_false", "settings": keys(5000, 100)}}, 422, "setting_invalid"},
+		"too many of them": {[]ask{{"type": "true_false", "settings": keys(20_000, 1)}}, 413, "quiz_too_large"},
+		"long key":         {[]ask{{"type": "true_false", "settings": keys(1, 2_000_000)}}, 422, "setting_invalid"},
+		"long value":       {[]ask{{"type": "true_false", "settings": ask{"time_limit": strings.Repeat("9", 2_000_000)}}}, 422, "setting_invalid"},
+		"long type":        {[]ask{{"type": strings.Repeat("x", 2_000_000)}}, 422, "type_unknown"},
+		"nested":           {[]ask{{"type": "true_false", "settings": ask{"time_limit": make([][]int, 20_000)}}}, 413, "quiz_too_large"},
+		"all of it":        {slices.Repeat([]ask{worst}, library.MaxContent.Questions), 422, "options_too_many"},
+	} {
+		status, text, _ := b.do("PUT", path, ask{"revision": now, "questions": c.questions})
+		if status != c.status || !strings.Contains(text, c.part) || len(text) > 1500*len(c.questions) {
+			t.Errorf("%s: %d with %d bytes, %.200s", name, status, len(text), text)
+		}
+	}
+
+	// The largest quiz fits, in the script that needs the most bytes.
+	limits, long := library.MaxContent, func(n int) string { return strings.Repeat("🤠", n) }
+	size := settings.Types["multiple_choice"].Max
+	big := ask{"type": "multiple_choice", "text": long(limits.Text), "correct": 1, "explanation": long(limits.Explanation),
+		"options": slices.Repeat([]string{long(limits.Option)}, size), "settings": ask{"time_limit": 40, "points.correct": 1, "points.wrong": 0, "points.multiplier": 2,
+			"speed_bonus.max": 9, "confidence.enabled": false, "discussion.enabled": true, "discussion.duration": nil, "reveal.correct_answer": "at_end"}}
+	b.send("PUT", path, ask{"revision": now, "questions": slices.Repeat([]ask{big}, limits.Questions)}, 200, `"issues":[]`)
+
+	// Sent back as they were read, the questions of a copied quiz stay the same.
+	copied := fmt.Sprintf("/api/quizzes/%d/questions", b.send("POST", "/api/quizzes", ask{"title": "Salinan", "from": 0}, 201, "id"))
+	_, before, _ := b.do("GET", copied, nil)
+	p := read(copied)
+	b.send("PUT", copied, ask{"revision": p.Revision, "questions": p.Questions}, 200, p.Revision)
+	if _, after, _ := b.do("GET", copied, nil); after != before || !strings.Contains(after, `"settings":{"time_limit":20}`) {
+		t.Errorf("before %s\nafter  %s", before, after)
+	}
 }

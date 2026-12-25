@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"kuis/internal/game"
+	"kuis/internal/settings"
 )
 
 // Memory keeps quizzes until the server stops, for development without a database.
@@ -67,6 +68,28 @@ func (m *Memory) RenameQuiz(_ context.Context, host, id int64, title string) err
 	}
 	m.hosts[host][i].Title = title
 	return nil
+}
+
+func (m *Memory) SaveQuestions(_ context.Context, host, id int64, revision string, questions []settings.Question) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i, err := m.find(host, id)
+	if err != nil {
+		return "", err
+	}
+	stored, err := Revision(m.hosts[host][i].Questions)
+	if err != nil {
+		return "", err
+	}
+	sent, err := Revision(questions)
+	if err != nil {
+		return "", err
+	}
+	if err := MaySave(stored, revision, sent); err != nil {
+		return "", err
+	}
+	m.hosts[host][i].Questions = questions
+	return sent, nil
 }
 
 func (m *Memory) DeleteQuiz(_ context.Context, host, id int64) error {
