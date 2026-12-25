@@ -5,9 +5,9 @@ import { type Lazy, lazy } from './lazy.ts';
 import { hasMath, parse } from './parse.ts';
 
 export const math = lazy(async () => {
-  const { render, fonts } = await import('./katex.ts');
+  const { fonts, render, renderCompact } = await import('./katex.ts');
   await fonts();
-  return render;
+  return { render, renderCompact };
 });
 
 const shiki = lazy(() => import('./code.ts'));

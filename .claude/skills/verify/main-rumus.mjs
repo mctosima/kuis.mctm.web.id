@@ -287,6 +287,14 @@ try {
   await shot(e, 'editor-peringatan');
   await e.locator('#q-text').fill('Berapa $\\frac{1}{2}$?');
   await e.getByText('Rumus ini tidak bisa ditampilkan').waitFor({ state: 'detached' }); ok(true, 'the note goes when the formula is right');
+  // Daftar soal: rumus yang hanya ada dalam bentuk besar tetap tampil, sebaris dengan teksnya.
+  await e.locator('#q-text').fill('Dari $$x + y = 5 \\tag{1}$$ dan $$\\begin{align}a &= b\\end{align}$$ hitung');
+  const line = e.locator('ol .line-clamp-2').first();
+  await line.locator('.katex-tag').nth(1).waitFor();
+  ok(await line.evaluate((l) => !l.innerText.includes('$$') && !l.querySelector('.katex-display') && [...l.querySelectorAll('.katex-tag')].every((t) => t.getBoundingClientRect().left > t.previousElementSibling.getBoundingClientRect().right)), 'the list shows numbered equations on the line');
+  // Nomor dari align dihitung CSS untuk seluruh halaman, jadi daftar di depannya tidak boleh ikut menghitung untuk pratinjau.
+  ok(await line.evaluate((l) => getComputedStyle(l).counterReset.includes('katexEqnNo')), 'and counts its numbers apart from the preview');
+  await shot(e, 'editor-daftar-nomor');
   await e.getByText('Cara menulis rumus dan kode').click();
   await e.locator('details .katex').first().waitFor(); await e.locator('details code span[style]').first().waitFor();
   await shot(e, 'editor-petunjuk');

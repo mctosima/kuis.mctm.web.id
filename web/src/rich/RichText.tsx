@@ -7,7 +7,7 @@ import { hasMath, type Part, parse, width } from './parse.ts';
 /** A text of a teacher, with its formulas and code. compact: in a list, where everything stays on the line. Only phrasing elements, so it fits in a heading or a button. */
 export const RichText = memo(function RichText({ text, compact }: { text: string; compact?: boolean }) {
   const parts = useMemo(() => parse(text), [text]);
-  const render = useLazy(hasMath(parts) ? math : null);
+  const loaded = useLazy(hasMath(parts) ? math : null);
   return parts.map((part, i) => {
     if (part.kind === 'text') {
       const glued = isShort(parts[i - 1]) ? closing(part.text) : '';
@@ -17,7 +17,7 @@ export const RichText = memo(function RichText({ text, compact }: { text: string
     const next = parts[i + 1];
     // A fraction is small in a sentence, but an answer that is only a formula has room for a large one.
     const tex = parts.length === 1 && !compact ? `\\displaystyle ${part.tex}` : part.tex;
-    const formula = <Formula part={part} html={render?.(tex, part.display && !compact) ?? null} block={part.display && !compact} />;
+    const formula = <Formula part={part} html={(compact ? loaded?.renderCompact : loaded?.render)?.(tex, part.display) ?? null} block={part.display && !compact} />;
     // "$x$?" must not leave the question mark alone on the next line.
     const tail = isShort(part) && next?.kind === 'text' ? closing(next.text) : '';
     return tail ? (

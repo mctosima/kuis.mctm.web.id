@@ -164,6 +164,14 @@ button {
   display: inline-block;
   margin-left: 1em;
 }
+/* The same in a list, where the formula stays on the line. */
+.rich-math:not(.block) .katex-tag {
+  margin-left: 1em;
+}
+/* KaTeX counts the numbers of align through the whole page. The list counts for itself, or the phone preview beside it would start at 2. */
+.rich-list {
+  counter-reset: katexEqnNo mmlEqnNo;
+}
 /* Whatever a formula draws, a tap goes to what is behind it. */
 .rich-math .katex {
   pointer-events: none;

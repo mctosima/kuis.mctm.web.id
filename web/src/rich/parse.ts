@@ -1,7 +1,7 @@
 // Math and code in the text of questions, options, and explanations: docs/03-quizzes-and-questions.md#math-and-code.
 // Pure, so the editor, the screens of a game, and later the import of pasted questions all read a text the same way.
 
-import { language } from './languages.ts';
+import { isLanguage } from './languages.ts';
 
 export type Part =
   | { kind: 'text'; text: string }
@@ -13,16 +13,31 @@ export type Part =
 
 /** Fences first: ```lang, a line break, and the code up to the next fence that is at least as long. */
 const FENCE = /(`{3,})([^`\n]*)\n([\s\S]*?)\1`*/y;
-/** Only one word can be a language. Anything else behind the opening fence is code that starts there, such as "```int x = 5;" or "```c = 5". */
-const LANG = /^[a-z][\w.#-]*$/i;
 const TICKS = /`+/y;
+const MATH_WORD = String.raw`(?:(?:arc)?(?:sin|cos|tan|sec|csc|cot)h?|log|ln|exp|lim|mod|max|min|gcd|det)(?!\p{L})`;
+/** An amount, with what may touch it: "5", "5k", "5rb", "5/kg", "5/m²", "5)". One letter after the slash is a unit only when it is a usual one, so not in "5/x". */
+const AMOUNT = /^\d[\d.,]*((?:rb|jt|ribu|juta|([kKM]))?(?:\/(?:\p{L}{2,}|([mglsh]))[²³]?)*[)\],;?"'”’]*)(?=\s)/u;
+const STARTS_WITH_MATH_WORD = new RegExp(String.raw`^\s+${MATH_WORD}`, 'u');
+/** At least two words or numbers, and no sign that only a formula has. */
+const SENTENCE = /^(?:\s+[^\s\\^_={}+*<>]+){2,}\s*$/;
+const NORMAL_WORD = new RegExp(String.raw`\s(?!${MATH_WORD})\p{L}{2,}`, 'u');
+
 /**
- * "$5 atau 10$", "$5 juta dan A$": an amount followed by words is a sentence about money. "$5 cm$" and "$5 x 3$" are not.
- * A unit or a mark may touch the amount when a word comes next: "$5/kg atau 10$", "($5) atau (10$)". So "$5x + 2$" and "$5, 6, 7$" stay math.
- * An amount up to an opening bracket is no formula either: "($5), ($x)".
+ * What stands between two dollar signs is a sentence about money: an amount followed by words, such as "$5 atau 10$", "$5 juta dan A$", "$5/kg atau 10$".
+ * Not "$5 cm$", "$5 x 3$", "$2 sin x$", "$5k + 2$", or "$5, 6, 7$".
  */
-const MONEY =
-  /^\d[\d.,]*(?:(?=\s)|(?:(?:\/\p{L}+[²³]?)+|rb|jt|ribu|juta)?[)\],;:?"'”’]*(?=\s+\p{L}{2,}))(?=(?:\s+[^\s\\^_={}+*<>]+){2,}\s*$).*\s\p{L}{2,}|^\d[^\\]*\($/su;
+function isMoney(tex: string): boolean {
+  if (/^\d[^\\]*\($/.test(tex)) return true; // "($5), ($x)": no formula ends with an opening bracket
+  const amount = AMOUNT.exec(tex);
+  if (!amount) return false;
+  const [all, touching, suffix, unit] = amount;
+  const rest = tex.slice(all.length);
+  if (STARTS_WITH_MATH_WORD.test(rest) || (touching && !/^\s+\p{L}{2,}/u.test(rest))) return false;
+  // "$3k untuk semua k$": the letter is a variable.
+  const letter = unit ?? suffix;
+  if (letter && new RegExp(String.raw`\p{L}\s+${letter}(?!\p{L})`, 'u').test(rest)) return false;
+  return SENTENCE.test(rest) && NORMAL_WORD.test(rest);
+}
 
 function codeAt(text: string, at: number): { part: Part; end: number } | null {
   FENCE.lastIndex = at;
@@ -30,7 +45,8 @@ function codeAt(text: string, at: number): { part: Part; end: number } | null {
   if (fence?.[3].trim()) {
     const first = fence[2].trimEnd();
     const word = first.trim().toLowerCase();
-    const lang = LANG.test(word) || language(word) ? word : '';
+    // Anything else there is code that starts on that line, such as "```else" or "```int x = 5;".
+    const lang = isLanguage(word) ? word : '';
     const code = fence[3].replace(/\n[ \t]*$/, '');
     return { part: { kind: 'code', code: first && !lang ? `${first}\n${code}` : code, block: true, lang }, end: FENCE.lastIndex };
   }
@@ -55,6 +71,8 @@ function mathAt(text: string, at: number): { part: Part; end: number } | null {
   const from = at + (display ? 2 : 1);
   // "US$5" is money.
   if (!display && (/\s/.test(text[from] ?? ' ') || /\p{L}/u.test(text[at - 1] ?? ''))) return null;
+  // The amount can also stand before the dollar sign: "10$, 20$", "(10$)", "10$/kg", "10$? Atau 5$". Not "5$!$".
+  if (!display && /\d/.test(text[at - 1] ?? '') && /^(?:[,.;)\]/"'”’–]|[?!:]\s)/.test(text.slice(from, from + 2))) return null;
   for (let i = from; i < text.length; i++) {
     if (text[i] === '\\') i++;
     else if (text[i] === '`' && codeAt(text, i)) return null; // dollars inside code are code
@@ -63,7 +81,7 @@ function mathAt(text: string, at: number): { part: Part; end: number } | null {
       if (display && text[i + 1] !== '$') continue;
       const tex = text.slice(from, i);
       if (!tex.trim()) return null;
-      if (!display && (/\s$/.test(tex) || /\d/.test(text[i + 1] ?? '') || MONEY.test(tex))) return null;
+      if (!display && (/\s$/.test(tex) || /\d/.test(text[i + 1] ?? '') || isMoney(tex))) return null;
       const end = i + (display ? 2 : 1);
       return { part: { kind: 'math', tex: tex.trim(), display, source: text.slice(at, end) }, end };
     }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { render } from './math.ts';
+import { render, renderCompact } from './math.ts';
 import { brokenMath, parse, width } from './parse.ts';
 
 // The server reads the same cases, to be sure that it never misses a quiz with math or code.
@@ -53,7 +53,10 @@ test('code behind the opening fence is never lost', () => {
   assert.deepEqual(block('```i++\n42\n```'), [['', 'i++\n42']]);
   assert.deepEqual(block('```42\n43\n```'), [['', '42\n43']]);
   assert.deepEqual(block('```Python title\nprint(1)\n```'), [['', 'Python title\nprint(1)']]);
-  for (const lang of ['c++', 'C#', ' python ', 'objective-c', 'asp.net']) assert.deepEqual(block(`\`\`\`${lang}\nx\n\`\`\``), [[lang.trim().toLowerCase(), 'x']]);
+  assert.deepEqual(block('```else\n  x\n```'), [['', 'else\n  x']]);
+  assert.deepEqual(block('```BEGIN\nEND\n```'), [['', 'BEGIN\nEND']]);
+  assert.deepEqual(block('```x\ny\n```'), [['', 'x\ny']]);
+  for (const lang of ['text', 'plain', 'Pseudocode', 'ruby', 'c++', 'C#', ' python ', 'objective-c', 'asp.net']) assert.deepEqual(block(`\`\`\`${lang}\nx\n\`\`\``), [[lang.trim().toLowerCase(), 'x']]);
 });
 
 test('long and strange texts are read quickly', () => {
@@ -78,6 +81,19 @@ test('formulas from another person', () => {
   // A definition does not reach the next formula.
   assert.ok(render('\\gdef\\bocor{1}\\bocor', false));
   assert.equal(render('\\bocor', false), null);
+});
+
+test('a formula that can be shown can also be shown in a list', () => {
+  const only = ['x \\tag{1}', '\\begin{align}a &= b \\\\ c &= d \\tag{B}\\end{align}', '\\begin{equation}x\\end{equation}', '\\begin{gather}a \\\\ b\\end{gather}', '\\begin{alignat}{2}a &= b\\end{alignat}', '\\begin{align*}a &= b\\end{align*}'];
+  for (const tex of only) assert.equal(render(tex, false), null, `${tex} needs no exception anymore`);
+  const displayed = cases.flatMap((c) => c.math).filter((m) => m.display).map((m) => m.tex);
+  for (const tex of [...only, ...displayed, 'x^2', '50%']) {
+    assert.deepEqual(brokenMath(`$$${tex}$$`, render), [], tex);
+    assert.ok(renderCompact(tex, true)?.startsWith('<span class="katex">'), tex);
+  }
+  // What is broken in a question is broken in the list too.
+  assert.equal(renderCompact('\\frac{1', true), null);
+  assert.equal(renderCompact('x \\tag{1}', false), null);
 });
 
 test('a percent sign is a percent sign, not a comment', () => {

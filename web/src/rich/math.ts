@@ -36,3 +36,10 @@ export function render(tex: string, display: boolean): string | null {
   known.set(key, html);
   return html;
 }
+
+/**
+ * For a list, where a formula stays on the line. KaTeX refuses some LaTeX there, such as \tag and align.
+ * Those are made as usual, without the element that puts them on a line of their own.
+ */
+export const renderCompact = (tex: string, display: boolean): string | null =>
+  render(tex, false) ?? (display ? (render(tex, true)?.replace(/^<span class="katex-display">(.*)<\/span>$/s, '$1') ?? null) : null);

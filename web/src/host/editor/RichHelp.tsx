@@ -12,8 +12,8 @@ const t = words.editor;
 /** Says which formula cannot be shown. The question can still be saved and played. */
 export function MathNote({ id, text, className }: { id: string; text: string; className?: string }) {
   const used = useMemo(() => hasMath(parse(text)), [text]);
-  const render = useLazy(used ? math : null);
-  const broken = useMemo(() => (render ? brokenMath(text, render) : []), [text, render]);
+  const loaded = useLazy(used ? math : null);
+  const broken = useMemo(() => (loaded ? brokenMath(text, loaded.render) : []), [text, loaded]);
   if (!broken.length) return null;
   const short = (source: string) => ([...source].length > 60 ? `${[...source].slice(0, 59).join('')}…` : source);
   return (
