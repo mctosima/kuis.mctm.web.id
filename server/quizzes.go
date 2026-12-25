@@ -233,8 +233,6 @@ func (s *server) saveQuestions(w http.ResponseWriter, r *http.Request, host int6
 	err := body.Decode(&ask)
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) || errors.Is(err, errTooManyValues) {
-		// A browser that is cut off while it still sends reports a lost connection instead of this answer.
-		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 4*maxQuestionsBody))
 		reply(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "quiz_too_large"})
 		return
 	}

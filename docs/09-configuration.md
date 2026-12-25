@@ -171,6 +171,8 @@ These protect the server or the players, so only the server configuration (Marti
 - 100 questions per quiz, and 2000 characters for a question, 300 for an option, and 2000 for an explanation. They are in
   `server/internal/library`, and the server sends them to the editor.
 - The 120-player total, 200 quizzes per host, the R2 cap, upload sizes, rate limits, and session length.
+- How many whole quizzes are handled at once (3), and how many bytes of quizzes may be on their way at once (about 21 MB, a quarter of it for one host):
+  [memory](06-technical.md#memory). They are in `server/bounded.go`.
 - Reconnect hold (5 minutes) and abandoned-game timeout (30 minutes), because they keep seats occupied.
 - Host approval.
 - The 90-day maximum for guest data. Hosts can only shorten it.

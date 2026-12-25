@@ -23,6 +23,8 @@ const is = (name, got, want = true) => {
   good ? passed++ : problems.push(name);
   console.log(good ? 'ok  ' : 'FAIL', name, good ? '' : `got ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
 };
+/** Di Mac, tombol End hanya menggulir dan tidak memindahkan kursor. */
+const lineEnd = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Aplikasi memindahkan fokus dan menggulir sesudah klik, lewat setTimeout. Membaca sampai cocok, paling lama 2 detik; hasil terakhir dikembalikan untuk diperiksa. */
 async function soon(read, want) {
@@ -201,7 +203,7 @@ await run('Pilihan, urutan, dan urungkan', async () => {
 await run('Jeda simpan otomatis', async () => {
   const id = await newQuiz('Jeda', complete), t = await screen(id);
   await t.page.locator('#q-text').focus();
-  await t.page.keyboard.press('End');
+  await t.page.keyboard.press(lineEnd);
   await t.page.keyboard.type('xxxxxxxxxx', { delay: 250 });
   is('nothing is sent while typing', t.puts.length, 0);
   t.answer = { wait: 1500 };
@@ -399,7 +401,7 @@ await run('Pratinjau HP', async () => {
   is('another correct answer changes nothing in it', await look(), before);
   is('nor is the explanation in it', (await t.page.locator('[data-preview]').innerText()).includes('Sekitar log n'), false);
   await t.page.locator('#q-text').focus();
-  await t.page.keyboard.press('End');
+  await t.page.keyboard.press(lineEnd);
   const typed = [];
   for (const key of ' ya') { await t.page.keyboard.type(key); typed.push((await see(t.page)).text.length); }
   is('it follows every key, and the focus stays', [typed.at(-1) - typed[0], await t.focus()], [2, 'q-text']);

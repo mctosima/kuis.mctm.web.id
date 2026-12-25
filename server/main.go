@@ -36,6 +36,7 @@ type server struct {
 	port      string
 	quizzes   library.Library
 	login     *login.Login // nil when Google login is off
+	memory    quizMemory
 }
 
 func main() {
@@ -142,14 +143,14 @@ func (s *server) routes(web string) http.Handler {
 	mux := http.NewServeMux()
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/me", s.me)
-	api.HandleFunc("GET /api/quizzes", s.hostOnly(s.listQuizzes))
-	api.HandleFunc("POST /api/quizzes", s.hostOnly(s.addQuiz))
-	api.HandleFunc("GET /api/quizzes/{id}", s.hostOnly(s.quizInfo))
+	api.HandleFunc("GET /api/quizzes", s.hostOnly(s.bounded(0, 0, s.listQuizzes)))
+	api.HandleFunc("POST /api/quizzes", s.hostOnly(s.bounded(maxQuizBody, 0, s.addQuiz)))
+	api.HandleFunc("GET /api/quizzes/{id}", s.hostOnly(s.bounded(0, 0, s.quizInfo)))
 	api.HandleFunc("PATCH /api/quizzes/{id}", s.hostOnly(s.renameQuiz))
 	api.HandleFunc("DELETE /api/quizzes/{id}", s.hostOnly(s.deleteQuiz))
-	api.HandleFunc("GET /api/quizzes/{id}/questions", s.hostOnly(s.questions))
-	api.HandleFunc("PUT /api/quizzes/{id}/questions", s.hostOnly(s.saveQuestions))
-	api.HandleFunc("POST /api/games", s.hostOnly(s.createGame))
+	api.HandleFunc("GET /api/quizzes/{id}/questions", s.hostOnly(s.bounded(0, maxQuestionsBody, s.questions)))
+	api.HandleFunc("PUT /api/quizzes/{id}/questions", s.hostOnly(s.bounded(maxQuestionsBody, 0, s.saveQuestions)))
+	api.HandleFunc("POST /api/games", s.hostOnly(s.bounded(maxQuizBody, 0, s.createGame)))
 	if s.login != nil {
 		api.HandleFunc("POST /api/login/start", s.startLogin)
 		api.HandleFunc("POST /api/login", s.finishLogin)
