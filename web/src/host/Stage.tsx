@@ -1,6 +1,8 @@
 import { Check } from 'lucide-react';
 import { Desert } from '../Desert';
 import { Hat } from '../Logo';
+import { parse, width } from '../rich/parse.ts';
+import { RichText } from '../rich/RichText';
 import { Clock, cn, Letter, wearsHat } from '../shared';
 import { gain, id, score } from '../strings';
 import type { GameState, ScoreRow } from '../types';
@@ -60,7 +62,11 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
           {phase === 'revote' && state.revote_scoring && <p className="mt-6 text-xl text-mute">{id.revoteScoring[state.revote_scoring]}</p>}
           {state.warmup && answering && state.levels && <WarmupGuide state={state} />}
           {phase === 'result' && state.reveal!.correct === null && <p className="mt-6 text-2xl">{t.hiddenAnswer}</p>}
-          {state.reveal?.explanation && <p className="mt-5 max-w-[60ch] text-2xl text-pretty">{state.reveal.explanation}</p>}
+          {state.reveal?.explanation && (
+            <p className="mt-5 max-w-[60ch] text-2xl break-words text-pretty">
+              <RichText text={state.reveal.explanation} />
+            </p>
+          )}
         </section>
         {host.leaderboard && <Leaderboard rows={host.leaderboard} />}
       </div>
@@ -70,8 +76,13 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
 
 function QuestionTitle({ text, level, small }: { text: string; level: 1 | 2; small: boolean }) {
   const Tag = level === 1 ? 'h1' : 'h2';
-  const size = small || text.length > 140 ? 'text-4xl' : text.length > 70 ? 'text-5xl' : 'text-6xl';
-  return <Tag className={cn('font-bold break-words text-balance', size)}>{text}</Tag>;
+  const parts = parse(text);
+  const long = width(parts);
+  const lines = parts.reduce((sum, p) => sum + (p.kind === 'code' && p.block ? p.code.split('\n').length : 0), 0); // code needs its room
+  const size = lines > 6 ? 'text-3xl' : small || lines || long > 140 ? 'text-4xl' : long > 70 ? 'text-5xl' : 'text-6xl';
+  return <Tag className={cn('font-bold break-words text-balance', size)}>
+      <RichText text={text} />
+    </Tag>;
 }
 
 function WarmupGuide({ state }: { state: GameState }) {
@@ -110,7 +121,9 @@ function Options({ state }: { state: GameState }) {
           >
             {letters && <Letter option={i} />}
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 break-words">
-              <span className="min-w-0">{text}</span>
+              <span className="min-w-0">
+                <RichText text={text} />
+              </span>
               {correct === i && (
                 <span className="flex items-center gap-2 text-xl font-semibold text-good">
                   <Check aria-hidden className="size-6" strokeWidth={3} />

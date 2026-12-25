@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiOrigin } from './api';
+import { preload } from './rich/load.ts';
 import type { GameState } from './types';
 
 export type Hello =
@@ -66,6 +67,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
           setLost(false);
           setDeadline(until);
           setState(m);
+          preload(m.uses);
         } else if (m.type === 'beat' && m.phase_id === phaseId) {
           setDeadline(until);
         } else if (m.type === 'joined') {

@@ -1,8 +1,10 @@
 import { ArrowDown, ArrowUp, Check, CircleAlert, PencilLine, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, type TextareaHTMLAttributes, useLayoutEffect, useRef } from 'react';
+import { hasMath, parse } from '../../rich/parse.ts';
 import { cn, Letter } from '../../shared';
 import { id as words } from '../../strings';
 import { HostButton } from '../HostButton';
+import { MathNote, RichHelp } from './RichHelp';
 import { explain, isDraft, type Issue, length, offered, type Question, type Rules } from './questions.ts';
 
 const t = words.editor;
@@ -63,6 +65,9 @@ function Counter({ text, limit }: { text: string; limit: number }) {
   return <p className="mt-1 text-mute tabular-nums">{t.count(n, limit)}</p>;
 }
 
+/** Only a text with a formula can have a note about it. */
+const formula = (text: string) => hasMath(parse(text));
+
 interface Props {
   question: Question;
   rules: Rules;
@@ -116,10 +121,11 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
         onChange={(e) => onChange({ ...q, options: q.options.map((o, j) => (j === i ? e.target.value : o)) })}
         aria-label={t.optionLabel(i)}
         aria-invalid={issue ? true : undefined}
-        aria-describedby={issue && `q-option-${i + 1}-note`}
+        aria-describedby={cn(issue && `q-option-${i + 1}-note`, formula(option) && `q-option-${i + 1}-math`) || undefined}
         className={cn(field, 'py-3.5 text-xl font-medium')}
       />
       <Counter text={option} limit={limits.option} />
+      <MathNote id={`q-option-${i + 1}-math`} text={option} className="pb-3" />
       {issue && (
         <div className="pb-3">
           <Note id={`q-option-${i + 1}-note`} blocked={!isDraft(issue)}>
@@ -198,10 +204,11 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
         value={q.text}
         onChange={(e) => onChange({ ...q, text: e.target.value })}
         aria-invalid={textIssue ? true : undefined}
-        aria-describedby={textIssue && 'q-text-note'}
+        aria-describedby={cn(textIssue && 'q-text-note', formula(q.text) && 'q-text-math') || undefined}
         className={cn(field, 'mt-6 leading-tight font-extrabold', big ? 'text-2xl md:text-3xl' : 'text-xl md:text-2xl')}
       />
       <Counter text={q.text} limit={limits.text} />
+      <MathNote id="q-text-math" text={q.text} className="mt-2" />
       {textIssue && (
         <div className="mt-2">
           <Note id="q-text-note" blocked={!isDraft(textIssue)}>
@@ -209,6 +216,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
           </Note>
         </div>
       )}
+      <RichHelp />
 
       <fieldset id="q-options" tabIndex={-1} className="mt-6 min-w-0" aria-describedby={[(correctIssue || lostCorrect) && 'q-correct-note', countIssue && 'q-count-note'].filter(Boolean).join(' ') || undefined}>
         <legend className="sr-only">{t.options}</legend>
@@ -276,10 +284,11 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
         value={q.explanation}
         onChange={(e) => onChange({ ...q, explanation: e.target.value })}
         aria-invalid={explanationIssue ? true : undefined}
-        aria-describedby={explanationIssue && 'q-explanation-note'}
+        aria-describedby={cn(explanationIssue && 'q-explanation-note', formula(q.explanation) && 'q-explanation-math') || undefined}
         className={cn(field, 'mt-2 max-h-96 bg-tile p-4 text-lg')}
       />
       <Counter text={q.explanation} limit={limits.explanation} />
+      <MathNote id="q-explanation-math" text={q.explanation} className="mt-2" />
       {explanationIssue && (
         <div className="mt-2">
           <Note id="q-explanation-note" blocked>

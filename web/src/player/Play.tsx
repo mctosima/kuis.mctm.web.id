@@ -1,6 +1,8 @@
 import { Check, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Campfire, Desert } from '../Desert';
+import { justMoved } from '../rich/load.ts';
+import { RichText } from '../rich/RichText';
 import { cn, Letter } from '../shared';
 import { gain, id, score, spacedCode } from '../strings';
 import type { GameState } from '../types';
@@ -60,13 +62,17 @@ function Answer({ state, send }: Omit<Props, 'deadline'>) {
   if (!question) return null;
   if (me!.answer?.locked) return <Locked state={state} />;
 
+  const shown = [question.text, ...question.options];
   if (pick === null || !levels) {
     return (
       <QuestionBody
-        text={question.text}
-        options={question.options}
+        text={<RichText text={question.text} />}
+        options={question.options.map((option) => (
+          <RichText text={option} />
+        ))}
         lettersOnly={question.text === ''}
         onPick={(i) => {
+          if (justMoved(shown)) return;
           setPick(i);
           send({ type: 'answer', option: i });
         }}
@@ -89,7 +95,7 @@ function Answer({ state, send }: Omit<Props, 'deadline'>) {
           <li key={level.label}>
             <button
               type="button"
-              onClick={() => send({ type: 'answer', option: pick, level: i })}
+              onClick={() => !justMoved(shown) && send({ type: 'answer', option: pick, level: i })}
               className="w-full rounded-2xl bg-tile px-4 py-3.5 text-left shadow-sm hover:bg-tile/70 active:bg-line"
             >
               <span className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -114,7 +120,9 @@ function Choice({ state, option, className }: { state: GameState; option: number
   return (
     <p className={cn('flex items-center gap-3 break-words', className)}>
       <Letter option={option} />
-      <span className="min-w-0">{state.question!.options[option]}</span>
+      <span className="min-w-0 flex-1">
+        <RichText text={state.question!.options[option]} />
+      </span>
     </p>
   );
 }
@@ -178,7 +186,11 @@ function Discussion({ state }: { state: GameState }) {
       <h1 role="status" className="text-3xl font-bold text-balance">
         {state.prompt}
       </h1>
-      {state.question!.text && <p className="text-lg text-pretty">{state.question!.text}</p>}
+      {state.question!.text && (
+        <p className="text-lg break-words text-pretty">
+          <RichText text={state.question!.text} />
+        </p>
+      )}
       <OwnAnswer state={state} label={t.firstAnswer} />
       {state.revote_scoring && <p className="text-pretty text-mute">{id.revoteScoring[state.revote_scoring]}</p>}
     </Centered>
@@ -223,7 +235,11 @@ function Result({ state }: { state: GameState }) {
       <div className="rounded-2xl bg-tile px-4 py-3.5">
         <p className="text-mute">{id.correct}</p>
         <Choice state={state} option={reveal.correct} className="mt-1 text-lg font-semibold" />
-        {reveal.explanation && <p className="mt-3 text-pretty">{reveal.explanation}</p>}
+        {reveal.explanation && (
+          <p className="mt-3 break-words text-pretty">
+            <RichText text={reveal.explanation} />
+          </p>
+        )}
       </div>
       {!state.warmup && (
         <dl className="mt-auto flex justify-between text-xl">

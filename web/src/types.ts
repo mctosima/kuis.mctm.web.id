@@ -72,6 +72,8 @@ export type RevoteScoring = 'half_half' | 'last' | 'first' | 'unscored';
 
 export interface GameState {
   type: 'state';
+  /** What the texts of this quiz need, 'math' or 'code'. Missing when nothing, and from an older server. */
+  uses?: string[];
   code: string;
   title: string;
   phase: Phase;

@@ -1,5 +1,6 @@
 import { Desert } from '../Desert';
 import { Hat } from '../Logo';
+import { RichText } from '../rich/RichText';
 import { cn, wearsHat } from '../shared';
 import { id, score } from '../strings';
 import type { GameState } from '../types';
@@ -65,8 +66,11 @@ export function Finish({ state }: { state: GameState }) {
             <h2 className="text-3xl font-semibold">{t.key}</h2>
             <ol className="mt-3 space-y-2 text-2xl">
               {key.map((e) => (
-                <li key={e.number}>
-                  {e.number}. {e.text} <strong className="font-semibold text-good">{e.correct}</strong>
+                <li key={e.number} className="break-words">
+                  {e.number}. <RichText text={e.text} />{' '}
+                  <strong className="font-semibold text-good">
+                    <RichText text={e.correct} />
+                  </strong>
                 </li>
               ))}
             </ol>

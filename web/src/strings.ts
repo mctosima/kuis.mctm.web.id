@@ -264,6 +264,21 @@ export const id = {
     settingRemoved: 'Aturan khusus dilepas. Soal ini sekarang mengikuti aturan kuis.',
     count: (n: number, max: number) => `${number.format(n)} dari ${number.format(max)} karakter`,
 
+    // Math and code. A formula that cannot be shown never blocks anything.
+    brokenMath: (sources: string[]) =>
+      `Rumus ini tidak bisa ditampilkan: ${listing.format(sources)}. Peserta melihat tulisannya apa adanya. Periksa penulisan LaTeX-nya.`,
+    rich: {
+      title: 'Cara menulis rumus dan kode',
+      body: 'Berlaku untuk pertanyaan, pilihan, dan penjelasan. Rumus ditulis dalam LaTeX.',
+      inline: 'Rumus di dalam kalimat',
+      display: 'Rumus di baris sendiri',
+      code: 'Kode di dalam kalimat',
+      block: 'Beberapa baris kode, dengan nama bahasanya',
+      dollar: 'Tanda dolar biasa',
+      dollarNote: 'Harga seperti $5 bisa ditulis langsung. Pakai \\$ kalau harganya terbaca sebagai rumus.',
+      shown: 'Tampil sebagai',
+    },
+
     // What is wrong, beside its field.
     issues: {
       text_missing: 'Pertanyaannya belum ditulis.',

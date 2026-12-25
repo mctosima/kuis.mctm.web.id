@@ -1,5 +1,6 @@
 import { GripVertical } from 'lucide-react';
 import { type PointerEvent as Press, useEffect, useRef, useState } from 'react';
+import { RichText } from '../../rich/RichText';
 import { cn } from '../../shared';
 import { id } from '../../strings';
 import { Note } from './QuestionForm';
@@ -94,7 +95,7 @@ export function QuestionList({ list, rules, open, onOpen, onMove }: Props) {
                 {i + 1}
               </span>
               <span className="min-w-0 flex-1">
-                <span className={cn('line-clamp-2 break-words', !q.text.trim() && 'text-mute')}>{q.text.trim() || t.noText}</span>
+                <span className={cn('line-clamp-2 break-words', !q.text.trim() && 'text-mute')}>{q.text.trim() ? <RichText compact text={q.text.trim()} /> : t.noText}</span>
                 {wrong && !entry.fresh && (
                   <span className="mt-1 block">
                     <Note blocked={wrong.blocked}>{wrong.text}</Note>

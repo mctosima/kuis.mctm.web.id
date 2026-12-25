@@ -57,6 +57,17 @@
   --logo-name: #fff3df;
   --logo-hat: #8a3f00;
   --logo-band: #ffb84d;
+  /* The colors of code. No green and no red, because those mean right and wrong. The names are Shiki's. */
+  --code-foreground: var(--ink);
+  --code-token-keyword: var(--accent);
+  --code-token-string: #0f5a6e;
+  --code-token-string-expression: #0f5a6e;
+  --code-token-constant: #6a3a9c;
+  --code-token-function: #1f4a9e;
+  --code-token-comment: var(--mute);
+  --code-token-parameter: var(--ink);
+  --code-token-punctuation: var(--ink);
+  --code-token-link: #0f5a6e;
 }
 
 .dark {
@@ -78,6 +89,11 @@
   --logo-name: #3b130a;
   --logo-hat: #e2701d;
   --logo-band: #3b130a;
+  --code-token-string: #7fd3e0;
+  --code-token-string-expression: #7fd3e0;
+  --code-token-constant: #d3b5ff;
+  --code-token-function: #a3c8ff;
+  --code-token-link: #7fd3e0;
 }
 
 /* The logo and text on the desert sky. */
@@ -132,6 +148,37 @@ button {
 :focus-visible {
   outline: 3px solid var(--accent) !important;
   outline-offset: 3px;
+}
+
+/* Formulas and code blocks: src/rich/RichText.tsx. They start where the text starts. */
+.rich-math .katex-display {
+  margin: 0;
+}
+.rich-math .katex-display,
+.rich-math .katex-display > .katex {
+  text-align: left;
+}
+/* Whatever a formula draws, a tap goes to what is behind it. */
+.rich-math .katex {
+  pointer-events: none;
+}
+/* Wider than its place, also after it was made smaller. */
+.rich-fit[data-wide] {
+  max-width: 100%;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+.rich-math[data-wide] {
+  padding-block: 0.2em;
+}
+.rich-math[data-wide]:not(.block) {
+  display: inline-block;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+/* A formula that is cut off can look complete, so its end fades while there is more. */
+.rich-fit[data-more] {
+  mask-image: linear-gradient(to left, transparent, #000 2.5rem);
 }
 
 /* Glass is for bars only; questions and answers stay on solid tiles. */
