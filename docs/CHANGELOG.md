@@ -20,6 +20,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - An unfinished question can be saved. "Kuis saya" shows how many are unfinished, and the start page of the quiz says what is missing in each.
   - A phone preview shows the question as players will see it, while typing (K-076). On smaller screens "Lihat di HP" opens it.
   - When a quiz was changed in another window, teachers save their version as a new quiz or open the latest version. Nothing is overwritten.
+- Math and code in questions, options, and explanations (K-020): `$x^2$`, `$$…$$`, and Markdown backticks with colors for 21 programming languages. They show on phones,
+  the projector, and in the editor's preview, and prices such as $5 stay text. The editor explains how to write them and says when a formula cannot be shown.
 - A waiting room can be closed with "Tutup ruang".
 - The first private release is live at `kuis.mctm.web.id` since 2026-12-24. Later ones are built and deployed automatically after Martin approves them (K-045 to K-047).
 
@@ -35,6 +37,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 ### Fixed
 
+- On phones, an answer with a very long word no longer makes its tile wider than the screen (K-081).
 - In the question editor, an answer with a very long word no longer runs off the signboard (K-076).
 - On phones, the buttons of the teacher's pages outside a running game are big enough for a finger (K-075).
 - "Kuis saya" can be opened in a second window without taking over the game on the projector. It then offers "Lanjutkan kuis yang berjalan" (K-075).

@@ -25,6 +25,7 @@ Hosts teach in many settings, so nobody should have to use a feature that does n
 - The game must still make sense with any combination of features off. Test at least the default, and the new feature on its own and off.
 - Add the switch in the same PR as the feature: `defaults.json`, `Rules`, and the tables below.
 - Words that depend on the audience, such as the name of the ID number, are settings too (`join.student_id_label`).
+- [Math and code](03-quizzes-and-questions.md#math-and-code) need no switch: they appear only where the teacher types their marks, and `\$` is a normal dollar sign.
 - What protects the server or the players is [not a host setting](#not-host-settings).
 
 ## Settings
