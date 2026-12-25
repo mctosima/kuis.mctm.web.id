@@ -158,6 +158,12 @@ button {
 .rich-math .katex-display > .katex {
   text-align: left;
 }
+/* The number of an equation, from \tag or align, stands behind it. KaTeX puts it at the far right, on top of a formula that is as wide as its box. */
+.rich-math .katex-display > .katex > .katex-html > .katex-tag {
+  position: static;
+  display: inline-block;
+  margin-left: 1em;
+}
 /* Whatever a formula draws, a tap goes to what is behind it. */
 .rich-math .katex {
   pointer-events: none;

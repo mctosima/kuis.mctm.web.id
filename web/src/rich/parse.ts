@@ -1,6 +1,8 @@
 // Math and code in the text of questions, options, and explanations: docs/03-quizzes-and-questions.md#math-and-code.
 // Pure, so the editor, the screens of a game, and later the import of pasted questions all read a text the same way.
 
+import { language } from './languages.ts';
+
 export type Part =
   | { kind: 'text'; text: string }
   /** source: exactly what the teacher wrote, shown when the formula cannot be. */
@@ -11,16 +13,26 @@ export type Part =
 
 /** Fences first: ```lang, a line break, and the code up to the next fence that is at least as long. */
 const FENCE = /(`{3,})([^`\n]*)\n([\s\S]*?)\1`*/y;
+/** Only one word can be a language. Anything else behind the opening fence is code that starts there, such as "```int x = 5;" or "```c = 5". */
+const LANG = /^[a-z][\w.#-]*$/i;
 const TICKS = /`+/y;
-/** "$5 atau 10$", "$5 juta dan A$": an amount followed by words is a sentence about money. "$5 cm$" and "$5 x 3$" are not. */
-const MONEY = /^\d[\d.,]*(?=(?:\s+[^\s\\^_={}+*<>]+){2,}\s*$).*\s\p{L}{2,}/su;
+/**
+ * "$5 atau 10$", "$5 juta dan A$": an amount followed by words is a sentence about money. "$5 cm$" and "$5 x 3$" are not.
+ * A unit or a mark may touch the amount when a word comes next: "$5/kg atau 10$", "($5) atau (10$)". So "$5x + 2$" and "$5, 6, 7$" stay math.
+ * An amount up to an opening bracket is no formula either: "($5), ($x)".
+ */
+const MONEY =
+  /^\d[\d.,]*(?:(?=\s)|(?:(?:\/\p{L}+[²³]?)+|rb|jt|ribu|juta)?[)\],;:?"'”’]*(?=\s+\p{L}{2,}))(?=(?:\s+[^\s\\^_={}+*<>]+){2,}\s*$).*\s\p{L}{2,}|^\d[^\\]*\($/su;
 
 function codeAt(text: string, at: number): { part: Part; end: number } | null {
   FENCE.lastIndex = at;
   const fence = FENCE.exec(text);
   if (fence?.[3].trim()) {
-    const lang = fence[2].trim().split(/\s+/)[0].toLowerCase();
-    return { part: { kind: 'code', code: fence[3].replace(/\n[ \t]*$/, ''), block: true, lang }, end: FENCE.lastIndex };
+    const first = fence[2].trimEnd();
+    const word = first.trim().toLowerCase();
+    const lang = LANG.test(word) || language(word) ? word : '';
+    const code = fence[3].replace(/\n[ \t]*$/, '');
+    return { part: { kind: 'code', code: first && !lang ? `${first}\n${code}` : code, block: true, lang }, end: FENCE.lastIndex };
   }
   TICKS.lastIndex = at;
   const open = TICKS.exec(text)?.[0].length ?? 0;

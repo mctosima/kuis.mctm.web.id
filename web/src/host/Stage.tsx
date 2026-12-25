@@ -81,7 +81,8 @@ function QuestionTitle({ text, level, small }: { text: string; level: 1 | 2; sma
   const lines = parts.reduce((sum, p) => sum + (p.kind === 'code' && p.block ? p.code.split('\n').length : 0), 0); // code needs its room
   const size = lines > 6 ? 'text-3xl' : small || lines || long > 140 ? 'text-4xl' : long > 70 ? 'text-5xl' : 'text-6xl';
   return <Tag className={cn('font-bold break-words text-balance', size)}>
-      <RichText text={text} />
+      {/* key: a formula was made to fit for the other size. */}
+      <RichText key={size} text={text} />
     </Tag>;
 }
 
@@ -122,7 +123,7 @@ function Options({ state }: { state: GameState }) {
             {letters && <Letter option={i} />}
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 break-words">
               <span className="min-w-0">
-                <RichText text={text} />
+                <RichText key={rounds ? 'small' : 'large'} text={text} />
               </span>
               {correct === i && (
                 <span className="flex items-center gap-2 text-xl font-semibold text-good">

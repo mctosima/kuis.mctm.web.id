@@ -1,5 +1,8 @@
 import katex from 'katex';
 
+/** "%" starts a comment in LaTeX and would hide the rest without a word. Teachers mean percent. */
+const percent = (tex: string) => tex.replace(/\\[\s\S]|%/g, (found) => (found === '%' ? '\\%' : found));
+
 const known = new Map<string, string | null>();
 
 /** HTML with MathML for screen readers, or null when this is not valid LaTeX. The text comes from another person, so nothing in it is trusted. */
@@ -10,7 +13,7 @@ export function render(tex: string, display: boolean): string | null {
   let refused = false;
   let html: string | null = null;
   try {
-    html = katex.renderToString(tex, {
+    html = katex.renderToString(percent(tex), {
       displayMode: display,
       output: 'htmlAndMathml',
       throwOnError: true,

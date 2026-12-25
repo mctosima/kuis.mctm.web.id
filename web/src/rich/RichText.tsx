@@ -33,7 +33,8 @@ export const RichText = memo(function RichText({ text, compact }: { text: string
 
 type MathPart = Extract<Part, { kind: 'math' }>;
 const isShort = (part: Part | undefined) => part?.kind === 'math' && !part.display && part.source.length <= 24 && width([part]) <= 8;
-const closing = (text: string) => /^[.,;:!?)\]”"'%]+/.exec(text)?.[0] ?? '';
+/** Only a few: what stays on one line with the formula must fit on a phone. */
+const closing = (text: string) => /^[.,;:!?)\]”"'%]{1,3}/.exec(text)?.[0] ?? '';
 
 function Formula({ part, html, block }: { part: MathPart; html: string | null; block: boolean }) {
   if (html === null) return <span className={cn('break-words', block && 'my-[0.4em] block')}>{part.source}</span>;

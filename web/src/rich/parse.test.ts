@@ -44,9 +44,21 @@ test('a code block keeps its lines and indentation', () => {
   assert.equal(parse('```c\r\nx;\r\n```').length, 1);
 });
 
+test('code behind the opening fence is never lost', () => {
+  const block = (text: string) => parse(text).map((p) => (p.kind === 'code' && p.block ? [p.lang, p.code] : p));
+  assert.deepEqual(block('```print(1)\nprint(2)\n```'), [['', 'print(1)\nprint(2)']]);
+  assert.deepEqual(block('```int x = 5;\nx++;\n```'), [['', 'int x = 5;\nx++;']]);
+  assert.deepEqual(block('```c = 5\nc += 1\n```'), [['', 'c = 5\nc += 1']]);
+  assert.deepEqual(block('```go func()\nx()\n```'), [['', 'go func()\nx()']]);
+  assert.deepEqual(block('```i++\n42\n```'), [['', 'i++\n42']]);
+  assert.deepEqual(block('```42\n43\n```'), [['', '42\n43']]);
+  assert.deepEqual(block('```Python title\nprint(1)\n```'), [['', 'Python title\nprint(1)']]);
+  for (const lang of ['c++', 'C#', ' python ', 'objective-c', 'asp.net']) assert.deepEqual(block(`\`\`\`${lang}\nx\n\`\`\``), [[lang.trim().toLowerCase(), 'x']]);
+});
+
 test('long and strange texts are read quickly', () => {
   const start = performance.now();
-  for (const bit of ['$', '`', '$$', '`` ` ', '$a ', '$5 a', '```\n', '\\', '$x`', '$1 a b ', '`$a``']) parse(bit.repeat(2000));
+  for (const bit of ['$', '`', '$$', '`` ` ', '$a ', '$5 a', '```\n', '\\', '$x`', '$1 a b ', '$5/kg', '$5) a ', '`$a``']) parse(bit.repeat(2000));
   assert.ok(performance.now() - start < 2000, `${performance.now() - start} ms`);
 });
 
@@ -66,6 +78,15 @@ test('formulas from another person', () => {
   // A definition does not reach the next formula.
   assert.ok(render('\\gdef\\bocor{1}\\bocor', false));
   assert.equal(render('\\bocor', false), null);
+});
+
+test('a percent sign is a percent sign, not a comment', () => {
+  const shown = (tex: string) => render(tex, false)!.replace(/<annotation.*?<\/annotation>/s, '').replace(/<[^>]+>/g, '');
+  assert.match(shown('50%'), /50%/);
+  assert.match(shown('20% \\times 50 = 10'), /20%.*50.*=.*10/);
+  assert.equal(shown('50\\%'), shown('50%'));
+  assert.match(shown('a \\\\% b'), /%.*b/); // a line break and then a percent sign
+  assert.deepEqual(brokenMath('$50%$ dan $20% \\times$ dan $5% \\frac{1$', render), ['$5% \\frac{1$']);
 });
 
 test('broken formulas are listed as they were written', () => {

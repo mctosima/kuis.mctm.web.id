@@ -10,9 +10,13 @@ In question text, options, and explanations:
 
 - Math is LaTeX between dollar signs: `$x^2$` inside a sentence, `$$…$$` on its own line. `\$` is a normal dollar sign.
 - **Money stays text:** "Harga $5 dan $10" has no math. A formula starts with a dollar sign that has no letter before it and no space after it, and ends with one
-  that has no space before it and no digit after it. An amount followed by words, as in "$5 atau 10$", is money too.
+  that has no space before it and no digit after it. An amount followed by words is money too, also with a unit or a mark right after it:
+  "$5 atau 10$", "$5/kg atau 10$", "($5) atau (10$)".
+- `%` in a formula is a percent sign, with or without a backslash. In LaTeX it would start a comment and hide the rest.
+- An equation number, from `\tag{1}` or from `align`, stands right behind the formula.
 - Code uses Markdown backticks: one on each side inside a sentence, three on lines of their own for a block, with a language name for syntax colors.
-  Dollar signs inside code are code. An unknown language is shown without colors; the known ones are in `web/src/rich/languages.ts`.
+  Dollar signs inside code are code. The language is one word alone behind the opening backticks; more than that is taken as the first line of the code,
+  so nothing is lost. An unknown language is shown without colors; the known ones are in `web/src/rich/languages.ts`.
 - Everything else stays plain text, also a mark that is never closed. Broken LaTeX shows its source and a warning in the editor instead of breaking the
   question; the question can still be saved and played.
 - There is no setting for this, because it only happens when the teacher types these marks.

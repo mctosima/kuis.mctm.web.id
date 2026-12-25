@@ -3,7 +3,7 @@
 //   PW=<folder playwright-core> node main-rumus.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: KaTeX dan Shiki dimuat sejak ruang tunggu dan hanya bila dipakai, harga dalam dolar tetap teks, rumus rusak tampil apa adanya, tidak ada yang
 // lebih lebar dari layar, rumus panjang bisa digeser dan tetap bisa dipilih, kontras warna kode, berkas yang gagal dimuat atau terlambat, pratinjau dan
-// peringatan di editor, dan jawaban benar tidak terkirim sebelum dibuka.
+// peringatan di editor, nomor persamaan yang tidak menimpa rumusnya, tanda baca yang panjang, rumus yang pas lagi saat judul mengecil, dan jawaban benar tidak terkirim sebelum dibuka.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -52,7 +52,7 @@ async function send(method, path, data) {
 }
 const made = [];
 async function newQuiz(title, list) {
-  const { id } = await send('POST', '/api/quizzes', { title: `${title} ${Date.now()}` });
+  const { id } = await send('POST', '/api/quizzes', { title });
   made.push(id);
   const { revision } = await send('GET', `/api/quizzes/${id}/questions`);
   await send('PUT', `/api/quizzes/${id}/questions`, { revision, questions: list });
@@ -225,7 +225,49 @@ try {
   await shot(ani, 'hp-rekap', { fullPage: true });
   ok([host, ani, gelap, putus, lambat].every((p) => p.checked > 5), 'no answer sent before the reveal');
   for (const p of [ani, gelap, putus, lambat]) await p.context().close();
+  await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click(); await host.getByRole('heading', { name: 'Kuis saya' }).waitFor();
   await host.close();
+
+  // Nomor persamaan, tanda baca panjang di belakang rumus, dan judul yang mengecil.
+  {
+    const long = 'a^2 + b^2 + c^2 + d^2 + e^2 = (a + b + c + d + e)^2';
+    const quiz = await newQuiz('Nomor persamaan', [
+      q(`$$${long} \\tag{1}$$`, [`Nilai $f(2)$${'.'.repeat(50)}`, '$$x + y = 5 \\tag{A}$$', '$20% \\times 50 = 10$'], 2, '$$\\begin{align}a &= b + c \\\\ d &= e \\tag{B}\\end{align}$$\nSelesai.'),
+    ]);
+    const { host, code, main } = await open(quiz);
+    const p = await phone(code, 'Ani');
+    /** Nomor yang menimpa rumusnya atau terpotong, dan jumlah nomor. */
+    const tags = (page) => page.evaluate(() => [...document.querySelectorAll('main .katex-tag')].map((tag) => {
+      const fit = tag.closest('.rich-fit'); fit.scrollLeft = 1e6;
+      const t = tag.getBoundingClientRect(), f = Math.max(...[...tag.parentElement.querySelectorAll(':scope > .katex-base')].map((b) => b.getBoundingClientRect().right));
+      const good = t.width > 5 && t.left > f && t.right <= fit.getBoundingClientRect().right + 2;
+      fit.scrollLeft = 0;
+      return good;
+    }));
+    const check = async (page, count, name) => {
+      const found = await tags(page), wide = await tooWide(page);
+      ok(found.length === count && found.every(Boolean), `equation numbers stand beside their formula (${name}): ${found}`);
+      ok(wide.length === 0, `and everything fits (${name}) ${wide.join('; ')}`);
+    };
+    await main('Mulai'); await host.getByRole('button', { name: 'Lewati pemanasan' }).click();
+    await p.locator('main ul .katex').first().waitFor(); await host.locator('main ul .katex').first().waitFor(); await sleep(300);
+    await check(p, 2, 'HP'); await check(host, 2, 'layar');
+    ok((await p.locator('main ul button').nth(2).locator('.katex-html').innerText()).replace(/\s/g, '').includes('20%×50=10'), 'a percent sign does not hide the rest');
+    await shot(p, 'nomor-hp'); await shot(host, 'nomor-layar');
+    await answer(p, 0); await main('Diskusikan'); await main('Jawab ulang');
+    await p.getByText('jawab ulang').first().waitFor(); await answer(p, 1);
+    // Judul mengecil saat jawaban ulang ditutup, dengan lebar yang sama. Lebar yang lalu diubah menghitung ulang ukuran rumusnya; hasilnya harus sama dengan yang sudah tampil.
+    await host.getByRole('button', { name: /^Tampilkan hasil/ }).waitFor(); await sleep(300);
+    const size = () => host.locator('main h1 .rich-fit').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    const before = await size();
+    await host.setViewportSize({ width: 1000, height: 800 }); await sleep(200); await host.setViewportSize({ width: 1280, height: 800 }); await sleep(200);
+    ok(Math.abs(before - (await size())) < 0.5, `a formula fits again when the title gets smaller: ${before} and ${await size()}`);
+    await main('Tampilkan hasil'); await p.getByText('Selesai.').waitFor(); await host.getByText('Selesai.').waitFor(); await sleep(300);
+    await check(p, 2, 'HP, hasil'); await check(host, 3, 'layar, hasil');
+    await shot(p, 'nomor-hp-hasil', { fullPage: true }); await shot(host, 'nomor-layar-hasil');
+    await main('Lihat hasil akhir'); await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click(); await host.getByRole('heading', { name: 'Kuis saya' }).waitFor();
+    await p.context().close(); await host.close();
+  }
 
   // Editor: pratinjau, peringatan yang tidak menghalangi, dan petunjuk.
   const wideCtx = await browser.newContext({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 2, locale: 'id-ID', storageState: await hostCtx.storageState() });
