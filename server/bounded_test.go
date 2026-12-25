@@ -248,8 +248,8 @@ func (m *quizMemory) held() bool {
 	return true
 }
 
-// A read stops when the browser leaves. A change that has arrived is still made, within
-// the time of the request, and keeps its bytes reserved until then.
+// Waiting ends when the browser leaves, except for a save that has arrived: it is still
+// made, within the time of the request, and keeps its bytes reserved until then.
 func TestWhenTheBrowserLeavesWhileWaiting(t *testing.T) {
 	for _, c := range []struct {
 		method, body string
@@ -259,7 +259,7 @@ func TestWhenTheBrowserLeavesWhileWaiting(t *testing.T) {
 	}{
 		{"GET", "", ample, false, false},
 		{"PUT", "{}", ample, true, true},
-		{"POST", "{}", ample, true, true},
+		{"POST", "{}", ample, false, false},
 		{"PUT", "{}", time.Second, false, false},
 	} {
 		name := fmt.Sprint(c.method, " with ", c.limit)

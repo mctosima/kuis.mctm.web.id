@@ -88,9 +88,10 @@ func (m *quizMemory) reserve(ctx context.Context, host, n int64) (keep func(int6
 // while the server and the database work, never while a browser is slow. Reserving
 // comes before the slot, so nobody holds a slot while waiting for the other.
 //
-// A request that waits gives up when its time is over (requestTimeout). A read also
-// stops when the browser leaves. A change that has arrived is finished without the
-// browser: a teacher who closes the editor must not lose the last edits.
+// A request that waits gives up when its time is over (requestTimeout), or when the
+// browser leaves. Only a save (PUT) that has arrived is finished without the browser: a
+// teacher who closes the editor must not lose the last edits. A new game or a copy would
+// be something that nobody asked to keep.
 func (s *server) bounded(maxBody, maxAnswer int64, next hostHandler) hostHandler {
 	return func(w http.ResponseWriter, r *http.Request, host int64) {
 		size := maxBody + 1 // one more shows next that it is too large
@@ -109,7 +110,7 @@ func (s *server) bounded(maxBody, maxAnswer int64, next hostHandler) hostHandler
 			return
 		}
 		tooLarge := int64(body.Len()) > maxBody
-		if r.Method != http.MethodGet {
+		if r.Method == http.MethodPut {
 			ctx, cancel := withoutBrowser(r.Context())
 			defer cancel()
 			r = r.WithContext(ctx)

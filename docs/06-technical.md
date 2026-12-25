@@ -208,8 +208,9 @@ The server's container has 256 MB, and a full quiz of 2.5 MB takes many times it
    connections of the live games.
 4. **Give the slot back, then send the answer,** so a slow browser never holds a slot. An answer that is not received within 30 seconds is cut off.
 
-Whoever has to wait does so for at most the 10 seconds of a request, and then gets `failed`. When the browser leaves, a read stops waiting. A change
-(save, copy, open a game) that has fully arrived is still made within that time, so a teacher who closes the editor does not lose the last edits.
+Whoever has to wait does so for at most the 10 seconds of a request, and then gets `failed`. When the browser leaves, the
+waiting ends. Only a save (`PUT`) that has fully arrived is still made within that time, so a teacher who closes the editor does not lose the last
+edits. A copy or a new game is not, because nobody would be there to use it.
 A new request that handles whole quizzes must use `bounded` too.
 
 Measured on 2026-12-25 with 20 full-size saves at the same moment, a real Postgres, and 0.1 second per query: 204 to 218 MB before, and 68 to 70 MB after.
