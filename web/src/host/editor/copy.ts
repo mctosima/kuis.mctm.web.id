@@ -1,7 +1,7 @@
 // "Simpan sebagai kuis baru": three requests, any of which can fail. Trying again continues where it stopped, so it never makes a second quiz.
 import type { Problem } from '../../api.ts';
 import { id } from '../../strings.ts';
-import type { QuizContent, QuizEntry, QuizList } from '../../types.ts';
+import type { PhoneRules, QuizContent, QuizEntry, QuizList } from '../../types.ts';
 
 export type Call = <T>(path: string, method?: 'GET' | 'POST' | 'PUT', body?: object) => Promise<T>;
 
@@ -11,6 +11,8 @@ export interface Copy {
   revision: string;
   /** What is stored in it, which can be older than what is on the page. */
   content: string;
+  /** Its own rules, not those of the quiz it was copied from. */
+  phone?: PhoneRules;
 }
 
 /** The answer did not come, so the request may have worked. */
@@ -23,7 +25,7 @@ export const isContent = ({ kind }: Problem) => ['questions_invalid', 'question_
 export function copier(call: Call): (title: string, content: string) => Promise<Copy> {
   /** The quizzes from before, while nobody knows whether the new one was made. */
   let before: Set<number> | null = null;
-  let made: { id: number; title: string; revision?: string; sent?: string; unsure?: boolean } | null = null;
+  let made: { id: number; title: string; revision?: string; phone?: PhoneRules; sent?: string; unsure?: boolean } | null = null;
 
   const make = async (title: string) => {
     const { quizzes, title_max } = await call<QuizList>('/api/quizzes');
@@ -47,11 +49,11 @@ export function copier(call: Call): (title: string, content: string) => Promise<
       before = null;
       made = { ...made };
       const path = `/api/quizzes/${made.id}/questions`;
-      made.revision ??= (await call<QuizContent>(path)).revision;
+      if (made.revision === undefined) ({ revision: made.revision, phone: made.phone } = await call<QuizContent>(path));
       // A save without an answer may have worked, so exactly the same goes again. The editor saves the rest later.
       made.sent ??= content;
       const { revision } = await call<{ revision: string }>(path, 'PUT', { revision: made.revision, questions: JSON.parse(made.sent) });
-      const copy = { id: made.id, title: made.title, revision, content: made.sent };
+      const copy = { id: made.id, title: made.title, revision, content: made.sent, phone: made.phone };
       made = null;
       return copy;
     } catch (p) {

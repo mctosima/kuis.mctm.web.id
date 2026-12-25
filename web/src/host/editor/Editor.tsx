@@ -309,6 +309,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       target.current = made.id;
       setQuiz(made.id);
       setTitle(made.title);
+      setRules((old) => ({ ...old, phone: made.phone }));
       history.replaceState(history.state, '', address(made.id)); // a reload opens the new quiz
       auto.adopt(made.content, made.revision); // what was typed in the meantime is saved next
       setTold(stop === 'quiz_changed' ? `${t.asNewDone(made.title)} ${t.oldKept}` : t.asNewDone(made.title));

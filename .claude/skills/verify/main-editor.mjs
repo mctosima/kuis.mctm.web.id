@@ -450,10 +450,10 @@ await run('Pratinjau HP', async () => {
     await s.page.close();
   }
 
-  // Aturan kuis selain bawaan belum bisa disetel di aplikasi, jadi ditirukan di jawaban server.
+  // Aturan kuis selain bawaan belum bisa disetel di aplikasi, jadi ditirukan di jawaban server, hanya untuk kuis ini.
   const r = await screen(null);
   let phone = { time_limit: 75, multiplier: 3, question_on_phone: false };
-  await r.page.route('**/api/quizzes/*/questions', async (route) => {
+  await r.page.route(`**/api/quizzes/${id}/questions`, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const response = await route.fetch(), { phone: _, ...rest } = await response.json();
     await route.fulfill({ response, json: { ...rest, ...(phone && { phone }) } });
@@ -463,9 +463,22 @@ await run('Pratinjau HP', async () => {
   is('the rules of the quiz: only letters', await see(r.page).then((x) => [x.bar, x.text, x.options]), ['Soal 1 dari 6 Poin ×3 1:15', 'Pilih huruf sesuai layar kelas', ['A', 'B', 'C', 'D']]);
   is('and it says why', await r.has('teks soal hanya ada di layar kelas'));
   await r.shot('pratinjau-huruf');
+  await send('PUT', `/api/quizzes/${id}/questions`, { revision: (await send('GET', `/api/quizzes/${id}/questions`)).revision, questions: unfinished });
+  r.expected = true; // 409
+  await r.page.locator('#q-explanation').fill('Untuk kuis baru');
+  await r.see('Kuis ini sudah diubah di jendela lain.', 9000);
+  await r.click('Simpan sebagai kuis baru');
+  await r.see('Tulisanmu sekarang ada di kuis baru');
+  const copy = Number(new URL(r.page.url()).searchParams.get('edit')), own = { bar: 'Soal 1 dari 6 0:30', text: 'Pertanyaan' };
+  made.push(copy);
+  is('saved as a new quiz, it shows the rules of that one', await see(r.page).then(({ bar, text }) => ({ bar, text })), own);
+  await r.page.reload();
+  await r.see('Soal 1 dari 6');
+  is('the same as after a reload', [copy !== id, await see(r.page).then(({ bar, text }) => ({ bar, text }))], [true, own]);
+  await r.open(`/host?edit=${id}`);
+  await r.see('Soal 1 dari 5');
   phone = { time_limit: null, multiplier: 1, question_on_phone: true };
   await send('PUT', `/api/quizzes/${id}/questions`, { revision: (await send('GET', `/api/quizzes/${id}/questions`)).revision, questions: complete });
-  r.expected = true; // 409
   await r.page.locator('#q-explanation').fill('Tulisanku');
   await r.see('Kuis ini sudah diubah di jendela lain.', 9000);
   await r.click('Buka versi terbaru');
