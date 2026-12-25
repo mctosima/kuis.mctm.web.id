@@ -51,6 +51,8 @@ The question also appears on the phone, so students at the back can still read i
 Keyboard shortcuts: Space presses the main (filled) button, D starts a discussion, F toggles full screen. When the class is split,
 the main button is **Diskusikan**.
 
+On screens narrower than 768 px the control bar has several rows, with the main button in the last one.
+
 The class sees everything on this screen. Never show the correct answer, the distribution, or a student ID here
 before it is meant to be public.
 

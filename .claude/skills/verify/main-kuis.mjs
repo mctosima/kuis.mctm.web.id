@@ -2,7 +2,7 @@
 // Memainkan satu kuis contoh penuh: satu guru dan lima pemain, lewat layar aslinya. Server harus sudah menyala.
 //   npm i --prefix <folder sementara> playwright-core
 //   PW=<folder sementara> node main-kuis.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
-// Yang diperiksa: Kuis saya (duplikat, ganti nama, buat, hapus), masuk, taruhan, diskusi, jawab ulang, nilai, muat ulang di tengah soal, jendela kedua, hasil akhir, galat konsol, dan
+// Yang diperiksa: bilah kendali guru di 320 dan 360 px, Kuis saya (duplikat, ganti nama, buat, hapus), masuk, taruhan, diskusi, jawab ulang, nilai, muat ulang di tengah soal, jendela kedua, hasil akhir, galat konsol, dan
 // jawaban benar tidak terkirim sebelum dibuka. Editor soal dicoba oleh main-editor.mjs. Angkanya mengikuti server/sample-quiz.json dan setelan bawaan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -38,6 +38,17 @@ const withoutText = (page) => page.routeWebSocket(/\/ws/, (ws) => {
 const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, locale: 'id-ID' });
 const host = await hostCtx.newPage(); watch(host, 'host');
 const shot = async (p, name) => { await p.waitForTimeout(350); await p.screenshot({ path: join(out, `${name}.png`) }); };
+// Bilah kendali guru di layar sempit (K-080): semua tombol utuh di dalam layar dan cukup besar untuk jari.
+const bar = async (phase) => {
+  for (const width of [320, 360]) {
+    await host.setViewportSize({ width, height: 780 }); await host.waitForTimeout(100);
+    const bad = await host.locator('nav button').evaluateAll((all) => all.map((b) => [b.getAttribute('aria-label') ?? b.innerText.split('\n')[0], b.getBoundingClientRect(), b.scrollWidth > b.clientWidth])
+      .filter(([, r, cut]) => cut || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || r.height < 44 || r.width < 44).map(([name]) => name));
+    ok(bad.length === 0, `the control bar fits ${width} px: ${phase}${bad.length ? ` (not: ${bad.join(', ')})` : ''}`);
+    if (width === 360) await shot(host, `hp-kendali-${phase}`);
+  }
+  await host.setViewportSize({ width: 1280, height: 800 });
+};
 // Kuis saya: duplikat kuis contoh, ganti namanya, buat dan hapus kuis kosong, lalu buka duplikatnya.
 const title = `Uji ${Date.now()}`, dialog = host.getByRole('dialog').or(host.getByRole('alertdialog'));
 const fill = async (text) => { await dialog.getByLabel('Judul kuis').fill(text); await dialog.getByRole('button', { name: 'Simpan' }).click(); await dialog.waitFor({ state: 'detached' }); };
@@ -83,8 +94,9 @@ const main = (name) => host.getByRole('button', { name: new RegExp(`^${name}`) }
 const pick = (p, i) => p.locator('main ul button').nth(i).click();
 const sure = async (p, i) => { await p.getByText('Seberapa yakin?').waitFor(); await p.locator('main ul button').nth(i).click(); };
 const answer = async (p, i, l) => { await pick(p, i); await sure(p, l); };
-await shot(host, 'host-lobby'); await shot(players[0], 'phone-lobby');
+await bar('lobby'); await shot(host, 'host-lobby'); await shot(players[0], 'phone-lobby');
 await main('Mulai');
+await host.getByRole('button', { name: 'Lewati pemanasan' }).waitFor(); await bar('warmup');
 await host.getByRole('button', { name: 'Lewati pemanasan' }).click();
 await players[0].getByText('quicksort').waitFor();
 await shot(players[0], 'phone-answer'); 
@@ -123,20 +135,20 @@ if (offered) {
 }
 await second.close();
 await answer(players[1], 1, 1); await answer(players[2], 0, 2); await answer(players[3], 1, 2);
-await shot(host, 'host-question');
+await shot(host, 'host-question'); await bar('question');
 await pick(players[0], 1); await players[0].getByText('Seberapa yakin?').waitFor(); await shot(players[0], 'phone-confidence');
 await sure(players[0], 2); await answer(players[4], 3, 0);
 await host.getByRole('button', { name: /^Diskusikan/ }).waitFor();
-await shot(host, 'host-split');
+await shot(host, 'host-split'); await bar('split');
 await main('Diskusikan'); await players[0].getByText('Jawaban pertamamu').waitFor();
-await shot(host, 'host-discussion'); await shot(players[0], 'phone-discussion');
+await shot(host, 'host-discussion'); await bar('discussion'); await shot(players[0], 'phone-discussion');
 await main('Jawab ulang');
 await players[0].getByText('jawab ulang').first().waitFor();
 for (const [i, a] of [[0, [1, 2]], [1, [1, 2]], [2, [1, 1]], [3, [1, 2]], [4, [0, 1]]]) await answer(players[i], ...a);
-await shot(host, 'host-before-after');
+await shot(host, 'host-before-after'); await bar('closed');
 await main('Tampilkan hasil');
 await players[0].getByText('Benar', { exact: true }).waitFor();
-await shot(host, 'host-result'); await shot(players[0], 'phone-result');
+await shot(host, 'host-result'); await bar('result'); await shot(players[0], 'phone-result');
 ok((await players[0].locator('p.text-6xl').innerText()) === '+1.000', 'Rani: half of 1000 + half of 1000 = +1.000');
 ok((await players[2].locator('p.text-6xl').innerText()) === '−50', 'Sari: half of −800 + half of +700 = −50');
 const right = [1, 1, 3, 0];
@@ -152,7 +164,7 @@ for (let q = 0; q < 4; q++) {
 }
 await main('Lihat hasil akhir');
 await host.getByText('Kuis selesai').waitFor(); await players[2].getByText('Kuis selesai').waitFor();
-await shot(host, 'host-finish'); await shot(players[2], 'phone-recap'); await shot(players[0], 'phone-recap-winner');
+await shot(host, 'host-finish'); await bar('finished'); await shot(players[2], 'phone-recap'); await shot(players[0], 'phone-recap-winner');
 await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click();
 await host.getByRole('link', { name: title, exact: true }).waitFor(); ok(true, 'after the game the teacher is back at the list');
 console.log('state messages checked', host.checked, players.map((p) => p.checked));

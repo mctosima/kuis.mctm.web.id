@@ -104,7 +104,7 @@ function Host() {
   return (
     <div data-game className="flex min-h-dvh flex-col">
       <LostBanner show={lost} />
-      <main className={cn('flex flex-1 flex-col', !scene && 'px-[4vw] pt-[3vh] pb-24')}>
+      <main className={cn('flex flex-1 flex-col', !scene && 'px-[4vw] pt-[3vh] pb-24 max-md:pb-56')}>
         {state.phase === 'lobby' ? (
           <Lobby state={state} joinUrl={joinUrl ?? room.joinUrl} />
         ) : state.phase === 'finished' ? (

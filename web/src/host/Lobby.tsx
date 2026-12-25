@@ -25,7 +25,7 @@ function QrCode({ text }: { text: string }) {
 export function Lobby({ state, joinUrl }: { state: GameState; joinUrl: string }) {
   const { players } = state.host!;
   return (
-    <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-sky px-[4vw] pt-[3vh] pb-[18vh]">
+    <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-sky px-[4vw] pt-[3vh] pb-[18vh] max-md:pb-[max(18vh,13rem)]">
       <Desert sun={330} className="absolute inset-x-0 bottom-0 h-[34vh] w-full" />
       {/* A signboard on two posts. */}
       <div className="relative w-full max-w-[150vh]">
