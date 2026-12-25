@@ -93,7 +93,7 @@ How it works, at `/host?edit=12`:
   "Lanjutkan kuis yang berjalan". That link (`/host?lanjut`) takes the game over. A window that lost its game says so, also after a reload or the back button,
   and offers "Lanjutkan di sini".
 - **Only a game that can go on is offered.** A finished game is not, and the start page asks the server about any other. Without an answer in 4 seconds it
-  offers the game anyway, so a bad connection never keeps a teacher out of a class.
+  offers the game anyway, so a bad connection never keeps a teacher out of a class. Until then the start page is shown without its buttons, and keeps their place.
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
   "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
 

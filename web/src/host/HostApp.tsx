@@ -2,7 +2,7 @@ import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { call } from '../api';
 import { cn, LostBanner } from '../shared';
 import { id } from '../strings';
-import { saved, useGame } from '../useGame';
+import { saved, savedHere, useGame } from '../useGame';
 import { ControlBar } from './ControlBar';
 import { Finish } from './Finish';
 import { HostButton, HostLink, listAddress, resumeAddress } from './HostButton';
@@ -29,19 +29,31 @@ export interface Room {
   joinUrl: string;
 }
 
+/** The room is kept with the page in the window's history, so a reload and the back button find it again. */
+const ofWindow = {
+  get: () => ((history.state as Room | null)?.type === 'host' ? (history.state as Room) : null),
+  set: (room: Room | null, address?: string) => history.replaceState(room, '', address),
+};
+
 /**
- * Who has a game. The window that the server accepted last writes a new claim for the game, and keeps the same claim with the page in its
- * history. A window goes straight into its game only while both are equal: after a reload, a lost connection, or the back button. Otherwise
- * another window has the game now, and only the teacher can move it, by adopting the claim.
+ * Who has a game. Each time the server accepts a window, that window writes a new claim for the game, for itself and for the whole browser. A window
+ * goes straight into its game only while both are equal: after a reload, a lost connection, or the back button. Otherwise another window has
+ * the game now, and only the teacher can move it, with take().
  */
 const claimKey = (room: Room) => `${KEY}:${room.code}`;
-const ofWindow = {
-  get: () => ((history.state as Room | null)?.type === 'host' ? (history.state as Room & { claim: string | null }) : null),
-  set: (room: Room | null, address?: string) => history.replaceState(room && { ...room, claim: saved.get<string>(claimKey(room)) }, '', address),
+const claim = (room: Room) => {
+  savedHere.set(claimKey(room), Math.random().toString(36).slice(2));
+  saved.set(claimKey(room), savedHere.get(claimKey(room))); // nothing when the window cannot keep it, so it never locks itself out
 };
 const mine = (room: Room) => {
-  const claim = saved.get<string>(claimKey(room));
-  return claim === null || claim === ofWindow.get()?.claim;
+  const newest = saved.get<string>(claimKey(room));
+  return newest === null || newest === savedHere.get(claimKey(room));
+};
+
+/** The teacher chose this window for the game: it opens a new one, or adopts the claim of the window that has it. */
+const take = (room: Room | null, address?: string) => {
+  if (room) savedHere.set(claimKey(room), saved.get(claimKey(room)));
+  ofWindow.set(room, address);
 };
 
 /** KEY holds the newest game that can go on. The start pages of all windows offer it. */
@@ -51,11 +63,12 @@ const stopOffering = (room: Room) => {
 const forget = (room: Room) => {
   stopOffering(room);
   saved.set(claimKey(room), null);
+  savedHere.set(claimKey(room), null);
   ofWindow.set(null);
 };
 
 // The teacher chose to go on with the game that was offered.
-if (location.pathname + location.search === resumeAddress) ofWindow.set(saved.get<Room>(KEY), '/host');
+if (location.pathname + location.search === resumeAddress) take(saved.get<Room>(KEY), '/host');
 
 /** The editor comes first, so opening it never takes over a game that is running in another window. */
 export default function HostApp() {
@@ -69,17 +82,14 @@ export default function HostApp() {
 
 function Host() {
   const [room, setRoom] = useState<Room | null>(ofWindow.get);
-  const claimed = useRef<Room | null>(null);
+  const offered = useRef<Room | null>(null);
   const { state, deadline, joinUrl, lost, stopped: last, send } = useGame(room, undefined, {
     mine: () => mine(room!),
-    onState: ({ phase }) => {
-      if (claimed.current !== room) {
-        claimed.current = room;
-        saved.set(claimKey(room!), Math.random().toString(36).slice(2));
-        ofWindow.set(room);
-        saved.set(KEY, room);
-      }
+    onState: ({ phase }, first) => {
+      if (first) claim(room!);
       if (phase === 'finished') stopOffering(room!); // the claim stays, so this window can load its final screen again
+      else if (offered.current !== room) saved.set(KEY, room); // once, because after a lost connection a newer game may be offered
+      offered.current = room;
     },
   });
   const stopped = last?.hello === room ? last : null; // not the end of the room before this one
@@ -92,7 +102,7 @@ function Host() {
 
   /** Opens a new game, or takes this one back. */
   const enter = (next: Room) => {
-    ofWindow.set(next);
+    take(next);
     setRoom({ ...next });
   };
   const leave = () => {

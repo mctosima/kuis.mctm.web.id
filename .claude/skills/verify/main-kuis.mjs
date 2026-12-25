@@ -37,7 +37,7 @@ const withoutText = (page) => page.routeWebSocket(/\/ws/, (ws) => {
   });
 });
 const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, locale: 'id-ID' });
-await hostCtx.addInitScript(() => { window.sockets = []; window.WebSocket = class extends WebSocket { constructor(...a) { super(...a); sockets.push(this); } }; });
+await hostCtx.addInitScript(() => { window.sockets = []; window.WebSocket = class extends WebSocket { constructor(...a) { super(...a); sockets.push(this); if (window.late) this.addEventListener('open', (e) => { e.stopImmediatePropagation(); window.held = this; }); } }; });
 const host = await hostCtx.newPage(); watch(host, 'host');
 const shot = async (p, name) => { await p.waitForTimeout(350); await p.screenshot({ path: join(out, `${name}.png`) }); };
 // Layar guru di HP (K-080): tidak bisa digeser ke samping, dan semua tombol kendali utuh di dalam layar dan cukup besar untuk jari.
@@ -97,6 +97,7 @@ await host.getByRole('button', { name: 'Buka ruang tunggu' }).click();
 await host.getByRole('button', { name: 'Tutup ruang' }).click(); await dialog.getByRole('button', { name: 'Tutup ruang' }).click();
 await host.getByRole('button', { name: 'Buka ruang tunggu' }).click(); await host.locator('p.text-8xl').waitFor();
 await host.reload(); await host.locator('p.text-8xl').waitFor(); ok(true, 'a second room survives a reload');
+const number = new URL(host.url()).searchParams.get('kuis');
 const code = (await host.locator('p.text-8xl').innerText()).replace(/\D/g, '');
 const names = ['Rani', 'Bima', 'Sari', 'Dimas', 'Putri'], players = [];
 for (const n of names) {
@@ -123,11 +124,19 @@ await shot(players[0], 'phone-answer');
 await players[4].getByText('Pilih huruf sesuai layar kelas').waitFor();
 ok((await players[4].locator('main ul button span').first().boundingBox()).height > 50, 'Putri: large letters when the question is hidden on phones');
 hideText = false;
+// Semua langkah jendela kedua terjadi selama soal 1. Waktunya ditambah banyak, supaya hasilnya tidak bergantung pada kecepatan komputernya.
+const seconds = async () => { const [m, s] = (await host.getByRole('timer').innerText()).split(':').map(Number); return s === undefined ? m : m * 60 + s; };
+for (let i = 0; i < 14; i++) { const before = host.last.remaining_ms; await host.getByRole('button', { name: '+15 detik' }).click(); while (host.last.remaining_ms <= before) await host.waitForTimeout(20); }
+const given = await seconds(); ok(given > 200, `question 1 has ample time: ${given} s`);
 // Jendela kedua di browser yang sama (K-079): judul kuis dan /host tidak mengambil alih kuis ini; hanya "Lanjutkan" yang boleh.
 const here = (p) => p.getByRole('button', { name: 'Lanjutkan di sini' });
 const remember = (code, token) => second.evaluate((room) => localStorage.setItem('kuis:host', JSON.stringify(room)), { type: 'host', code, token, joinUrl: base });
 const live = (p) => p.getByRole('button', { name: /^Tutup soal/ }), resume = (p) => p.getByRole('link', { name: 'Lanjutkan kuis yang berjalan' });
 const replaced = (p) => p.getByText('Kuis ini dibuka di jendela lain.');
+const shows = (l) => l.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+const drop = async (p) => { const n = await p.evaluate(() => { sockets.at(-1).close(); return sockets.length; }); return p.waitForFunction((n) => sockets.length > n && sockets.at(-1).readyState === 1, n, { timeout: 10_000 }).then(() => true, () => false); };
+// Menunggu keadaan baru dari server: layar lama masih terlihat sesaat sesudah tombolnya ditekan.
+const back = async () => { if (await here(host).isVisible()) { host.last = null; await here(host).click(); while (!host.last) await host.waitForTimeout(20); } await live(host).waitFor(); };
 const still = async (m) => { await second.waitForTimeout(500); ok((await live(host).isVisible()) && !(await live(second).isVisible()), m); };
 const second = await hostCtx.newPage(); watch(second, 'second window');
 await second.goto(`${base}/host?daftar`);
@@ -143,33 +152,43 @@ if (offered) {
   await second.goto(`${base}/host?kuis=${new URL(host.url()).searchParams.get('kuis')}`); await resume(second).click();
   await live(second).waitFor(); await replaced(host).waitFor(); ok(true, 'choosing to go on takes the game over');
   await second.reload(); await live(second).waitFor(); ok(true, 'and a reload stays in it');
-  await host.reload(); await host.waitForTimeout(500);
-  ok((await live(second).isVisible()) && (await replaced(host).isVisible()), 'a reload of the replaced window does not take it back');
-  await here(host).click(); await live(host).waitFor(); await replaced(second).waitFor();
+  await host.reload();
+  ok((await shows(replaced(host))) && (await live(second).isVisible()), 'a reload of the replaced window does not take it back');
+  await back(); await replaced(second).waitFor();
   // Tombol kembali: langsung masuk lagi, kecuali jendela lain sudah melanjutkan kuisnya.
   await host.goto(`${base}/host?daftar`); await resume(host).waitFor();
   await host.goBack(); await live(host).waitFor(); ok(true, 'the back button returns straight to the game');
+  await host.goto(`${base}/host?daftar`); await resume(host).click(); await live(host).waitFor();
+  await host.goBack(); await resume(host).waitFor(); await host.goBack(); await live(host).or(replaced(host)).waitFor();
+  ok(await live(host).isVisible(), 'also to the page from before "Lanjutkan" in the same window');
+  await back();
   await host.goto(`${base}/host?daftar`); await resume(host).waitFor();
   await second.goto(`${base}/host?daftar`); await resume(second).click(); await live(second).waitFor();
-  await host.goBack(); await host.waitForTimeout(700);
-  ok((await live(second).isVisible()) && (await replaced(host).isVisible()), 'the back button does not take the game back from the other window');
-  if (await here(host).isVisible()) await here(host).click();
-  await live(host).waitFor();
+  await host.goBack();
+  ok((await shows(replaced(host))) && (await live(second).isVisible()), 'the back button does not take the game back from the other window');
+  await back();
   // Koneksi terputus: menyambung lagi sendiri, kecuali jendela lain sudah melanjutkan kuisnya.
-  await host.evaluate(() => sockets.at(-1).close()); await host.waitForFunction(() => sockets.length > 1 && sockets.at(-1).readyState === 1);
+  await drop(host);
   await host.waitForTimeout(300); ok(await live(host).isVisible(), 'a lost connection returns to the game by itself');
   await host.evaluate(() => { const ws = sockets.at(-1); window.drop = ws.onclose; ws.onclose = null; });
   await second.goto(`${base}/host?daftar`); await resume(second).click(); await live(second).waitFor();
-  await host.evaluate(() => drop(new CloseEvent('close', { code: 1006 }))); await host.waitForTimeout(1500);
-  ok((await live(second).isVisible()) && (await replaced(host).isVisible()), 'nor does a window that was offline in the meantime');
-  if (await here(host).isVisible()) await here(host).click();
-  await live(host).waitFor();
+  await host.evaluate(() => drop(new CloseEvent('close', { code: 1006 })));
+  ok((await shows(replaced(host))) && (await live(second).isVisible()), 'nor does a window that was offline in the meantime');
+  await back();
+  // Jendela lain melanjutkan kuisnya tepat saat jendela ini sedang menyambung lagi: yang diterima server terakhir yang memilikinya.
+  await host.evaluate(() => { window.late = true; sockets.at(-1).close(); }); await host.waitForFunction(() => window.held);
+  await second.goto(`${base}/host?daftar`); await resume(second).click(); await live(second).waitFor();
+  await host.evaluate(() => { window.late = false; held.onopen(); }); await replaced(second).waitFor();
+  ok((await drop(host)) && (await live(host).isVisible()), 'a window that got the game while reconnecting keeps it after the next lost connection');
+  await back();
   // Ruang kedua dari jendela lain: setiap jendela tetap pada kuisnya sendiri.
   await second.goto(`${base}/host?kuis=0`); await second.getByRole('button', { name: 'Buka ruang tunggu' }).click();
   await second.getByRole('button', { name: 'Tutup ruang' }).waitFor();
   await host.reload(); await live(host).waitFor();
   ok(await second.getByRole('button', { name: 'Tutup ruang' }).isVisible(), 'with a second room open, a reload returns to its own game');
   await second.reload(); await second.getByRole('button', { name: 'Tutup ruang' }).waitFor(); ok(await live(host).isVisible(), 'and so does the window of the second room');
+  await drop(host); await host.waitForTimeout(300);
+  ok((await second.evaluate(() => JSON.parse(localStorage.getItem('kuis:host')).code)) === second.last.code, 'a lost connection of the older game leaves the newer one on offer');
   // "Lanjutkan di sini" untuk ruang yang sudah ditutup tidak boleh menghapus kuis lain yang masih berjalan.
   const third = await hostCtx.newPage(); watch(third, 'third window');
   await third.goto(`${base}/host`); await resume(third).click(); await replaced(second).waitFor();
@@ -183,7 +202,7 @@ if (offered) {
 await answer(players[1], 1, 1); await answer(players[2], 0, 2); await answer(players[3], 1, 2);
 await shot(host, 'host-question'); await bar('question');
 await pick(players[0], 1); await players[0].getByText('Seberapa yakin?').waitFor(); await shot(players[0], 'phone-confidence');
-await sure(players[0], 2); await answer(players[4], 3, 0);
+await sure(players[0], 2); const left = await seconds(); ok(left > 60, `question 1 still has plenty of time before the last answer: ${left} s`); await answer(players[4], 3, 0);
 await host.getByRole('button', { name: /^Diskusikan/ }).waitFor();
 await shot(host, 'host-split'); await bar('split');
 await main('Diskusikan'); await players[0].getByText('Jawaban pertamamu').waitFor();
@@ -216,11 +235,34 @@ const start = `${base}/host?kuis=0`, openMain = second.getByRole('button', { nam
 const fresh = async (m) => { await second.goto(start); await openMain.waitFor(); await second.waitForTimeout(300); ok(!(await resume(second).isVisible()) && (await openMain.getAttribute('class')).includes('bg-accent'), m); };
 await fresh('a finished game is not offered on the start page');
 await host.reload(); await host.getByText('Kuis selesai').waitFor(); ok(true, 'the final screen can be loaded again');
+// Memuat ulang layar akhir tidak membuat browser lupa kuis lain yang masih berjalan.
+const closeRoom = second.getByRole('button', { name: 'Tutup ruang' }).first();
+await second.goto(start); await openMain.click(); await closeRoom.waitFor();
+await host.reload(); await host.getByText('Kuis selesai').waitFor();
+await second.goto(`${start}&lain`); await openMain.waitFor(); const other = await resume(second).isVisible();
+ok(other, 'and that does not make the browser forget another running game');
+if (other) { await resume(second).click(); await closeRoom.click(); await second.getByRole('alertdialog').getByRole('button', { name: 'Tutup ruang' }).click(); await second.getByRole('heading', { name: 'Kuis saya' }).waitFor(); }
 await remember(host.last.code, await host.evaluate(() => history.state.token)); await fresh('nor is it when it finished without this browser');
 await remember('000000', 'x'); await fresh('a game that the server no longer has is not offered');
 await remember('000000', 'x'); await second.route('**/api/games/check', (r) => r.fulfill({ status: 503, json: { error: 'failed' } }));
 await second.goto(start); await openMain.waitFor(); ok(await resume(second).isVisible(), 'without an answer from the server, the game is still offered');
 problems.splice(0, problems.length, ...problems.filter((p) => !/^second window: .*503/.test(p)));
+// Selama server belum menjawab, halamannya sudah tampil tanpa tombol. Sesudah dijawab, tidak ada yang bergeser.
+await second.unroute('**/api/games/check');
+for (const width of [390, 700, 1280]) for (const running of [true, false]) {
+  let answerNow; const asked = new Promise((r) => { answerNow = r; });
+  await second.setViewportSize({ width, height: 800 }); await remember('000000', 'x');
+  await second.route('**/api/games/check', async (r) => { await asked; await r.fulfill({ json: { running } }); });
+  await second.goto(`${base}/host?kuis=${number}`);
+  const early = (await shows(second.getByRole('heading', { name: title }))) && !(await openMain.isVisible()) && !(await resume(second).isVisible());
+  const size = () => second.evaluate(() => JSON.stringify([document.documentElement.scrollHeight, ...[...document.querySelectorAll('h1, table')].map((e) => e.getBoundingClientRect().top)]));
+  const before = await size(); if (width === 390 && running) await shot(second, 'host-start-asking');
+  answerNow(); await openMain.waitFor(); const after = await size();
+  ok(early && before === after && (await resume(second).isVisible()) === running, `the start page is there before the answer and does not move (${width} px, running: ${running})${before === after ? '' : ` ${before} ${after}`}`);
+  if (width === 390 || width === 1280) await shot(second, `host-start-${width}-${running}`);
+  await second.unroute('**/api/games/check');
+}
+await second.evaluate(() => localStorage.removeItem('kuis:host'));
 await second.close();
 await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click();
 await host.getByRole('link', { name: title, exact: true }).waitFor(); ok(true, 'after the game the teacher is back at the list');

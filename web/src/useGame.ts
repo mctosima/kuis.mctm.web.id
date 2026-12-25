@@ -20,8 +20,8 @@ const FINAL = ['kicked', 'replaced', 'ended', 'cancelled'];
 export interface Owner {
   /** Whether no other window has taken the game over since this one had it. */
   mine: () => boolean;
-  /** The server accepted this window, or the game changed. */
-  onState: (state: GameState) => void;
+  /** The game changed. first: the server has just accepted this window, also after a lost connection. */
+  onState: (state: GameState, first: boolean) => void;
 }
 
 /** Keeps one browser attached to a game and reconnects until told to stop. */
@@ -64,6 +64,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
       const mine = new WebSocket(`${apiOrigin.replace(/^http/, 'ws')}/ws`);
       ws = mine;
       socket.current = mine;
+      let first = true;
       mine.onopen = () => mine.send(JSON.stringify(current));
       mine.onmessage = (event) => {
         if (ws !== mine) return;
@@ -77,7 +78,8 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
           setLost(false);
           setDeadline(until);
           setState(m);
-          owning.current?.onState(m);
+          owning.current?.onState(m, first);
+          first = false;
         } else if (m.type === 'beat' && m.phase_id === phaseId) {
           setDeadline(until);
         } else if (m.type === 'joined') {
@@ -131,20 +133,25 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
 }
 
 /** Small JSON store that survives private mode and blocked storage. */
-export const saved = {
+const store = (area: () => Storage) => ({
   get<T>(key: string): T | null {
     try {
-      return JSON.parse(localStorage.getItem(key) ?? 'null');
+      return JSON.parse(area().getItem(key) ?? 'null');
     } catch {
       return null;
     }
   },
   set(key: string, value: unknown) {
     try {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, JSON.stringify(value));
+      if (value === null) area().removeItem(key);
+      else area().setItem(key, JSON.stringify(value));
     } catch {
       // Without storage the game still works; it just cannot resume.
     }
   },
-};
+});
+
+/** Shared by all windows of this browser. */
+export const saved = store(() => localStorage);
+/** Only for this window. A duplicated window starts with a copy. */
+export const savedHere = store(() => sessionStorage);

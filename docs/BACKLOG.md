@@ -70,6 +70,7 @@ IDs are never reused.
 | K-079 | While a game is running, opening a quiz title from "Kuis saya" in a second window takes over that game from the first window. It should open the start page of that quiz, which offers to continue the running game | P2 | S | In review |
 | K-080 | On a screen 360 px wide, the teacher's control bar in a live game is cut off: "Tutup ruang" and "Mulai" are partly outside the screen | P2 | S | In review |
 | K-081 | On phones, the teacher's live screen breaks answers in the middle of words, and squeezes the result page | P3 | S | Ready |
+| K-082 | A browser remembers only its newest game. With two live games, the older one is not offered any more once its window is closed | P3 | S | Ready |
 
 ## Ideas, not approved
 

@@ -12,7 +12,8 @@ import { useShownAgain } from './useShownAgain';
 
 const t = id.host;
 
-/** One quiz, just before its game is opened. running: this browser has a game that can go on; null while the server is asked. */
+/** One quiz, just before its game is opened. running: this browser has a game that can go on; null while the server is asked.
+ * Until then the buttons are hidden but keep their place, because the main button depends on the answer. */
 export function Setup({ quiz: number, running, onOpen }: { quiz: string; running: boolean | null; onOpen: (room: Room) => void }) {
   const [quiz, setQuiz] = useState<QuizInfo | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -64,11 +65,11 @@ export function Setup({ quiz: number, running, onOpen }: { quiz: string; running
             {problem.kind === 'login_required' ? id.login.again : t.retry}
           </HostButton>
         )}
-        {running && !notTeacher && <Resume className="-ml-5 text-accent" />}
+        {!notTeacher && <Resume shown={running === true} className="-ml-5 text-accent" />}
       </main>
     );
   }
-  if (!quiz || running === null) return null; // the main button depends on both
+  if (!quiz) return null;
 
   const own = Number(number) > 0; // the sample can only be copied
   const editor = `/host?edit=${encodeURIComponent(number)}`;
@@ -83,7 +84,7 @@ export function Setup({ quiz: number, running, onOpen }: { quiz: string; running
             {id.editor.writeFirst}
           </HostLink>
         )}
-        {running && <Resume className="mt-4 -ml-5 text-accent" />}
+        <Resume shown={running === true} className="mt-4 -ml-5 text-accent" />
       </main>
     );
   }
@@ -110,7 +111,7 @@ export function Setup({ quiz: number, running, onOpen }: { quiz: string; running
             {id.quizzes.complete}
           </HostLink>
         )}
-        {running && <Resume className="mt-4 -ml-5 self-start text-accent" />}
+        <Resume shown={running === true} className="mt-4 -ml-5 self-start text-accent" />
       </main>
     );
   }
@@ -152,9 +153,9 @@ export function Setup({ quiz: number, running, onOpen }: { quiz: string; running
           </tbody>
         </table>
       )}
-      <div className="mt-10 flex flex-wrap items-center gap-4">
-        {running && <Resume primary className="px-8 max-sm:w-full max-sm:px-4" />}
-        <HostButton primary={!running} aria-disabled={opening} onClick={open} className={cn('min-h-14 px-8 text-xl', running && 'text-accent max-sm:w-full')}>
+      <div className={cn('mt-10 flex flex-wrap items-center gap-4', running === null && 'invisible')}>
+        <Resume primary shown={running === true} className={cn('px-8 max-sm:w-full max-sm:px-4', !running && 'order-last')} />
+        <HostButton primary={!running} aria-disabled={opening} onClick={open} className={cn('min-h-14 px-8 text-xl max-sm:w-full', running && 'text-accent')}>
           {opening ? t.opening : t.open}
         </HostButton>
         {own && (
@@ -167,9 +168,10 @@ export function Setup({ quiz: number, running, onOpen }: { quiz: string; running
   );
 }
 
-function Resume({ primary, className }: { primary?: boolean; className?: string }) {
+/** Always takes its place, so the page does not move when the server's answer comes. */
+function Resume({ primary, shown, className }: { primary?: boolean; shown: boolean; className?: string }) {
   return (
-    <HostLink primary={primary} href={resumeAddress} className={cn('min-h-14 text-xl max-sm:text-lg max-sm:whitespace-normal', className)}>
+    <HostLink primary={primary} href={resumeAddress} className={cn('min-h-14 text-xl max-sm:text-lg max-sm:whitespace-normal', !shown && 'invisible', className)}>
       {id.quizzes.running}
     </HostLink>
   );
