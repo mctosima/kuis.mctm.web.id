@@ -100,33 +100,45 @@ func TestLimiterForgetsAddresses(t *testing.T) {
 }
 
 func TestVisitor(t *testing.T) {
-	catchLog(t)
+	out := catchLog(t)
 	for _, c := range []struct {
 		what       string
 		cloudflare bool
 		peer       string
 		sent       []string
 		want       string // empty: not known, so not limited
+		log        string // empty: nothing may be logged
 	}{
-		{"through the tunnel", true, "172.17.0.1:5000", []string{school}, school},
-		{"through a tunnel on this computer", true, "127.0.0.1:5000", []string{school}, school},
-		{"through a tunnel in a shared range", true, "100.64.3.4:5000", []string{school}, school},
-		{"one IPv6 network", true, "172.17.0.1:5000", []string{"2001:db8:1:2:aaaa::1"}, "2001:db8:1:2::"},
-		{"IPv4 written as IPv6", true, "[::ffff:172.17.0.1]:5000", []string{"::ffff:" + school}, school},
-		{"no header", true, "172.17.0.1:5000", nil, ""},
-		{"a wrong header", true, "172.17.0.1:5000", []string{"x"}, ""},
-		{"two headers", true, "172.17.0.1:5000", []string{home, school}, ""},
-		{"forged from the internet", true, home + ":5000", []string{school}, home},
-		{"forged on the Wi-Fi, without Cloudflare", false, "192.168.1.9:5000", []string{school}, "192.168.1.9"},
-		{"this computer", false, "127.0.0.1:5000", []string{school}, ""},
+		{"through the tunnel", true, "172.17.0.1:5000", []string{school}, school, ""},
+		{"through a tunnel on this computer", true, "127.0.0.1:5000", []string{school}, school, ""},
+		{"through a tunnel in a shared range", true, "100.64.3.4:5000", []string{school}, school, ""},
+		{"one IPv6 network", true, "172.17.0.1:5000", []string{"2001:db8:1:2:aaaa::1"}, "2001:db8:1:2::", ""},
+		{"IPv4 written as IPv6", true, "[::ffff:172.17.0.1]:5000", []string{"::ffff:" + school}, school, ""},
+		{"no header", true, "172.17.0.1:5000", nil, "", "without Cf-Connecting-Ip"},
+		{"a wrong header", true, "172.17.0.1:5000", []string{"x"}, "", "wrong Cf-Connecting-Ip"},
+		{"two headers", true, "172.17.0.1:5000", []string{home, school}, "", "without Cf-Connecting-Ip"},
+		{"forged from the internet", true, home + ":5000", []string{school}, home, "all visitors from there share one limit"},
+		{"from the internet, without a header", true, home + ":5000", nil, home, "all visitors from there share one limit"},
+		{"forged on the Wi-Fi, without Cloudflare", false, "192.168.1.9:5000", []string{school}, "192.168.1.9", ""},
+		{"this computer", false, "127.0.0.1:5000", []string{school}, "", ""},
 	} {
 		r := httptest.NewRequest("GET", "/ws", nil)
 		r.RemoteAddr = c.peer
 		r.Header["Cf-Connecting-Ip"] = c.sent
 		r.Header.Set("X-Forwarded-For", "192.0.2.1") // a visitor can write this one
-		got := newLimits(defaultRates, c.cloudflare).visitor(r)
+		out.Reset()
+		l := newLimits(defaultRates, c.cloudflare)
+		got := l.visitor(r)
+		l.visitor(r) // a second one at once is not logged
 		if (c.want == "") == got.IsValid() || got.IsValid() && got.String() != c.want {
 			t.Errorf("%s: %v, want %q", c.what, got, c.want)
+		}
+		line := out.String()
+		if c.log == "" && line != "" || c.log != "" && (strings.Count(line, "\n") != 1 || !strings.Contains(line, c.log)) {
+			t.Errorf("%s: the log has %q, want one line with %q", c.what, line, c.log)
+		}
+		if strings.Contains(line, home) || strings.Contains(line, school) {
+			t.Errorf("%s: the log has an address: %s", c.what, line)
 		}
 	}
 }

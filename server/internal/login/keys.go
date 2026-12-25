@@ -3,6 +3,7 @@ package login
 import (
 	"bytes"
 	"context"
+	"crypto/rsa"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,10 +13,13 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/go-jose/go-jose/v4"
 )
 
 const (
-	keysFresh  = time.Minute     // Google announces a new key long before using it
+	// We assume that Google publishes a new key well before using it. If it does not, a login
+	// with the new key can fail for at most this long.
+	keysFresh  = time.Minute
 	keysFailed = 5 * time.Second // after a fetch that failed
 	maxKeys    = 1 << 20
 )
@@ -68,8 +72,29 @@ func (k *keyFetch) fetch(r *http.Request) ([]byte, error) {
 		return nil, fmt.Errorf("the keys of Google: %s", res.Status)
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxKeys))
-	if err == nil && !json.Valid(body) {
-		err = errors.New("the keys of Google: not JSON")
+	if err == nil && !hasKey(body) {
+		err = errors.New("the keys of Google: no usable key")
 	}
 	return body, err
+}
+
+// hasKey reports whether an answer has at least one key that can check a login. Without
+// one, the key set would forget the good keys that it has.
+func hasKey(body []byte) bool {
+	var set struct {
+		Keys []json.RawMessage `json:"keys"`
+	}
+	if json.Unmarshal(body, &set) != nil {
+		return false
+	}
+	for _, raw := range set.Keys {
+		var key jose.JSONWebKey
+		if json.Unmarshal(raw, &key) != nil {
+			continue // of a kind that we do not know
+		}
+		if _, ok := key.Key.(*rsa.PublicKey); ok && (key.Algorithm == "" || key.Algorithm == oidc.RS256) {
+			return true
+		}
+	}
+	return false
 }

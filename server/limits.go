@@ -136,9 +136,9 @@ func (q *quietLog) printf(format string, args ...any) {
 
 // limits is what the server refuses per address, and how it knows the address.
 type limits struct {
-	cloudflare                   bool // see visitor
-	connections, codes, accounts *limiter
-	noAddress, badLogin          quietLog
+	cloudflare                    bool // see visitor
+	connections, codes, accounts  *limiter
+	noAddress, noTunnel, badLogin quietLog
 }
 
 func newLimits(r rates, cloudflare bool) *limits {
@@ -158,7 +158,8 @@ var shared = netip.MustParsePrefix("100.64.0.0/10")
 //
 // Behind the Cloudflare Tunnel every request comes from the tunnel, and Cloudflare writes the
 // visitor's address in Cf-Connecting-Ip, over anything that the visitor sent. The header counts only
-// with -behind-cloudflare and from a neighbor on a private network. Anyone else could have made it up.
+// with -behind-cloudflare and from a neighbor on a private network. Anyone else could have made it up, so
+// then the address of the connection counts. The log says so, because everybody may be sharing that one.
 func (l *limits) visitor(r *http.Request) netip.Addr {
 	peer, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
@@ -178,6 +179,8 @@ func (l *limits) visitor(r *http.Request) netip.Addr {
 			return netip.Addr{}
 		}
 		a = a.Unmap()
+	case l.cloudflare:
+		l.noTunnel.printf("a request from outside the private network: Cf-Connecting-Ip is ignored, and all visitors from there share one limit")
 	case a.IsLoopback():
 		return netip.Addr{} // this computer, or a proxy on it that nobody told us about
 	}

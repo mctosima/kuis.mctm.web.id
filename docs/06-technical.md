@@ -290,7 +290,7 @@ before the phone is told it was saved.
 - A host can have 200 quizzes, and the size of a quiz is limited, to protect the free database. This is server configuration, not a host setting.
 - The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Connections, wrong codes, and login requests are [limited per address](#limits-per-address), but loosely, because a whole class usually shares one Wi-Fi address.
-- Google's keys are fetched at most once a minute (5 seconds after a failure), however many tokens with a made-up key arrive. In between, the known keys keep working.
+- Google's keys are fetched at most once a minute (5 seconds after a failure or an answer without a usable key), however many tokens with a made-up key arrive. In between, the known keys keep working.
 - The server checks image type and size. User text is always rendered as text, never as HTML or code.
 - WebSocket and API requests are accepted only from the Khuizzz origin. The site and the server have different addresses, so the server allows
   exactly that site (CORS) to send the session cookie.
@@ -311,14 +311,16 @@ waiting always helps.
 address, 360 phones, can each mistype the code twice and then join, all at once (1080 connections, 720 wrong codes). If they do run out, 50 connections per second let all 360
 back in within about 8 seconds. For logins, 600 is 300 teachers at once, because one login is two requests.
 
-**What it stops.** One address holds at most about 1700 connections that have not said who they are (1200, plus 50 for each of the 10 seconds they may
-take). At about 32 KB each that is 55 MB of the 256 MB. Trying all 900,000 codes takes one address about 25 hours.
+**What it stops.** One address holds at most about 1950 connections that are not in a game (1200, plus 50 for each of the 15 seconds that one may
+last: 10 to say who it is, and up to 5 to close). At about 32 KB each that is 62 MB of the 256 MB. Trying all 900,000 codes takes one address about 25 hours.
 
 **Which address.** The release starts with `-behind-cloudflare`. Every request then comes from the Cloudflare Tunnel, and `Cf-Connecting-Ip` names the visitor;
 Cloudflare overwrites whatever the visitor sent. The header is believed only with that flag and only from a private or local address. This
 is safe because the container's port is open only on the VM itself (`127.0.0.1`), so **never publish that port wider**.
 `X-Forwarded-For` is never used, because a visitor can write it. Without a valid header a request is not limited, and the log says so: otherwise everybody would share
-one limit. Without the flag, the address of the connection itself counts, and this computer is not limited.
+one limit. With the flag, a request from any other address also gets a line in the log: its header is ignored and the address of the connection counts, so
+everybody who comes that way shares one limit. **Neither line should appear after a release**; if one does, the limits do not work as described here.
+Without the flag, the address of the connection itself counts, and this computer is not limited.
 
 - IPv6 counts per /64, because one device can use all addresses in it.
 - Each limit remembers at most 10,000 addresses. When there are more, one is forgotten, which only gives it a new start.

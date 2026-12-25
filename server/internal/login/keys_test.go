@@ -23,6 +23,7 @@ import (
 type googleKeys struct {
 	keys    map[string]*rsa.PrivateKey
 	broken  bool
+	body    string // instead of the keys
 	fetches int
 }
 
@@ -30,6 +31,9 @@ func (g *googleKeys) RoundTrip(r *http.Request) (*http.Response, error) {
 	g.fetches++
 	if g.broken {
 		return nil, errors.New("no network")
+	}
+	if g.body != "" {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(g.body))}, nil
 	}
 	var list []string
 	for kid, key := range g.keys {
@@ -89,5 +93,21 @@ func TestKeysAreNotFetchedAgainAndAgain(t *testing.T) {
 		time.Sleep(keysFresh)
 		check("made-up key without a network", "fake", key[2], false, 4)
 		check("known keys without a network", "two", key[1], true, 4)
+
+		google.broken = false
+		fetches := 4
+		for _, google.body = range []string{
+			`<html>`, `{}`, `{"keys":[]}`, `{"keys":[{}]}`, `{"keys":[{"kty":"RSA","kid":"two"}]}`,
+			`{"keys":[{"kty":"RSA","kid":"two","alg":"RSA-OAEP","n":"` + base64.RawURLEncoding.EncodeToString(key[1].N.Bytes()) + `","e":"AQAB"}]}`,
+		} {
+			time.Sleep(keysFailed)
+			fetches++
+			check("made-up key and the answer "+google.body, "fake", key[2], false, fetches)
+			check("known keys after the answer "+google.body, "two", key[1], true, fetches)
+		}
+		google.body = ""
+		google.keys["three"] = key[2]
+		time.Sleep(keysFailed)
+		check("a new key after wrong answers", "three", key[2], true, fetches+1)
 	})
 }
