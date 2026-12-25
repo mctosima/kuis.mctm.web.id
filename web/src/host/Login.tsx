@@ -1,10 +1,12 @@
-import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { createContext, Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { call, offlineText, type Problem } from '../api';
 import { Logo } from '../Logo';
 import { PrivacyLink } from '../PrivacyLink';
+import { cn } from '../shared';
 import { id } from '../strings';
-import { HostButton, listAddress } from './HostButton';
+import { HostButton, HostLink, listAddress } from './HostButton';
+import { Modal } from './Modal';
 
 const t = id.login;
 
@@ -31,11 +33,17 @@ function finishLogin() {
   return call('/api/login', 'POST', { id_token, state: fromGoogle.get('state') ?? '' });
 }
 
+/** Why the page is hidden after the browser's back button, or null when it is not. */
+type Away = 'checking' | 'logged_out' | Problem | null;
+/** Whether the children of Login are hidden now. */
+export const Hidden = createContext(false);
+
 /** Shows its children to a teacher who may host, and otherwise the way to log in. plain: without the account at the top. */
 export function Login({ plain, children }: { plain?: boolean; children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [away, setAway] = useState<Away>(null);
 
   const load = useCallback(() => {
     returned ??= finishLogin();
@@ -45,29 +53,59 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
       .then(setAccount, setProblem);
   }, []);
   useEffect(load, [load]);
+
+  /** Whether the children are on the page. They stay there, hidden, until somebody else is known to be logged in, because they may hold unsaved text. */
+  const open = account !== null && (!account.login || account.may_host === true);
+  const turn = useRef(0);
+  const check = () => {
+    const mine = ++turn.current;
+    setAway('checking');
+    call<Account>('/api/me', 'GET', undefined, { signal: AbortSignal.timeout(8_000) }).then(
+      (now) => {
+        if (mine !== turn.current) return;
+        const same = now.login === account?.login && now.user?.email === account.user?.email;
+        if (open && !same && now.login && !now.user) return setAway('logged_out');
+        if (!open || !same) {
+          setAccount(now);
+          setProblem(null);
+        }
+        setAway(null);
+      },
+      (p: Problem) => mine === turn.current && setAway(p),
+    );
+  };
+  const focused = useRef<Element | null>(null);
   useEffect(() => {
     // The browser's back button can show this page exactly as it was left, with its answers, also after logging out.
     // So it is left hidden, and shown again once the server says who is logged in now.
-    const page = document.documentElement.style;
-    const left = (e: PageTransitionEvent) => e.persisted && (page.visibility = 'hidden');
-    const show = (now: Account | null, p: Problem | null) => {
-      flushSync(() => {
-        setAccount(now);
-        setProblem(p);
-      });
-      page.visibility = '';
+    const left = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      turn.current++; // an answer that is still on its way is too old
+      if (!away) focused.current = document.activeElement;
+      flushSync(() => setAway('checking'));
     };
     const back = (e: PageTransitionEvent) => {
       setBusy(false);
-      if (e.persisted) call<Account>('/api/me').then((now) => show(now, null), (p) => show(null, p));
+      if (e.persisted) check();
     };
+    const online = () => away && away !== 'checking' && away !== 'logged_out' && check();
+    const seen = () => !document.hidden && away && away !== 'checking' && check(); // perhaps back from logging in
     window.addEventListener('pagehide', left);
     window.addEventListener('pageshow', back);
+    window.addEventListener('online', online);
+    document.addEventListener('visibilitychange', seen);
     return () => {
       window.removeEventListener('pagehide', left);
       window.removeEventListener('pageshow', back);
+      window.removeEventListener('online', online);
+      document.removeEventListener('visibilitychange', seen);
     };
-  }, []);
+  });
+  useLayoutEffect(() => {
+    if (away || !(focused.current instanceof HTMLElement)) return;
+    focused.current.focus({ preventScroll: true });
+    focused.current = null;
+  }, [away]);
 
   const run = (work: Promise<unknown>) => {
     setBusy(true);
@@ -86,55 +124,104 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
     </p>
   );
 
-  if (!account) {
-    return problem ? (
-      <Page title={t.title}>
-        {alert}
-        <HostButton primary onClick={() => location.reload()} className="mt-8 min-h-14 px-8 text-xl">
-          {id.host.retry}
-        </HostButton>
-      </Page>
-    ) : null;
-  }
-  if (!account.login) return children;
-  if (!account.user) {
+  const page = () => {
+    if (!account) {
+      return problem ? (
+        <Page title={t.title}>
+          {alert}
+          <HostButton primary onClick={() => location.reload()} className="mt-8 min-h-14 px-8 text-xl">
+            {id.host.retry}
+          </HostButton>
+        </Page>
+      ) : null;
+    }
+    if (!account.login) return children;
+    if (!account.user) {
+      return (
+        <Page title={t.title}>
+          <p className="mt-4 max-w-[45ch] text-2xl text-pretty">{t.intro}</p>
+          {alert}
+          <HostButton primary aria-disabled={busy} onClick={start} className="mt-8 min-h-14 px-8 text-xl">
+            {busy ? t.opening : t.withGoogle}
+          </HostButton>
+          <JoinLink />
+          <PrivacyLink className="text-xl" />
+        </Page>
+      );
+    }
+    if (!account.may_host) {
+      return (
+        <Page title={t.notHost}>
+          <p className="mt-4 max-w-[45ch] text-2xl text-pretty break-words">{t.notHostBody(account.user.email)}</p>
+          {alert}
+          <HostButton primary aria-disabled={busy} onClick={leave} className="mt-8 min-h-14 px-8 text-xl">
+            {t.logout}
+          </HostButton>
+          <JoinLink />
+        </Page>
+      );
+    }
+    const own = <Fragment key={account.user.email}>{children}</Fragment>; // nothing stays for the next account
+    if (plain) return own;
     return (
-      <Page title={t.title}>
-        <p className="mt-4 max-w-[45ch] text-2xl text-pretty">{t.intro}</p>
-        {alert}
-        <HostButton primary aria-disabled={busy} onClick={start} className="mt-8 min-h-14 px-8 text-xl">
-          {busy ? t.opening : t.withGoogle}
-        </HostButton>
-        <JoinLink />
-        <PrivacyLink className="text-xl" />
-      </Page>
+      <>
+        <header className="flex flex-wrap items-center justify-end gap-x-2 px-6 py-3 sm:absolute sm:inset-x-0 sm:top-0">
+          {problem && <p role="alert" className="font-semibold text-bad">{describe(problem)}</p>}
+          <p className="min-w-0 truncate text-mute">{account.user.name}</p>
+          <HostButton aria-disabled={busy} onClick={leave}>
+            {t.logout}
+          </HostButton>
+        </header>
+        {own}
+      </>
     );
-  }
-  if (!account.may_host) {
-    return (
-      <Page title={t.notHost}>
-        <p className="mt-4 max-w-[45ch] text-2xl text-pretty break-words">{t.notHostBody(account.user.email)}</p>
-        {alert}
-        <HostButton primary aria-disabled={busy} onClick={leave} className="mt-8 min-h-14 px-8 text-xl">
-          {t.logout}
-        </HostButton>
-        <JoinLink />
-      </Page>
-    );
-  }
-  const own = <Fragment key={account.user.email}>{children}</Fragment>; // nothing stays for the next account
-  if (plain) return own;
+  };
   return (
-    <>
-      <header className="flex flex-wrap items-center justify-end gap-x-2 px-6 py-3 sm:absolute sm:inset-x-0 sm:top-0">
-        {problem && <p role="alert" className="font-semibold text-bad">{describe(problem)}</p>}
-        <p className="min-w-0 truncate text-mute">{account.user.name}</p>
-        <HostButton aria-disabled={busy} onClick={leave}>
-          {t.logout}
-        </HostButton>
-      </header>
-      {own}
-    </>
+    <Hidden value={away !== null}>
+      {/* The browser makes an open dialog visible again by itself. */}
+      <div inert={away !== null} className={cn(away !== null && 'invisible [&_dialog]:invisible')}>
+        {page()}
+      </div>
+      {away && <AwayScreen away={away} onCheck={check} />}
+    </Hidden>
+  );
+}
+
+/** Stands in front of the hidden page. A modal, because a dialog of the page itself may still be open. */
+function AwayScreen({ away, onCheck }: { away: NonNullable<Away>; onCheck: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const out = away === 'logged_out';
+  useEffect(() => box.current?.focus(), [away]);
+  return (
+    <Modal full label={out ? t.awayTitle : id.appName} onClose={() => {}}>
+      <main className="mx-auto flex min-h-dvh max-w-5xl flex-col items-start justify-center px-8 py-12">
+        <Logo className="w-72 text-xl" />
+        <div ref={box} tabIndex={-1} className="mt-10 outline-none!">
+          {away === 'checking' ? (
+            <p role="status" className="text-xl">
+              {id.loading}
+            </p>
+          ) : (
+            <>
+              <h1 role="alert" className={cn('font-bold text-balance', out ? 'text-4xl' : 'max-w-[40ch] text-2xl')}>
+                {out ? t.awayTitle : describe(away)}
+              </h1>
+              <p className="mt-4 max-w-[45ch] text-xl text-pretty">{out ? t.awayBody : t.awaySafe}</p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                {out && (
+                  <HostLink primary href={listAddress} target="_blank" className="min-h-14 px-8 text-xl">
+                    {id.editor.login}
+                  </HostLink>
+                )}
+                <HostButton primary={!out} onClick={onCheck} className="min-h-14 px-8 text-xl">
+                  {out ? t.awayDone : id.host.retry}
+                </HostButton>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+    </Modal>
   );
 }
 

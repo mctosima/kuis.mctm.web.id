@@ -3,8 +3,8 @@
 //   PW=<folder playwright-core> node main-editor.mjs [--out DIR] [--tanpa-kontrak]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: buat kuis lalu menulis, simpan otomatis dan jedanya, urungkan, urutan, jawaban benar yang dihapus, kuis diubah atau dihapus di jendela
 // lain, simpan sebagai kuis baru, putus koneksi, sesi habis, jawaban server hilang, tombol kembali HP, ukuran tombol, dan jawaban benar tidak
-// tersimpan di browser atau diminta di luar editor, dua jari di pegangan geser, kuis yang sedang berjalan tidak diambil alih, tombol kembali setelah keluar
-// akun, dan pemberitahuan "Kembalikan" yang tidak menutupi apa pun. Galat server yang sulit dibuat sungguhan (401, 413, 503) ditirukan di jaringan.
+// tersimpan di browser atau diminta di luar editor, dua jari di pegangan geser, kuis yang sedang berjalan tidak diambil alih, tombol kembali saat putus, macet,
+// keluar akun, atau berganti akun, dan pemberitahuan "Kembalikan" yang tidak menutupi apa pun. Galat server yang sulit dibuat sungguhan (401, 413, 503) ditirukan di jaringan.
 // --tanpa-kontrak melewati pemeriksaan bertanda [kontrak], yang butuh "unfinished", "issues", dan "quiz_unfinished" dari server.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -411,27 +411,106 @@ await run('Kuis yang sedang berjalan tidak diambil alih', async () => {
   await game.page.close();
 });
 
-await run('Tombol kembali setelah keluar akun', async () => {
-  const id = await newQuiz('Keluar', complete), t = await screen(null);
-  let user = { email: 'a@example.com', name: 'A', role: 'host' };
-  await t.page.route('**/api/me', async (route) => { await sleep(300); return route.fulfill({ json: user ? { login: true, user, may_host: true } : { login: true } }); });
-  await t.open(`/host?edit=${id}`);
-  await t.see('Soal 1 dari 5');
-  // Halaman yang disimpan utuh oleh browser: peristiwanya ditirukan, karena Playwright mematikan penyimpanan itu.
-  const event = (name) => t.page.evaluate((n) => void window.dispatchEvent(new PageTransitionEvent(n, { persisted: true })), name);
-  const seen = () => t.page.locator('#q-text').isVisible();
-  await event('pagehide');
-  await event('pageshow');
-  is('hidden until the server has answered', await seen(), false);
-  await sleep(500);
-  is('still logged in: as it was left', [await seen(), await t.value('q-text')], [true, complete[0].text]);
-  user = null;
-  await event('pagehide');
-  await event('pageshow');
-  is('logged out: hidden', await seen(), false);
-  await t.see('Masuk dengan Google');
-  is('and gone', await t.page.locator('textarea').count(), 0);
+await run('Tombol kembali: halaman tersembunyi sampai akunnya pasti', async () => {
+  const A = { email: 'a@example.com', name: 'A', role: 'host' }, B = { email: 'b@example.com', name: 'B', role: 'host' };
+  /** me: akun yang masuk, null bila sudah keluar, atau "putus", 500, "diam". */
+  const editor = async (name) => {
+    const quiz = await newQuiz(name, complete), t = await screen(null);
+    Object.assign(t, { quiz, me: A, checks: 0 });
+    await t.page.route('**/api/me', async (route) => {
+      t.checks++;
+      if (typeof t.me === 'string' || t.me === 500) t.expected = true;
+      if (t.me === 'diam') return;
+      if (t.me === 'putus') return route.abort('internetdisconnected');
+      if (t.me === 500) return route.fulfill({ status: 500, json: { error: 'failed' } });
+      const user = t.me;
+      await sleep(300);
+      return route.fulfill({ json: user ? { login: true, user, may_host: true } : { login: true } });
+    });
+    await t.open(`/host?edit=${quiz}`);
+    await t.see('Soal 1 dari 5');
+    // Halaman yang disimpan utuh oleh browser: peristiwanya ditirukan, karena Playwright mematikan penyimpanan itu.
+    t.event = (e) => t.page.evaluate((n) => void window.dispatchEvent(new PageTransitionEvent(n, { persisted: true })), e);
+    t.back = async () => { await t.event('pagehide'); await t.event('pageshow'); };
+    t.seen = () => t.page.locator('#q-text').isVisible();
+    /** Tidak terlihat, tidak ada untuk pembaca layar, dan tidak tercapai dengan Tab; tetapi masih terpasang. */
+    t.shut = async () => {
+      const reached = [];
+      for (let i = 0; i < 6; i++) { await t.page.keyboard.press('Tab'); reached.push(await t.page.evaluate(() => !!document.activeElement.closest('[inert]'))); }
+      return [await t.seen(), await t.page.getByRole('textbox').count(), await t.page.getByRole('radio').count(), reached.includes(true), await t.page.locator('#q-text').count()];
+    };
+    return t;
+  };
+  const shut = [false, 0, 0, false, 1];
+
+  const t = await editor('Kembali');
+  await t.page.locator('#q-text').focus();
+  await t.event('pagehide');
+  is('left hidden', await t.seen(), false);
+  await t.event('pageshow');
+  is('and hidden until the server has answered, with a text', [await t.seen(), await t.has('Memuat…')], [false, true]);
+  await sleep(600);
+  is('still logged in: as it was left', [await t.seen(), await t.value('q-text'), await t.focus()], [true, complete[0].text, 'q-text']);
+  t.me = null;
+  await t.back();
+  await t.see('Masuk lagi untuk membuka halaman ini');
+  is('logged out: nothing to see or reach', await t.shut(), shut);
+  t.me = B;
+  await t.click('Sudah masuk, lanjutkan');
+  await sleep(600);
+  is('another account starts with a fresh page', [t.asked.filter((x) => x === `GET /api/quizzes/${t.quiz}/questions`).length > 1, await t.seen()], [true, true]);
   await t.page.close();
+
+  for (const [me, answer, says] of [
+    ['putus', 'putus', /Server Khuizzz tidak menjawab/],
+    [500, refuse(503, 'failed'), 'Server belum bisa memeriksa akunmu.'],
+    ['diam', 'putus', /Server Khuizzz tidak menjawab/],
+    [null, refuse(401, 'login_required'), 'Masuk lagi untuk membuka halaman ini'],
+  ]) {
+    const u = await editor(`Kembali ${me}`), typed = `Belum tersimpan, ${me}`;
+    u.answer = answer;
+    await u.page.locator('#q-explanation').fill(typed);
+    while (!u.puts.length) await sleep(50);
+    await sleep(200);
+    u.me = me;
+    await u.back();
+    if (me === 'diam') {
+      await sleep(1000);
+      is('diam: a text while waiting', [await u.has('Memuat…'), await u.seen()], [true, false]);
+    }
+    await u.page.getByText(says).and(u.page.getByRole('alert')).last().waitFor({ timeout: 9500 });
+    is(`${me}: nothing to see or reach`, await u.shut(), shut);
+    await u.shot(`kembali-${me}`);
+    u.answer = null;
+    u.me = A;
+    if (me === 'putus') await u.page.evaluate(() => void window.dispatchEvent(new Event('online')));
+    else if (me === null) {
+      const link = u.page.getByRole('link', { name: 'Masuk di tab baru' });
+      is('logged out: logging in opens beside this page', [await link.getAttribute('target'), await link.getAttribute('href')], ['_blank', '/host?daftar']);
+      await u.page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange'))); // kembali dari tab itu
+    } else await u.click('Coba lagi');
+    await u.page.locator('#q-text').waitFor({ timeout: 3000 });
+    is(`${me}: the text is still there`, await u.value('q-explanation'), typed);
+    await u.saved(4000);
+    is(`${me}: and saved by itself`, (await stored(u.quiz))[0].explanation, typed);
+    await u.page.close();
+  }
+
+  // Akun lain dengan tulisan yang belum tersimpan: tulisan itu tidak boleh tampil. Dialog yang masih terbuka tidak menghalangi layar ini.
+  const v = await editor('Kembali akun lain');
+  v.answer = refuse(409, 'quiz_changed');
+  await v.page.locator('#q-explanation').fill('Rahasia A');
+  await v.see('Kuis ini sudah diubah di jendela lain.', 9000);
+  await v.click('Buka versi terbaru');
+  v.me = 'putus';
+  await v.back();
+  await v.page.getByText(/Server Khuizzz tidak menjawab/).waitFor();
+  is('an open dialog is hidden too', await v.page.getByRole('alertdialog').count(), 0);
+  v.me = B;
+  await v.click('Coba lagi');
+  await v.page.locator('#q-explanation').waitFor();
+  is('another account sees nothing of it', [await v.value('q-explanation'), await v.page.getByRole('alertdialog').count()], [complete[0].explanation, 0]);
+  await v.page.close();
 });
 
 await run('Kuis diubah di jendela lain', async () => {

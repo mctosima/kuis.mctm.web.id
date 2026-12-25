@@ -1,11 +1,12 @@
 import { Check, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, Plus, Undo2, X } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { call, offlineText, type Problem } from '../../api';
 import { Desert } from '../../Desert';
 import { cn } from '../../shared';
 import { id } from '../../strings';
 import type { QuizContent } from '../../types';
 import { HostButton, listAddress } from '../HostButton';
+import { Hidden } from '../Login';
 import { Confirm, Modal } from '../Modal';
 import { type Answer, Autosave } from './autosave.ts';
 import { copier, isContent, isLost } from './copy.ts';
@@ -193,6 +194,13 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     window.addEventListener('pageshow', back);
     return () => window.removeEventListener('pageshow', back);
   }, [auto]);
+
+  // The same account is logged in again, so what stopped a save meanwhile is solved.
+  const hidden = useContext(Hidden);
+  useEffect(() => {
+    const { failures, stop } = auto.status;
+    if (!hidden && (failures > 0 || stop === 'login_required' || stop === 'not_host')) auto.retry();
+  }, [hidden, auto]);
 
   const show = (key: number) => {
     setList((all) => all.map((e) => (e.fresh && e.key !== key ? { ...e, fresh: false } : e)));
