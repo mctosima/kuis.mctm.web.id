@@ -21,6 +21,8 @@ const (
 	pingEvery    = 15 * time.Second
 )
 
+const errTooManyCodes game.Error = "too_many_codes"
+
 // link is one browser connection. Messages queue up and a slow browser is
 // dropped rather than slowing the class; it reconnects and gets a snapshot.
 type link struct {
@@ -95,6 +97,11 @@ func (l *link) write() {
 // -public-url, which has another address than the server in a release. The first
 // message says who is connecting; everything after it goes to the hub.
 func (s *server) socket(w http.ResponseWriter, r *http.Request) {
+	from := s.limits.visitor(r)
+	if !s.limits.connections.take(from) {
+		tooMany(w) // the page sees a lost connection, keeps the seat, and tries again by itself
+		return
+	}
 	var site []string
 	if origin := s.siteOrigin(); origin != "" {
 		site = []string{origin}
@@ -123,7 +130,14 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 			l.Send(map[string]string{"type": "address", "join_url": address})
 		}
 	case "join":
-		session, err = s.hub.Join(hello, l)
+		// Only a player without a token can search for codes. A phone with a seat always comes back.
+		if hello.Token == "" && !s.limits.codes.allows(from) {
+			err = errTooManyCodes
+			break
+		}
+		if session, err = s.hub.Join(hello, l); err == game.ErrNotFound {
+			s.limits.codes.take(from)
+		}
 	default:
 		return
 	}

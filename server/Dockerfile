@@ -12,4 +12,4 @@ LABEL org.opencontainers.image.source=https://github.com/mctosima/kuis.mctm.web.
 COPY --from=build /kuis /src/sample-quiz.json /
 WORKDIR /
 EXPOSE 3109
-ENTRYPOINT ["/kuis", "-quiz", "/sample-quiz.json", "-web", "/no-front-end", "-public-url", "https://kuis.mctm.web.id"]
+ENTRYPOINT ["/kuis", "-quiz", "/sample-quiz.json", "-web", "/no-front-end", "-public-url", "https://kuis.mctm.web.id", "-behind-cloudflare"]

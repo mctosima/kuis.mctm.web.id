@@ -95,10 +95,12 @@ func (s *server) hostOnly(next hostHandler) http.HandlerFunc {
 		return teacherOnly(func(w http.ResponseWriter, r *http.Request) { next(w, r, 0) })
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		u, err := s.login.User(r)
+		u, err := s.user(r)
 		switch {
 		case errors.Is(err, login.ErrNoSession):
 			reply(w, http.StatusUnauthorized, map[string]string{"error": "login_required"})
+		case errors.Is(err, errTooMany):
+			tooMany(w)
 		case err != nil:
 			unavailable(w, "check a session", err)
 		case !u.MayHost():
@@ -120,9 +122,13 @@ func (s *server) me(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusOK, map[string]any{"login": false})
 		return
 	}
-	u, err := s.login.User(r)
+	u, err := s.user(r)
 	if errors.Is(err, login.ErrNoSession) {
 		reply(w, http.StatusOK, map[string]any{"login": true})
+		return
+	}
+	if errors.Is(err, errTooMany) {
+		tooMany(w)
 		return
 	}
 	if err != nil {
@@ -163,7 +169,7 @@ func (s *server) finishLogin(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, login.ErrAttempt):
 		reply(w, http.StatusBadRequest, map[string]string{"error": "login_expired"})
 	case errors.Is(err, login.ErrToken):
-		log.Printf("login: %v", err)
+		s.limits.badLogin.printf("login: %v", err)
 		reply(w, http.StatusBadRequest, map[string]string{"error": "login_failed"})
 	default:
 		unavailable(w, "login", err)

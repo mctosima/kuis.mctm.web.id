@@ -33,6 +33,7 @@ export const id = {
     locked: 'Ruang sudah dikunci. Minta pengajar membukanya.',
     late_blocked: 'Kuis sudah dimulai dan peserta baru tidak bisa masuk.',
     finished: 'Kuis ini sudah selesai.',
+    too_many_codes: 'Terlalu banyak kode salah dari Wi-Fi ini. Tunggu sebentar, lalu coba lagi.',
     server_full: 'Server sedang penuh. Coba lagi beberapa menit lagi.',
     game_full: 'Kuis ini sudah penuh.',
     name_invalid: 'Isi nama 1 sampai 20 huruf.',

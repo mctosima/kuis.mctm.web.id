@@ -21,6 +21,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - A phone preview shows the question as players will see it, while typing (K-076). On smaller screens "Lihat di HP" opens it.
   - When a quiz was changed in another window, teachers save their version as a new quiz or open the latest version. Nothing is overwritten.
 - A waiting room can be closed with "Tutup ruang".
+- The server refuses floods of connections, wrong codes, and login requests from one address (K-052). A class that shares one Wi-Fi stays far below the limits.
 - The first private release is live at `kuis.mctm.web.id` since 2026-12-24. Later ones are built and deployed automatically after Martin approves them (K-045 to K-047).
 
 ### Changed

@@ -37,6 +37,7 @@ type server struct {
 	quizzes   library.Library
 	login     *login.Login // nil when Google login is off
 	memory    quizMemory
+	limits    *limits      // nil means the default ones, without Cloudflare
 }
 
 func main() {
@@ -44,6 +45,7 @@ func main() {
 	web := flag.String("web", "../web/dist", "folder with the built front end")
 	quiz := flag.String("quiz", "sample-quiz.json", "quiz file")
 	public := flag.String("public-url", "", "address players open; default is this computer on the Wi-Fi")
+	cloudflare := flag.Bool("behind-cloudflare", false, "every request comes through the Cloudflare Tunnel: believe its Cf-Connecting-Ip")
 	flag.Parse()
 
 	_, port, err := net.SplitHostPort(*addr)
@@ -67,7 +69,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("login: %v", err)
 	}
-	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port, quizzes: quizzes, login: accounts}
+	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port, quizzes: quizzes, login: accounts, limits: newLimits(defaultRates, *cloudflare)}
 	if _, err := s.sample(); err != nil {
 		log.Fatalf("%s: %v", *quiz, err)
 	}
@@ -140,6 +142,9 @@ func version(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) routes(web string) http.Handler {
+	if s.limits == nil {
+		s.limits = newLimits(defaultRates, false)
+	}
 	mux := http.NewServeMux()
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/me", s.me)
@@ -152,8 +157,8 @@ func (s *server) routes(web string) http.Handler {
 	api.HandleFunc("PUT /api/quizzes/{id}/questions", s.hostOnly(s.bounded(maxQuestionsBody, 0, s.saveQuestions)))
 	api.HandleFunc("POST /api/games", s.hostOnly(s.bounded(maxQuizBody, 0, s.createGame)))
 	if s.login != nil {
-		api.HandleFunc("POST /api/login/start", s.startLogin)
-		api.HandleFunc("POST /api/login", s.finishLogin)
+		api.HandleFunc("POST /api/login/start", s.limitLogin(s.startLogin))
+		api.HandleFunc("POST /api/login", s.limitLogin(s.finishLogin))
 		api.HandleFunc("POST /api/logout", s.endLogin)
 	}
 	for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"} {
