@@ -26,6 +26,9 @@ const (
 	// A full quiz has about 2,000 values. Small ones, such as empty options, take
 	// many times their size once they are decoded, so the bytes alone are no limit.
 	maxQuestionsValues = 10_000
+	// Room for every setting, with a warm-up question that uses all of settings.Longest.
+	maxSettingsBody   = 64 << 10
+	maxSettingsValues = 500
 )
 
 // sample reads the file each time, so edits apply to the next game.
@@ -123,6 +126,25 @@ func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	return false
 }
 
+// readContent reads what a host wrote, within these limits.
+func readContent(w http.ResponseWriter, r *http.Request, v any, bytes int64, values int) bool {
+	body := json.NewDecoder(&valueLimit{Reader: http.MaxBytesReader(w, r.Body, bytes), left: values})
+	body.DisallowUnknownFields() // better refused than lost
+	err := body.Decode(v)
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) || errors.Is(err, errTooManyValues) {
+		// A browser that is cut off while it still sends reports a lost connection instead of this answer.
+		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 4*maxQuestionsBody))
+		reply(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "quiz_too_large"})
+		return false
+	}
+	if err != nil {
+		reply(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+		return false
+	}
+	return true
+}
+
 func (s *server) listQuizzes(w http.ResponseWriter, r *http.Request, host int64) {
 	list, err := s.quizzes.Quizzes(r.Context(), host)
 	if err != nil {
@@ -138,13 +160,16 @@ func (s *server) listQuizzes(w http.ResponseWriter, r *http.Request, host int64)
 	reply(w, http.StatusOK, answer)
 }
 
-// addQuiz makes an empty quiz, or a copy of the one in "from".
+// addQuiz makes an empty quiz, or a copy of the one in "from". "settings_from" copies only the settings of a quiz.
+// "settings" replace those of "from", and stand in for those of "settings_from" when that quiz is gone.
 func (s *server) addQuiz(w http.ResponseWriter, r *http.Request, host int64) {
 	var ask struct {
-		Title string `json:"title"`
-		From  *int64 `json:"from"`
+		Title        string          `json:"title"`
+		From         *int64          `json:"from"`
+		SettingsFrom *int64          `json:"settings_from"`
+		Settings     settings.Values `json:"settings"`
 	}
-	if !readBody(w, r, &ask) {
+	if !readContent(w, r, &ask, maxSettingsBody, maxSettingsValues) {
 		return
 	}
 	title, err := library.CleanTitle(ask.Title)
@@ -152,7 +177,20 @@ func (s *server) addQuiz(w http.ResponseWriter, r *http.Request, host int64) {
 	if err == nil && ask.From != nil {
 		q, err = s.quiz(r.Context(), host, *ask.From)
 	}
+	copied := false
+	if err == nil && ask.SettingsFrom != nil {
+		var source game.Quiz
+		source, err = s.quiz(r.Context(), host, *ask.SettingsFrom)
+		if copied = err == nil; copied {
+			q.Settings = source.Settings
+		} else if errors.Is(err, library.ErrNotFound) {
+			err = nil
+		}
+	}
 	if err == nil {
+		if ask.Settings != nil && !copied {
+			q.Settings, _ = settings.Merge(q.Settings, ask.Settings)
+		}
 		q.Title = title
 		q.ID, err = s.quizzes.AddQuiz(r.Context(), host, q)
 	}
@@ -205,7 +243,8 @@ func (s *server) questions(w http.ResponseWriter, r *http.Request, host int64) {
 	}
 	reply(w, http.StatusOK, map[string]any{
 		"title": q.Title, "revision": revision, "questions": q.Questions, "issues": library.Issues(q.Questions),
-		"limits": library.MaxContent, "types": settings.Types,
+		"settings": settings.Known(q.Settings), // only to take along in a copy
+		"limits":   library.MaxContent, "types": settings.Types,
 	})
 }
 
@@ -216,17 +255,10 @@ func (s *server) saveQuestions(w http.ResponseWriter, r *http.Request, host int6
 		Revision  string               `json:"revision"`
 		Questions *[]settings.Question `json:"questions"` // a missing list must not empty the quiz
 	}
-	body := json.NewDecoder(&valueLimit{Reader: http.MaxBytesReader(w, r.Body, maxQuestionsBody), left: maxQuestionsValues})
-	body.DisallowUnknownFields() // better refused than lost
-	err := body.Decode(&ask)
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) || errors.Is(err, errTooManyValues) {
-		// A browser that is cut off while it still sends reports a lost connection instead of this answer.
-		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 4*maxQuestionsBody))
-		reply(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "quiz_too_large"})
+	if !readContent(w, r, &ask, maxQuestionsBody, maxQuestionsValues) {
 		return
 	}
-	if err != nil || ask.Questions == nil {
+	if ask.Questions == nil {
 		reply(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
 		return
 	}
@@ -252,6 +284,66 @@ func (s *server) saveQuestions(w http.ResponseWriter, r *http.Request, host int6
 	reply(w, http.StatusOK, map[string]any{"revision": revision, "issues": issues})
 }
 
+// settings sends the answer of the warm-up question, so like the questions it is only for the host who owns the quiz.
+func (s *server) settings(w http.ResponseWriter, r *http.Request, host int64) {
+	id, err := quizID(r)
+	var q game.Quiz
+	if err == nil {
+		q, err = s.quizzes.Quiz(r.Context(), host, id)
+	}
+	var revision string
+	if err == nil {
+		revision, err = settings.Revision(q.Settings)
+	}
+	var state map[string]any
+	if err == nil {
+		state, err = settingsState(q.Settings, revision, settings.Check(q.Settings))
+	}
+	if err != nil {
+		refuse(w, "read settings", err)
+		return
+	}
+	state["title"], state["values"] = q.Title, settings.Known(q.Settings)
+	state["groups"], state["settings"] = settings.Groups, settings.Definitions
+	state["limits"], state["types"] = library.MaxContent, settings.Types // of the warm-up question
+	reply(w, http.StatusOK, state)
+}
+
+// saveSettings stores every value that can be used, and names the others in "problems".
+func (s *server) saveSettings(w http.ResponseWriter, r *http.Request, host int64) {
+	var ask struct {
+		Revision string           `json:"revision"`
+		Values   *settings.Values `json:"values"` // missing values must not reset the quiz
+	}
+	if !readContent(w, r, &ask, maxSettingsBody, maxSettingsValues) {
+		return
+	}
+	if ask.Values == nil {
+		reply(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+		return
+	}
+	id, err := quizID(r)
+	var saved library.SavedSettings
+	if err == nil {
+		saved, err = s.quizzes.SaveSettings(r.Context(), host, id, ask.Revision, *ask.Values)
+	}
+	var state map[string]any
+	if err == nil {
+		state, err = settingsState(saved.Values, saved.Revision, saved.Problems)
+	}
+	if err != nil {
+		refuse(w, "save settings", err)
+		return
+	}
+	reply(w, http.StatusOK, state)
+}
+
+// settingsState is what the page needs after reading and after every save.
+func settingsState(stored settings.Values, revision string, problems []settings.Problem) (map[string]any, error) {
+	advice, ranges, err := settings.Advise(stored)
+	return map[string]any{"revision": revision, "problems": problems, "advice": advice, "ranges": ranges}, err
+}
+
 func (s *server) deleteQuiz(w http.ResponseWriter, r *http.Request, host int64) {
 	id, err := quizID(r)
 	if err == nil {
@@ -275,7 +367,7 @@ func (s *server) quizInfo(w http.ResponseWriter, r *http.Request, host int64) {
 		refuse(w, "read a quiz", err)
 		return
 	}
-	rules, err := settings.Resolve(q.Settings)
+	rules, err := settings.Resolve(settings.Known(q.Settings))
 	if err != nil {
 		refuse(w, "read a quiz", broken{err})
 		return
@@ -291,7 +383,7 @@ func (s *server) quizInfo(w http.ResponseWriter, r *http.Request, host int64) {
 		"title": q.Title, "questions": len(q.Questions), "issues": library.Issues(q.Questions), "levels": levels,
 		"warmup": rules.WarmupEnabled, "time_limit": rules.TimeLimit,
 		"discussion": rules.DiscussionEnabled, "revote_scoring": rules.RevoteScoring,
-		"speed_bonus": rules.SpeedBonusMax,
+		"speed_bonus": rules.SpeedBonusMax, "changed": settings.Changes(q.Settings),
 	})
 }
 
@@ -304,6 +396,7 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request, host int64) 
 	}
 	q, err := s.quiz(r.Context(), host, ask.Quiz)
 	if err == nil {
+		q.Settings = settings.Known(q.Settings)
 		// The same issues as on the start page, which offers no game when there are any.
 		if issues := library.Issues(q.Questions); len(issues) > 0 || len(q.Questions) == 0 {
 			reply(w, http.StatusUnprocessableEntity, map[string]any{"error": "quiz_unfinished", "issues": issues})

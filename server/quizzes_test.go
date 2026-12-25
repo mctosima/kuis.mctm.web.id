@@ -79,7 +79,7 @@ func TestQuizzesNeedTheirHost(t *testing.T) {
 	one := fmt.Sprint("/api/quizzes/", id)
 	for _, c := range []struct{ method, path string }{
 		{"GET", "/api/quizzes"}, {"POST", "/api/quizzes"}, {"GET", one}, {"PATCH", one}, {"DELETE", one},
-		{"GET", one + "/questions"}, {"PUT", one + "/questions"},
+		{"GET", one + "/questions"}, {"PUT", one + "/questions"}, {"GET", one + "/settings"}, {"PUT", one + "/settings"},
 	} {
 		player.send(c.method, c.path, ask{"title": "x"}, 403, "not_host")
 		nobody.send(c.method, c.path, ask{"title": "x"}, 401, "login_required")
@@ -100,6 +100,7 @@ func TestQuizzesNeedTheirHost(t *testing.T) {
 		own    int
 	}{
 		"read": {s.questions, "", 200}, "save": {s.saveQuestions, `{"questions":[]}`, 200}, "info": {s.quizInfo, "", 200},
+		"read settings": {s.settings, "", 200}, "save settings": {s.saveSettings, `{"values":{}}`, 200},
 		"open": {s.createGame, fmt.Sprintf(`{"quiz":%d}`, mine), 422},
 	} {
 		for host, want := range map[int64]int{1: c.own, 2: 404} {
@@ -324,4 +325,129 @@ func TestHostEditsQuestions(t *testing.T) {
 	if _, after, _ := b.do("GET", copied, nil); after != before || !strings.Contains(after, `"settings":{"time_limit":20}`) {
 		t.Errorf("before %s\nafter  %s", before, after)
 	}
+}
+
+func TestHostChangesSettings(t *testing.T) {
+	srv, google := loginServer(t)
+	b := newTeacher(t, srv)
+	b.logIn(google, "admin@example.com")
+	quiz := b.send("POST", "/api/quizzes", ask{"title": "Baru", "from": 0}, 201, "id")
+	info := fmt.Sprint("/api/quizzes/", quiz)
+	path := info + "/settings"
+	type page struct {
+		Title    string
+		Revision string
+		Values   map[string]any
+		Groups   []settings.Group
+		Settings []map[string]any
+		Ranges   []settings.Range
+	}
+	read := func(path string) (p page) {
+		t.Helper()
+		_, text, _ := b.do("GET", path, nil)
+		if err := json.Unmarshal([]byte(text), &p); err != nil || p.Revision == "" || p.Values == nil {
+			t.Fatalf("%s: %v", text, err)
+		}
+		return p
+	}
+	start := read(path)
+	if start.Title != "Baru" || len(start.Values) != 0 || len(start.Groups) == 0 || len(start.Settings) != len(settings.Definitions) || start.Settings[0]["default"] != true || len(start.Ranges) != 3 {
+		t.Errorf("the page gets %+v", start)
+	}
+	for _, part := range []string{`"problems":[]`, `"advice":[]`, `"label":"Setelah setiap soal"`, `"limits":{`, `"types":{`} {
+		b.send("GET", path, nil, 200, part)
+	}
+	b.send("GET", info, nil, 200, `"changed":[]`)
+
+	// What can be used is saved, and the rest is named.
+	b.send("PUT", path, ask{"revision": start.Revision, "values": ask{"confidence.enabled": false, "time_limit": 60, "leaderboard.size": "banyak"}}, 200,
+		`"problems":[{"code":"number_invalid","setting":"leaderboard.size"}]`)
+	now := read(path)
+	if len(now.Values) != 2 || now.Values["time_limit"] != 60.0 {
+		t.Errorf("stored %v", now.Values)
+	}
+	b.send("GET", info, nil, 200, `"changed":[{"label":"Tanya keyakinan","on":false},{"label":"Batas waktu","value":"60 detik"}]`)
+	b.send("GET", info, nil, 200, `"time_limit":60`)
+	b.send("PUT", path, ask{"revision": start.Revision, "values": ask{"time_limit": 90}}, 409, "quiz_changed")
+	b.send("PUT", path, ask{"revision": start.Revision, "values": ask{"confidence.enabled": false, "time_limit": 60}}, 200, now.Revision) // the first answer was lost
+	b.send("PUT", path, ask{"revision": now.Revision, "values": ask{"discussion.show_distribution": true, "time_limit": 60}}, 200, `"advice":[{"setting":"discussion.show_distribution","code":"warn"}]`)
+
+	now = read(path)
+	b.send("PUT", path, ask{"revision": now.Revision}, 400, "bad_request")
+	b.send("PUT", path, nil, 400, "bad_request")
+	b.send("PUT", path, ask{"revision": now.Revision, "values": ask{}, "value": 1}, 400, "bad_request")
+	b.send("PUT", path, ask{"revision": now.Revision, "values": ask{"discussion.prompt": strings.Repeat("x", maxSettingsBody)}}, 413, "quiz_too_large")
+	b.send("PUT", path, ask{"revision": now.Revision, "values": ask{"confidence.levels": make([]int, maxSettingsValues+1)}}, 413, "quiz_too_large")
+	b.send("PUT", "/api/quizzes/0/settings", ask{"values": ask{}}, 404, "quiz_not_found")
+	b.send("GET", "/api/quizzes/0/settings", nil, 404, "quiz_not_found")
+	if got := read(path); got.Revision != now.Revision {
+		t.Errorf("a refused save changed the settings: %v", got.Values)
+	}
+
+	// The start page may be on the projector, so it never gets the warm-up question.
+	long := func(n int) string { return strings.Repeat("\u0001", n) } // six bytes each on the way
+	size, limits := settings.Types["multiple_choice"].Max, settings.Longest
+	warmup := ask{"type": "multiple_choice", "text": "Rahasia" + long(limits.Text-7), "options": slices.Repeat([]string{long(limits.Option)}, size), "correct": 2, "explanation": long(limits.Explanation)}
+	b.send("PUT", path, ask{"revision": now.Revision, "values": ask{"warmup.question": warmup}}, 200, `"problems":[]`)
+	b.send("GET", path, nil, 200, "Rahasia")
+	if _, text, _ := b.do("GET", info, nil); strings.Contains(text, "Rahasia") || !strings.Contains(text, `"changed":[{"label":"Isi soal pemanasan"}]`) {
+		t.Errorf("the start page gets %.300s", text)
+	}
+	b.send("POST", "/api/games", ask{"quiz": quiz}, 201, "code")
+}
+
+func TestSettingsGoAlongInACopy(t *testing.T) {
+	srv, google := loginServer(t)
+	b := newTeacher(t, srv)
+	b.logIn(google, "admin@example.com")
+	source := b.send("POST", "/api/quizzes", ask{"title": "Asal", "from": 0, "settings": ask{"time_limit": 60, "leaderboard.size": 99}}, 201, `"questions":5`)
+	path := func(id int64, what string) string { return fmt.Sprintf("/api/quizzes/%d/%s", id, what) }
+	has := func(id int64, want string) {
+		t.Helper()
+		b.send("GET", path(id, "settings"), nil, 200, `"values":`+want)
+	}
+	has(source, `{"time_limit":60}`)
+	b.send("GET", path(source, "questions"), nil, 200, `"settings":{"time_limit":60}`)
+	has(b.send("POST", "/api/quizzes", ask{"title": "a", "from": source}, 201, `"questions":5`), `{"time_limit":60}`)
+	has(b.send("POST", "/api/quizzes", ask{"title": "b", "from": source, "settings": ask{"add_time_step": 20}}, 201, `"questions":5`), `{"add_time_step":20}`)
+	// The editor makes an empty copy and sends the questions after it.
+	mine := ask{"time_limit": 90}
+	has(b.send("POST", "/api/quizzes", ask{"title": "c", "settings_from": source, "settings": mine}, 201, `"questions":0`), `{"time_limit":60}`)
+	b.send("DELETE", fmt.Sprint("/api/quizzes/", source), nil, 200, "ok")
+	has(b.send("POST", "/api/quizzes", ask{"title": "d", "settings_from": source, "settings": mine}, 201, `"questions":0`), `{"time_limit":90}`)
+	b.send("POST", "/api/quizzes", ask{"title": "e", "from": source, "settings": mine}, 404, "quiz_not_found")
+	b.send("POST", "/api/quizzes", ask{"title": "e", "settings": ask{"x": strings.Repeat("x", maxSettingsBody)}}, 413, "quiz_too_large")
+}
+
+// A newer version, or an older one that is running again, may have stored settings that this one does not know.
+func TestUnknownSettingsDoNotStopAQuiz(t *testing.T) {
+	s := &server{quizzes: library.NewMemory(), hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json"}
+	q, err := s.sample()
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.Settings = settings.Values{"baru.sekali": json.RawMessage(`{"a":1}`), "time_limit": json.RawMessage("60")}
+	strange, err := s.quizzes.AddQuiz(t.Context(), 1, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.Settings = settings.Values{"time_limit": json.RawMessage("4")}
+	wrong, err := s.quizzes.AddQuiz(t.Context(), 1, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	try := func(handle hostHandler, id int64, body string, status int, part string) {
+		t.Helper()
+		w, r := httptest.NewRecorder(), httptest.NewRequest("POST", "/", strings.NewReader(body))
+		r.SetPathValue("id", fmt.Sprint(id))
+		if handle(w, r, 1); w.Code != status || !strings.Contains(w.Body.String(), part) {
+			t.Errorf("%d %.400s, want %d with %s", w.Code, w.Body, status, part)
+		}
+	}
+	try(s.settings, strange, "", 200, `"values":{"time_limit":60}`)
+	try(s.quizInfo, strange, "", 200, `"time_limit":60`)
+	try(s.createGame, strange, fmt.Sprintf(`{"quiz":%d}`, strange), 201, "code")
+	// A value that is no longer allowed is shown and can be fixed, but never replaced silently.
+	try(s.settings, wrong, "", 200, `"problems":[{"code":"out_of_range","setting":"time_limit"}]`)
+	try(s.quizInfo, wrong, "", 422, "quiz_invalid")
 }

@@ -4,16 +4,13 @@ package settings
 
 import (
 	"bytes"
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
-
-//go:embed defaults.json
-var defaultsJSON []byte
 
 // Level is one confidence choice, ordered from least to most sure.
 type Level struct {
@@ -74,36 +71,6 @@ type Rules struct {
 	JoinMaxPlayers       *int     `json:"join.max_players"`
 }
 
-type definition struct {
-	Key         string          `json:"key"`
-	Type        string          `json:"type"`
-	PerQuestion bool            `json:"per_question"`
-	Min         *int            `json:"min"`
-	Max         *int            `json:"max"`
-	Values      []string        `json:"values"`
-	NullLabel   string          `json:"null_label"`
-	Default     json.RawMessage `json:"default"`
-}
-
-var (
-	definitions = map[string]definition{}
-	defaults    = Values{}
-)
-
-func init() {
-	var file struct{ Settings []definition }
-	if err := json.Unmarshal(defaultsJSON, &file); err != nil {
-		panic("defaults.json: " + err.Error())
-	}
-	for _, d := range file.Settings {
-		definitions[d.Key] = d
-		defaults[d.Key] = d.Default
-	}
-	if _, err := Resolve(); err != nil {
-		panic("defaults.json: " + err.Error())
-	}
-}
-
 // Resolve merges layers over the Khuizzz defaults; later layers win.
 func Resolve(layers ...Values) (Rules, error) {
 	merged := maps.Clone(defaults)
@@ -125,73 +92,10 @@ func Resolve(layers ...Values) (Rules, error) {
 	if err := dec.Decode(&r); err != nil {
 		return Rules{}, err
 	}
-	if r.SuggestMin > r.SuggestMax {
-		return Rules{}, fmt.Errorf("discussion.suggest_min is above discussion.suggest_max")
+	if list := crossed(merged); len(list) > 0 {
+		return Rules{}, list[0]
 	}
 	return r, nil
-}
-
-func validate(key string, raw json.RawMessage) error {
-	d, ok := definitions[key]
-	if !ok {
-		return fmt.Errorf("unknown setting %s", key)
-	}
-	bad := func(why string) error { return fmt.Errorf("%s: %s", key, why) }
-	if string(raw) == "null" {
-		if d.NullLabel == "" {
-			return bad("needs a value")
-		}
-		return nil
-	}
-	switch d.Type {
-	case "bool":
-		var v bool
-		if json.Unmarshal(raw, &v) != nil {
-			return bad("must be true or false")
-		}
-	case "int":
-		var v int
-		if json.Unmarshal(raw, &v) != nil {
-			return bad("must be a whole number")
-		}
-		if v < *d.Min || v > *d.Max {
-			return bad(fmt.Sprintf("must be between %d and %d", *d.Min, *d.Max))
-		}
-	case "enum":
-		var v string
-		if json.Unmarshal(raw, &v) != nil || !slices.Contains(d.Values, v) {
-			return bad("must be one of " + strings.Join(d.Values, ", "))
-		}
-	case "text":
-		var v string
-		if json.Unmarshal(raw, &v) != nil || strings.TrimSpace(v) == "" || len([]rune(v)) > *d.Max {
-			return bad(fmt.Sprintf("must be text of 1 to %d characters", *d.Max))
-		}
-	case "levels":
-		var v []Level
-		if json.Unmarshal(raw, &v) != nil || len(v) < 2 || len(v) > 4 {
-			return bad("needs 2 to 4 levels")
-		}
-		for _, l := range v {
-			if strings.TrimSpace(l.Label) == "" {
-				return bad("every level needs a label")
-			}
-			if min(l.Correct, l.Wrong) < *d.Min || max(l.Correct, l.Wrong) > *d.Max {
-				return bad(fmt.Sprintf("points must be between %d and %d", *d.Min, *d.Max))
-			}
-		}
-	case "question":
-		var v Question
-		if json.Unmarshal(raw, &v) != nil {
-			return bad("must be a question")
-		}
-		if err := v.Check(); err != nil {
-			return bad(err.Error())
-		}
-	default:
-		return bad("has unknown type " + d.Type)
-	}
-	return nil
 }
 
 // Size is how many options a question type needs.
@@ -206,11 +110,14 @@ var Types = map[string]Size{
 	"true_false":      {Min: 2, Max: 2},
 }
 
-// Problem is one thing in a question that keeps it from being played.
+// Problem is one thing in a question that keeps it from being played, or in a setting that keeps it from being used.
 type Problem struct {
 	Code    string `json:"code"`
 	Option  int    `json:"option,omitempty"`  // 1 is the first, like Question.Correct
 	Setting string `json:"setting,omitempty"` // the key
+	Level   int    `json:"level,omitempty"`   // of confidence, 1 being the first
+	Field   string `json:"field,omitempty"`   // of that level
+	Other   string `json:"other,omitempty"`   // the key of the setting that it does not go together with
 	// Unfinished means that something is still missing. Anything else is a value
 	// that is never right.
 	Unfinished bool `json:"-"`
@@ -277,6 +184,38 @@ func (q Question) Problems() []Problem {
 		}
 	}
 	return list
+}
+
+// Longest is the most characters that the texts of a question may have. It protects the server.
+var Longest = struct{ Text, Option, Explanation int }{Text: 2000, Option: 300, Explanation: 2000}
+
+// TooLong lists the texts that are over the limit. Like Problems, it stays short.
+func (q Question) TooLong() []Problem {
+	var list []Problem
+	length := func(code, text string, limit, option int) {
+		if utf8.RuneCountInString(text) > limit {
+			list = append(list, Problem{Code: code, Option: option, detail: code})
+		}
+	}
+	length("text_too_long", q.Text, Longest.Text, 0)
+	for i, o := range q.Options[:min(len(q.Options), Types[q.Type].Max)] {
+		length("option_too_long", o, Longest.Option, i+1)
+	}
+	length("explanation_too_long", q.Explanation, Longest.Explanation, 0)
+	return list
+}
+
+// Clean drops the one character that Postgres cannot store. Spaces and line breaks stay, because they matter in code.
+func (q *Question) Clean() {
+	clean := func(text *string) { *text = strings.ReplaceAll(*text, "\x00", "") }
+	if q.Options == nil {
+		q.Options = []string{} // not null
+	}
+	clean(&q.Text)
+	clean(&q.Explanation)
+	for i := range q.Options {
+		clean(&q.Options[i])
+	}
 }
 
 // short keeps a name that someone else made up from filling an answer.

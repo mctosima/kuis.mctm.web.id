@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -73,6 +74,7 @@ func Run(t *testing.T, lib library.Library, host, other int64) {
 	}
 
 	saveQuestions(t, lib, host, id)
+	saveSettings(t, lib, host, id)
 
 	// Another host cannot see, change, or delete it.
 	_, readErr := lib.Quiz(ctx, other, id)
@@ -82,7 +84,14 @@ func Run(t *testing.T, lib library.Library, host, other int64) {
 		_, err = lib.SaveQuestions(ctx, host, id, current, nil)
 		return err
 	}
+	saveSettingsAs := func(host, id int64) error {
+		current, err := settings.Revision(got.Settings)
+		must(err)
+		_, err = lib.SaveSettings(ctx, host, id, current, nil)
+		return err
+	}
 	for what, err := range map[string]error{
+		"save settings": saveSettingsAs(other, id), "save settings of unknown": saveSettingsAs(host, 1<<60), "save settings of the sample": saveSettingsAs(host, 0),
 		"read": readErr, "rename": lib.RenameQuiz(ctx, other, id, "Dicuri"), "delete": lib.DeleteQuiz(ctx, other, id),
 		"rename unknown": lib.RenameQuiz(ctx, host, 1<<60, "x"), "delete unknown": lib.DeleteQuiz(ctx, host, 1<<60),
 		"save": saveAs(other, id), "save unknown": saveAs(host, 1<<60), "save the sample": saveAs(host, 0),
@@ -226,5 +235,126 @@ func saveQuestions(t *testing.T, lib library.Library, host, id int64) {
 	}
 	if save(now, before.Questions) != first {
 		t.Error("the old questions got a new revision")
+	}
+}
+
+// saveSettings needs a quiz with settings, and leaves it as it was.
+func saveSettings(t *testing.T, lib library.Library, host, id int64) {
+	ctx := t.Context()
+	read := func() (game.Quiz, string) {
+		t.Helper()
+		q, err := lib.Quiz(ctx, host, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		revision, err := settings.Revision(q.Settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return q, revision
+	}
+	save := func(from string, sent settings.Values) library.SavedSettings {
+		t.Helper()
+		saved, err := lib.SaveSettings(ctx, host, id, from, sent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, now := read(); now != saved.Revision {
+			t.Errorf("save returned revision %s, but reading gives %s", saved.Revision, now)
+		}
+		return saved
+	}
+	raw := func(s string) json.RawMessage { return json.RawMessage(s) }
+	before, first := read()
+
+	// Every type of value, one that is the default, and one that cannot be used.
+	sent := settings.Values{
+		"confidence.enabled": raw("false"), "time_limit": raw("60"), "leaderboard.show": raw(`"never"`), "discussion.prompt": raw(`"<Ayo> & \"diskusi\" 🤠"`),
+		"confidence.levels": raw(`[{"wrong":0, "label":"Ragu","correct":1},{"label":"Yakin\u0000","correct":2,"wrong":-1}]`),
+		"warmup.question":   raw(`{"type":"true_false","text":"Uji\u0000","options":["Benar","Salah"],"correct":1,"explanation":""}`),
+		"auto_advance":      raw("null"), "leaderboard.size": raw("99"),
+	}
+	saved := save(first, sent)
+	if len(saved.Problems) != 1 || saved.Problems[0].Setting != "leaderboard.size" {
+		t.Errorf("problems %+v", saved.Problems)
+	}
+	after, second := read()
+	if len(after.Settings) != 6 || string(after.Settings["time_limit"]) != "60" || len(after.Questions) != len(before.Questions) || after.Title != before.Title {
+		t.Errorf("after saving: %+v", after)
+	}
+	rules, err := settings.Resolve(after.Settings)
+	if err != nil || rules.ConfidenceEnabled || rules.ConfidenceLevels[1].Label != "Yakin" || rules.WarmupQuestion.Text != "Uji" || rules.DiscussionPrompt != `<Ayo> & "diskusi" 🤠` {
+		t.Errorf("the rules are %+v, %v", rules, err)
+	}
+
+	// A window that still shows the old settings cannot replace the new ones, but the same save again is fine.
+	for _, stale := range []string{first, "", "made up"} {
+		if _, err := lib.SaveSettings(ctx, host, id, stale, settings.Values{"time_limit": raw("90")}); !errors.Is(err, library.ErrChanged) {
+			t.Errorf("save from revision %q: %v, want ErrChanged", stale, err)
+		}
+	}
+	if again := save(first, sent); again.Revision != second || len(again.Problems) != 1 {
+		t.Errorf("the same settings again: %+v, want revision %s", again, second)
+	}
+	// Editing the questions in another window is no conflict, and leaves the settings alone.
+	questions, err := library.Revision(before.Questions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.SaveQuestions(ctx, host, id, questions, before.Questions); err != nil {
+		t.Error(err)
+	}
+	if _, now := read(); now != second {
+		t.Error("saving the questions changed the settings")
+	}
+
+	// Settings that this version does not know stay stored, also when everything is reset.
+	strange, err := lib.AddQuiz(ctx, host, game.Quiz{Title: "Versi lain", Settings: settings.Values{"baru.sekali": raw(`{"b":1.50, "a":[ ]}`), "time_limit": raw("60")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := lib.Quiz(ctx, host, strange)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revision, err := settings.Revision(q.Settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.SaveSettings(ctx, host, strange, revision, settings.Values{}); err != nil {
+		t.Fatal(err)
+	}
+	if q, err = lib.Quiz(ctx, host, strange); err != nil || len(q.Settings) != 1 || q.Settings["baru.sekali"] == nil {
+		t.Errorf("after a reset: %+v, %v", q.Settings, err)
+	}
+	if err := lib.DeleteQuiz(ctx, host, strange); err != nil {
+		t.Fatal(err)
+	}
+
+	// Of several windows that save at the same moment, one wins and the others are told.
+	var wg sync.WaitGroup
+	won := make(chan string, 6)
+	for n := range cap(won) {
+		wg.Go(func() {
+			value := strconv.Itoa(100 + n)
+			_, err := lib.SaveSettings(ctx, host, id, second, settings.Values{"time_limit": raw(value)})
+			if err == nil {
+				won <- value
+			} else if !errors.Is(err, library.ErrChanged) {
+				t.Errorf("saving at the same moment: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	close(won)
+	q, now := read()
+	if len(won) != 1 {
+		t.Fatalf("%d windows saved, want 1", len(won))
+	}
+	if value := <-won; string(q.Settings["time_limit"]) != value {
+		t.Errorf("stored %s, want the %s of the winner", q.Settings["time_limit"], value)
+	}
+	if save(now, before.Settings).Revision != first {
+		t.Error("the old settings got a new revision")
 	}
 }
