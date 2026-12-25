@@ -4,7 +4,7 @@
 // Yang diperiksa: buat kuis lalu menulis, simpan otomatis dan jedanya, urungkan, urutan, jawaban benar yang dihapus, kuis diubah atau dihapus di jendela
 // lain, simpan sebagai kuis baru, putus koneksi, sesi habis, jawaban server hilang, tombol kembali HP, ukuran tombol, dan jawaban benar tidak
 // tersimpan di browser atau diminta di luar editor, dua jari di pegangan geser, kuis yang sedang berjalan tidak diambil alih, tombol kembali saat putus, macet,
-// keluar akun, atau berganti akun, dan pemberitahuan "Kembalikan" yang tidak menutupi apa pun. Galat server yang sulit dibuat sungguhan (401, 413, 503) ditirukan di jaringan.
+// keluar akun, atau berganti akun, pemberitahuan "Kembalikan" yang tidak menutupi apa pun, dan pratinjau HP. Galat server yang sulit dibuat sungguhan (401, 413, 503) ditirukan di jaringan.
 // --tanpa-kontrak melewati pemeriksaan bertanda [kontrak], yang butuh "unfinished", "issues", dan "quiz_unfinished" dari server.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -91,7 +91,7 @@ async function screen(id, kind = 'laptop', dark = false) {
   t.has = (text) => page.getByText(text).first().isVisible();
   t.see = (text, timeout = 5000) => page.getByText(text).first().waitFor({ timeout });
   t.focus = () => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent);
-  t.status = () => page.locator('header').last().innerText().then((s) => s.split('\n').at(-1).trim());
+  t.status = () => page.locator('header:not([data-preview] *)').last().innerText().then((s) => s.split('\n').at(-1).trim());
   t.saved = (timeout = 12_000) => page.locator('#status', { hasText: 'Tersimpan' }).waitFor({ timeout });
   t.rows = () => page.locator('ol .line-clamp-2').allTextContents();
   t.checked = () => page.evaluate(() => { const e = document.querySelector('[name=q-correct]:checked'); return e ? document.getElementById(e.id.replace('correct', 'option')).value : null; });
@@ -382,6 +382,115 @@ await run('Pemberitahuan Kembalikan tidak menutupi apa pun', async () => {
   is('and works', (await t.rows()).length, 1);
   await t.saved();
   await t.page.close();
+});
+
+await run('Pratinjau HP', async () => {
+  const word = 'Taumatawhakatangihangakoauauotamateaturipukakapikimaungahoronukupokaiwhenuakitanatahu';
+  const id = await newQuiz('Pratinjau', [...complete, q('Soal panjang. '.repeat(100), [word, 'b'], 1)]);
+  const see = (page) => page.locator('[data-preview]:visible').evaluate((e) => ({
+    bar: [...e.querySelectorAll('header p, header strong, header [role=timer]')].map((x) => [...x.childNodes].map((n) => n.data ?? '').join('')).join(' '), text: e.querySelector('h1').textContent, options: [...e.querySelectorAll('li')].map((li) => li.innerText.replace(/\s+/g, ' ')), inert: e.inert, width: e.offsetWidth,
+  }));
+  const bar = async (page) => (await see(page)).bar;
+  const t = await screen(id);
+  is('it shows the open question as a phone does', await see(t.page), { bar: 'Soal 1 dari 6 0:30', text: complete[0].text, options: ['A O(n²)', 'B O(n log n)', 'C O(log n)', 'D O(n)'], inert: true, width: 360 });
+  is('no button where it stands beside the question', await t.button('Lihat di HP').isVisible(), false);
+  const look = () => t.page.locator('[data-preview] ul').evaluate((e) => e.innerHTML), before = await look();
+  await t.page.locator('#q-correct-3').click();
+  is('another correct answer changes nothing in it', await look(), before);
+  is('nor is the explanation in it', (await t.page.locator('[data-preview]').innerText()).includes('Sekitar log n'), false);
+  await t.page.locator('#q-text').focus();
+  await t.page.keyboard.press('End');
+  const typed = [];
+  for (const key of ' ya') { await t.page.keyboard.type(key); typed.push((await see(t.page)).text.length); }
+  is('it follows every key, and the focus stays', [typed.at(-1) - typed[0], await t.focus()], [2, 'q-text']);
+  await t.page.locator('#q-text').fill('');
+  await t.page.locator('#q-option-1').fill(' ');
+  is('what is empty has a placeholder', await see(t.page).then((x) => [x.text, x.options[0]]), ['Pertanyaan', 'A Pilihan A']);
+  await sleep(1200);
+  is('its clock stands still', await bar(t.page), 'Soal 1 dari 6 0:30');
+  await t.page.locator('ol button').nth(1).click();
+  is('true or false, with its own time limit', await see(t.page).then((x) => [x.bar, x.options]), ['Soal 2 dari 6 0:20', ['A Benar', 'B Salah']]);
+  await t.page.locator('ol button').nth(3).click();
+  is('its own multiplier', await bar(t.page), 'Soal 4 dari 6 Poin ×2 0:30');
+  await t.shot('pratinjau');
+  await t.page.locator('ol button').nth(5).click();
+  await sleep(100);
+  const scroller = t.page.locator('[aria-label="Tampilan di HP peserta"]:visible'), box = await scroller.boundingBox();
+  is('it fits the window', box.y + box.height <= 860);
+  await t.page.mouse.move(box.x + 50, box.y + 200); await t.page.mouse.wheel(0, 300);
+  is('and scrolls inside', await soon(() => scroller.evaluate((e) => e.scrollTop > 0 && scrollY === 0), true));
+  is('a very long word stays on the billboard', await t.page.evaluate(() => document.querySelector('#q-options li').getBoundingClientRect().right < document.querySelector('[aria-labelledby=q-title]').getBoundingClientRect().right));
+  await t.saved();
+  await t.page.close();
+
+  for (const [kind, width] of [['laptop', 1024], ['laptop', 820], ['phone', 360]]) {
+    const s = await screen(null, kind);
+    if (kind === 'laptop') await s.page.setViewportSize({ width, height: 1100 });
+    await s.open(`/host?edit=${id}`);
+    await s.page.locator('ol button').nth(3).click();
+    await sleep(100);
+    is(`${width}: it is behind a button`, await s.page.locator('[data-preview]:visible').count(), 0);
+    await s.click('Lihat di HP');
+    const dialog = s.page.getByRole('dialog', { name: 'Tampilan di HP peserta' });
+    is('which opens it', await see(s.page).then((x) => [x.bar, x.width, x.inert]), ['Soal 4 dari 6 Poin ×2 0:30', 360, true]);
+    is('the focus is in the dialog, on closing', (await s.focus()).trim(), 'Tutup');
+    if (kind === 'phone') is('on a phone it takes the whole screen', await dialog.evaluate((e) => [e.offsetWidth, e.offsetHeight]), [360, 780]);
+    await s.shot(`pratinjau-${width}`);
+    await s.click('Tutup');
+    is('closed, the focus returns', [await soon(s.focus, 'q-preview'), await dialog.count()], ['q-preview', 0]);
+    await s.page.keyboard.press('Enter');
+    await dialog.waitFor();
+    await s.page.keyboard.press('Escape');
+    is('also with the keyboard', [await soon(s.focus, 'q-preview'), await dialog.count()], ['q-preview', 0]);
+    if (kind === 'phone') {
+      await s.click('Lihat di HP');
+      await s.page.goBack();
+      is('the back button closes it and returns to the list', [await soon(() => dialog.count(), 0), await soon(s.focus, 'row-4')], [0, 'row-4']);
+    }
+    await s.page.close();
+  }
+
+  // Aturan kuis selain bawaan belum bisa disetel di aplikasi, jadi ditirukan di jawaban server, hanya untuk kuis ini.
+  const r = await screen(null);
+  let phone = { time_limit: 75, multiplier: 3, question_on_phone: false };
+  await r.page.route(`**/api/quizzes/${id}/questions`, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch(), { phone: _, ...rest } = await response.json();
+    await route.fulfill({ response, json: { ...rest, ...(phone && { phone }) } });
+  });
+  await r.open(`/host?edit=${id}`);
+  await r.see('Soal 1 dari 6');
+  is('the rules of the quiz: only letters', await see(r.page).then((x) => [x.bar, x.text, x.options]), ['Soal 1 dari 6 Poin ×3 1:15', 'Pilih huruf sesuai layar kelas', ['A', 'B', 'C', 'D']]);
+  is('and it says why', await r.has('teks soal hanya ada di layar kelas'));
+  await r.shot('pratinjau-huruf');
+  await send('PUT', `/api/quizzes/${id}/questions`, { revision: (await send('GET', `/api/quizzes/${id}/questions`)).revision, questions: unfinished });
+  r.expected = true; // 409
+  await r.page.locator('#q-explanation').fill('Untuk kuis baru');
+  await r.see('Kuis ini sudah diubah di jendela lain.', 9000);
+  await r.click('Simpan sebagai kuis baru');
+  await r.see('Tulisanmu sekarang ada di kuis baru');
+  const copy = Number(new URL(r.page.url()).searchParams.get('edit')), own = { bar: 'Soal 1 dari 6 0:30', text: 'Pertanyaan' };
+  made.push(copy);
+  is('saved as a new quiz, it shows the rules of that one', await see(r.page).then(({ bar, text }) => ({ bar, text })), own);
+  await r.page.reload();
+  await r.see('Soal 1 dari 6');
+  is('the same as after a reload', [copy !== id, await see(r.page).then(({ bar, text }) => ({ bar, text }))], [true, own]);
+  await r.open(`/host?edit=${id}`);
+  await r.see('Soal 1 dari 5');
+  phone = { time_limit: null, multiplier: 1, question_on_phone: true };
+  await send('PUT', `/api/quizzes/${id}/questions`, { revision: (await send('GET', `/api/quizzes/${id}/questions`)).revision, questions: complete });
+  await r.page.locator('#q-explanation').fill('Tulisanku');
+  await r.see('Kuis ini sudah diubah di jendela lain.', 9000);
+  await r.click('Buka versi terbaru');
+  await r.click('Buang perubahanku');
+  await r.see('Ini versi terbaru dari jendela lain.');
+  is('the newest version brings its own rules', await see(r.page).then((x) => [x.bar, x.text]), ['Soal 1 dari 5', complete[0].text]);
+  phone = null;
+  await r.page.reload();
+  await r.see('Soal 1 dari 5');
+  await r.page.locator('ol button').nth(1).click();
+  is('without rules from the server it still works', await see(r.page).then((x) => [x.bar, x.options.length]), ['Soal 2 dari 5 0:20', 2]);
+  await r.page.close();
 });
 
 await run('Kuis yang sedang berjalan tidak diambil alih', async () => {

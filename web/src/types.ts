@@ -128,6 +128,14 @@ export interface Issue {
   setting?: string;
 }
 
+/** The rules of a quiz that change how a question looks on a phone. */
+export interface PhoneRules {
+  /** In seconds; null is no limit. */
+  time_limit: number | null;
+  multiplier: number;
+  question_on_phone: boolean;
+}
+
 /** Only for the editor: it contains the correct answers. */
 export interface QuizContent {
   title: string;
@@ -136,4 +144,6 @@ export interface QuizContent {
   issues: Issue[];
   limits: { questions: number; text: number; option: number; explanation: number };
   types: Record<string, { min: number; max: number }>;
+  /** Missing when the settings of the quiz have a mistake, and from an older server. */
+  phone?: PhoneRules;
 }

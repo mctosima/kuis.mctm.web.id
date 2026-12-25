@@ -74,6 +74,8 @@ interface Props {
   quiet: boolean;
   /** The option that was marked correct has been removed. */
   lostCorrect: boolean;
+  /** Opens the phone preview, where it does not stand beside the question. */
+  preview: ReactNode;
   onChange: (next: Question) => void;
   onType: (type: string) => void;
   onRemoveOption: (index: number) => void;
@@ -82,7 +84,7 @@ interface Props {
   onDelete: () => void;
 }
 
-export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete }: Props) {
+export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, preview, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete }: Props) {
   const { limits, types } = rules;
   const issues = problems.filter((i) => !quiet || !isDraft(i));
   const find = (codes: string[], option?: number) => issues.find((i) => codes.includes(i.code) && i.option === option);
@@ -158,25 +160,28 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
         </div>
       </div>
 
-      <fieldset id="q-type" tabIndex={-1} className="mt-3" aria-describedby={typeIssue && 'q-type-note'}>
-        <legend className="sr-only">{t.type}</legend>
-        <div className="inline-flex max-w-full rounded-xl bg-bar p-1">
-          {offered.filter((type) => types[type]).map((type) => (
-            <label key={type} className={kind}>
-              <input type="radio" name="q-type" checked={q.type === type} onChange={() => onType(type)} className="sr-only" />
-              {t.types[type]}
-            </label>
-          ))}
-        </div>
-        {typeIssue && (
-          <div className="mt-2">
-            <Note id="q-type-note" blocked>
-              {explain(typeIssue, q, rules)}
-            </Note>
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+        <fieldset id="q-type" tabIndex={-1} className="min-w-0" aria-describedby={typeIssue && 'q-type-note'}>
+          <legend className="sr-only">{t.type}</legend>
+          <div className="inline-flex max-w-full rounded-xl bg-bar p-1">
+            {offered.filter((type) => types[type]).map((type) => (
+              <label key={type} className={kind}>
+                <input type="radio" name="q-type" checked={q.type === type} onChange={() => onType(type)} className="sr-only" />
+                {t.types[type]}
+              </label>
+            ))}
           </div>
-        )}
-        {!typeIssue && !offered.includes(q.type) && <p className="mt-2 text-pretty text-mute">{t.otherType}</p>}
-      </fieldset>
+          {typeIssue && (
+            <div className="mt-2">
+              <Note id="q-type-note" blocked>
+                {explain(typeIssue, q, rules)}
+              </Note>
+            </div>
+          )}
+          {!typeIssue && !offered.includes(q.type) && <p className="mt-2 text-pretty text-mute">{t.otherType}</p>}
+        </fieldset>
+        {preview}
+      </div>
       {otherIssue && (
         <div className="mt-2">
           <Note blocked={!isDraft(otherIssue)}>{explain(otherIssue, q, rules)}</Note>
@@ -205,7 +210,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
         </div>
       )}
 
-      <fieldset id="q-options" tabIndex={-1} className="mt-6" aria-describedby={[(correctIssue || lostCorrect) && 'q-correct-note', countIssue && 'q-count-note'].filter(Boolean).join(' ') || undefined}>
+      <fieldset id="q-options" tabIndex={-1} className="mt-6 min-w-0" aria-describedby={[(correctIssue || lostCorrect) && 'q-correct-note', countIssue && 'q-count-note'].filter(Boolean).join(' ') || undefined}>
         <legend className="sr-only">{t.options}</legend>
         {/* Said aloud only when it is news. */}
         <div role={lostCorrect ? 'alert' : undefined} id="q-correct-note">

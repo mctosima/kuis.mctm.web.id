@@ -169,7 +169,7 @@ Only the owner of a quiz can use these two requests, because they contain the co
 
 | Request | Sends | Answer |
 |---|---|---|
-| `GET /api/quizzes/{id}/questions` | | `title`, `questions` (in order, in the format of a [quiz file](03-quizzes-and-questions.md#paste-from-ai), plus `settings`), `revision`, `issues`, `limits`, and `types` with the number of options of each type |
+| `GET /api/quizzes/{id}/questions` | | `title`, `questions` (in order, in the format of a [quiz file](03-quizzes-and-questions.md#paste-from-ai), plus `settings`), `revision`, `issues`, `limits`, `types` with the number of options of each type, and `phone`: the quiz's own `time_limit`, `multiplier`, and `question_on_phone` for the preview, missing when its settings have a mistake |
 | `PUT /api/quizzes/{id}/questions` | `revision` and all `questions` | The new `revision`, and `issues` |
 
 - **A save replaces all questions in one transaction, or changes nothing.** The editor sends back every field it received, also those it does not show, such as
