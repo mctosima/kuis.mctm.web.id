@@ -137,7 +137,7 @@ func TestAdminLogsInAndOut(t *testing.T) {
 	srv, google := loginServer(t)
 	b := newTeacher(t, srv)
 	b.want("GET", "/api/me", 200, `{"login":true}`)
-	b.want("GET", "/api/quiz", 401, "login_required")
+	b.want("GET", "/api/quizzes", 401, "login_required")
 	b.want("POST", "/api/games", 401, "login_required")
 
 	if q := b.start(); q.Get("redirect_uri") != testSite+"/masuk" || q.Get("response_type") != "id_token" || q.Get("client_id") != "client" || q.Get("hl") != "id" {
@@ -145,7 +145,7 @@ func TestAdminLogsInAndOut(t *testing.T) {
 	}
 	b.logIn(google, "admin@example.com")
 	b.want("GET", "/api/me", 200, `"role":"admin"`)
-	b.want("GET", "/api/quiz", 200, "title")
+	b.want("GET", "/api/quizzes", 200, "title")
 	b.want("POST", "/api/games", 201, "code")
 
 	u, _ := url.Parse(srv.URL)
@@ -161,7 +161,7 @@ func TestOtherAccountsCannotHost(t *testing.T) {
 	b := newTeacher(t, srv)
 	b.logIn(google, "someone@example.com")
 	b.want("GET", "/api/me", 200, `"may_host":false`)
-	b.want("GET", "/api/quiz", 403, "not_host")
+	b.want("GET", "/api/quizzes", 403, "not_host")
 	b.want("POST", "/api/games", 403, "not_host")
 }
 

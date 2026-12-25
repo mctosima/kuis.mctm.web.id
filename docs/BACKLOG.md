@@ -3,7 +3,7 @@
 The single list of planned work. New ideas start under [Ideas](#ideas-not-approved). [07-phases.md](07-phases.md) explains the phases, and
 finished work moves to the [changelog](CHANGELOG.md).
 
-**Last reviewed:** 2026-12-24. Review it whenever a PR is merged and at the start of each phase.
+**Last reviewed:** 2026-12-25. Review it whenever a PR is merged and at the start of each phase.
 
 | Field | Meaning |
 |---|---|
@@ -27,11 +27,10 @@ IDs are never reused.
 | K-040 | **First private release** at `kuis.mctm.web.id` | Only the admin can host, players join with a code, and Martin has played it from the tablet and real phones | P1 | M | In progress: live since 2026-12-24, waiting for Martin to play it |
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready after K-040 |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Waiting for K-040 |
-| K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview. Split into K-074 to K-076 | P1 | L | In progress |
-| K-074 | Question editor, part 1: server | The owner of a quiz can read its questions and save edited ones, drafts included; a save from an outdated window is refused: [design](06-technical.md#editing-questions) | P1 | M | In review |
-| K-075 | Question editor, part 2: screen | A host can add, edit, reorder, delete, and save questions; problems show beside their question, a refused save loses no typing, and an unfinished quiz says what is missing before a game is opened. Removing the correct option must set `correct` to 0, or the save is refused or marks another option as correct | P1 | M | Waiting for K-074 |
-| K-076 | Question editor, part 3: live phone preview | The question being edited is shown as players will see it, while typing | P1 | S | Waiting for K-075 |
-| K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code | P1 | M | Ready |
+| K-015 | Question editor | A host can add, edit, reorder, and delete questions with a live phone preview. Split into K-074 (server, done), K-075, and K-076 | P1 | L | In progress |
+| K-075 | Question editor, part 2: screen | A host can add, edit, reorder, delete, and save questions; problems show beside their question, a refused save loses no typing, and an unfinished quiz says what is missing before a game is opened. Removing the correct option must set `correct` to 0, or the save is refused or marks another option as correct. Look and saving were [decided](02-screens.md#question-editor) | P1 | M | In review |
+| K-076 | Question editor, part 3: live phone preview | The question being edited is shown as players will see it, while typing | P1 | S | Ready after K-075 is merged |
+| K-016 | Quiz settings screen | It is built from the server's list of settings, so a new setting appears without new UI code. "Simpan sebagai kuis baru" in the question editor (`copy.ts`) must take the settings of the quiz along, as "Duplikat" does, without ever leaving a copy that looks finished but has the questions of the other window | P1 | M | Ready |
 | K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Waiting for K-016 |
 | K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | Waiting for K-015 |
 | K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Waiting for K-015 |
@@ -69,6 +68,8 @@ IDs are never reused.
 | K-052 | Login and join requests have no limit per IP address yet. Made-up sessions never reach the database, but a flood could still slow the server down, fill its log, and make it fetch Google's keys again and again. The limit must be loose, because a class shares one address: [security](06-technical.md#security) | P2 | S | Ready. Best before K-048 |
 | K-077 | At the end of a game every phone gets a recap with the full text of all questions. For a quiz near the [limits](09-configuration.md#not-host-settings) that is about 200 KB to 1 MB per phone, which may not arrive within the 5 seconds that the server allows per message. Shorten the question text in the recap (`recap` in `server/internal/game/view.go`) | P3 | S | Ready |
 | K-078 | Nothing limits how many quizzes are saved at once. In a test, 20 full-size saves at the same moment took 272 MB, more than the 256 MB of the server's container. Only an account that may host can do this. Limit how many are decoded at the same time | P2 | S | Ready. Do it before K-013 |
+| K-079 | While a game is running, opening a quiz title from "Kuis saya" in a second window takes over that game from the first window. It should open the start page of that quiz, which offers to continue the running game | P2 | S | Ready |
+| K-080 | On a screen 360 px wide, the teacher's control bar in a live game is cut off: "Tutup ruang" and "Mulai" are partly outside the screen | P2 | S | Ready |
 
 ## Ideas, not approved
 

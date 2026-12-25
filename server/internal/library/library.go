@@ -36,6 +36,20 @@ type Entry struct {
 	ID        int64  `json:"id"`
 	Title     string `json:"title"`
 	Questions int    `json:"questions"`
+	// Unfinished is how many questions have an issue.
+	Unfinished int `json:"unfinished"`
+}
+
+func NewEntry(q game.Quiz) Entry {
+	e := Entry{ID: q.ID, Title: q.Title, Questions: len(q.Questions)}
+	last := 0
+	for _, issue := range Issues(q.Questions) { // in order of their questions
+		if issue.Question != last {
+			last = issue.Question
+			e.Unfinished++
+		}
+	}
+	return e
 }
 
 var (
@@ -120,6 +134,15 @@ func CleanQuestions(questions []settings.Question) {
 			clean(&q.Options[j])
 		}
 	}
+}
+
+// Issues lists the problems of questions that are already stored. It is never nil.
+func Issues(questions []settings.Question) []Issue {
+	issues, _, err := CheckQuestions(questions)
+	if err != nil {
+		return []Issue{} // too many; saving says so
+	}
+	return issues
 }
 
 // CheckQuestions lists the problems of all questions. A question that misses

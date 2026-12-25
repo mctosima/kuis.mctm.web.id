@@ -1,11 +1,12 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { cn } from '../shared';
 import { id } from '../strings';
 import { HostButton } from './HostButton';
 
 const t = id.host;
 
-/** Native modal: the browser traps focus, closes on Escape and restores focus. */
-export function Modal({ label, alert, onClose, children }: { label: string; alert?: boolean; onClose: () => void; children: ReactNode }) {
+/** Native modal: the browser traps focus, closes on Escape and restores focus. full: covers the whole page. */
+export function Modal({ label, alert, full, onClose, children }: { label: string; alert?: boolean; full?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Not useEffect: it cleans up when the dialog has left the page, too late to restore focus.
   useLayoutEffect(() => {
@@ -30,7 +31,7 @@ export function Modal({ label, alert, onClose, children }: { label: string; aler
         ref.current.showModal();
         onClose();
       }}
-      className="m-auto w-[min(32rem,90vw)] overscroll-contain rounded-3xl bg-tile p-7 text-ink shadow-xl"
+      className={cn('overscroll-contain text-ink', full ? 'h-dvh max-h-none w-full max-w-none bg-surface' : 'm-auto w-[min(32rem,90vw)] rounded-3xl bg-tile p-7 shadow-xl')}
     >
       {children}
     </dialog>

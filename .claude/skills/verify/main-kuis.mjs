@@ -3,7 +3,7 @@
 //   npm i --prefix <folder sementara> playwright-core
 //   PW=<folder sementara> node main-kuis.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: Kuis saya (duplikat, ganti nama, buat, hapus), masuk, taruhan, diskusi, jawab ulang, nilai, muat ulang di tengah soal, hasil akhir, galat konsol, dan
-// jawaban benar tidak terkirim sebelum dibuka. Angkanya mengikuti server/sample-quiz.json dan setelan bawaan.
+// jawaban benar tidak terkirim sebelum dibuka. Editor soal dicoba oleh main-editor.mjs. Angkanya mengikuti server/sample-quiz.json dan setelan bawaan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -46,15 +46,20 @@ await host.getByRole('button', { name: 'Duplikat Dasar Algoritma', exact: true }
 ok((await dialog.getByLabel('Judul kuis').inputValue()) === 'Salinan Dasar Algoritma', 'a copy gets a new title');
 await fill(`${title} salinan`);
 await host.getByRole('button', { name: `Ganti nama ${title} salinan`, exact: true }).click(); await fill(title);
-await host.getByRole('button', { name: 'Buat kuis' }).click(); await fill(`${title} kosong`);
+await host.getByRole('button', { name: 'Buat kuis' }).click();
+await dialog.getByLabel('Judul kuis').fill(`${title} kosong`); await dialog.getByRole('button', { name: 'Buat dan tulis soal' }).click();
+await host.getByRole('button', { name: 'Tulis soal pertama' }).waitFor(); ok(true, 'a new quiz opens the editor');
+const empty = new URL(host.url()).searchParams.get('edit');
+await host.getByRole('link', { name: 'Kuis saya' }).click();
+await host.getByRole('heading', { name: 'Kuis saya' }).waitFor();
 await shot(host, 'host-quizzes');
-await host.getByRole('link', { name: `${title} kosong` }).click();
+await host.goto(`${base}/host?kuis=${empty}`);
 await host.getByText('Kuis ini belum punya soal').waitFor();
 ok((await host.getByRole('button', { name: 'Buka ruang tunggu' }).count()) === 0, 'a quiz without questions cannot be opened');
 await host.getByRole('link', { name: 'Kuis saya' }).click();
 await host.getByRole('button', { name: `Hapus ${title} kosong`, exact: true }).click();
 await dialog.getByRole('button', { name: 'Hapus' }).click(); await dialog.waitFor({ state: 'detached' });
-ok((await host.getByRole('link', { name: title }).count()) === 1, 'the deleted quiz is gone and the renamed one is left');
+ok((await host.getByRole('link', { name: `Edit soal ${title}`, exact: true }).count()) === 1 && (await host.getByText(`${title} kosong`, { exact: true }).count()) === 0, 'the deleted quiz is gone and the renamed one is left');
 await host.getByRole('link', { name: title, exact: true }).click();
 await host.getByRole('button', { name: 'Buka ruang tunggu' }).click();
 // Tutup ruang, buka lagi, muat ulang: ruang yang baru harus tetap diingat.

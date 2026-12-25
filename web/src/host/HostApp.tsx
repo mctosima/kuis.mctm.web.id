@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { cn, LostBanner } from '../shared';
 import { id } from '../strings';
 import { saved, useGame } from '../useGame';
@@ -12,9 +12,15 @@ import { QuizList } from './QuizList';
 import { Setup } from './Setup';
 import { Stage } from './Stage';
 
+const Editor = lazy(() => import('./editor/Editor'));
+
 const KEY = 'kuis:host';
 /** The quiz in the address, /host?kuis=12. Without one, the page shows the list. Links load the page again, so it never changes. */
 const quiz = new URLSearchParams(location.search).get('kuis');
+/** The list itself, /host?daftar. Any other address goes on with the game of this browser, so the projector can be loaded again. */
+const onlyList = new URLSearchParams(location.search).has('daftar');
+/** The quiz whose questions are edited, /host?edit=12. */
+const edit = location.pathname === '/host' ? new URLSearchParams(location.search).get('edit') : null;
 
 export interface Room {
   type: 'host';
@@ -23,8 +29,18 @@ export interface Room {
   joinUrl: string;
 }
 
+/** The editor comes first, so opening it never takes over a game that is running in another window. */
 export default function HostApp() {
-  const [room, setRoom] = useState(() => saved.get<Room>(KEY));
+  if (edit === null) return <Host />;
+  return (
+    <Login plain>
+      <Editor quiz={edit} />
+    </Login>
+  );
+}
+
+function Host() {
+  const [room, setRoom] = useState(() => (onlyList ? null : saved.get<Room>(KEY)));
   const { state, deadline, joinUrl, lost, stopped: last, send } = useGame(room);
   const stopped = last?.hello === room ? last : null; // not the end of the room before this one
 
@@ -55,7 +71,7 @@ export default function HostApp() {
     );
   }
   if (!room || gone) {
-    return <Login>{quiz === null ? <QuizList /> : <Setup quiz={quiz} onOpen={enter} />}</Login>;
+    return <Login>{quiz === null ? <QuizList running={onlyList && saved.get<Room>(KEY) !== null} /> : <Setup quiz={quiz} onOpen={enter} />}</Login>;
   }
   if (!state?.host) {
     return (
@@ -67,7 +83,7 @@ export default function HostApp() {
   }
   const scene = state.phase === 'lobby' || state.phase === 'finished'; // these fill the screen up to its edges
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div data-game className="flex min-h-dvh flex-col">
       <LostBanner show={lost} />
       <main className={cn('flex flex-1 flex-col', !scene && 'px-[4vw] pt-[3vh] pb-24')}>
         {state.phase === 'lobby' ? (

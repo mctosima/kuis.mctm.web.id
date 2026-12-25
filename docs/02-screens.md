@@ -58,13 +58,37 @@ before it is meant to be public.
 
 | Screen (UI label) | Content |
 |---|---|
-| My quizzes (Kuis saya) | The teacher's start page: list, create, rename, duplicate, delete, and the sample quiz. Opening one shows its rules and "Buka ruang tunggu". Sharing by link comes with K-024 |
-| Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right |
+| My quizzes (Kuis saya) | The teacher's start page: list, create, edit, rename, duplicate, delete, and the sample quiz, which can only be opened and duplicated. Opening one shows its rules and "Buka ruang tunggu", or what is missing in each unfinished question. Sharing by link comes with K-024 |
+| Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right (K-076, not built yet): [decisions](#question-editor) |
 | Paste from AI (Tempel dari AI) | Prompt to copy, paste box, parsed questions with their errors |
 | Quiz settings (Pengaturan kuis) | Presets and common settings first, the rest under "Lanjutan" |
 | Reports (Laporan) | Misconception map, results per question and per player, export |
 | Profile (Profil) | Name, photo, game history, delete account |
 | Admin (Admin, Martin only) | Host requests, host list, server and R2 usage |
+
+### Question editor
+
+Martin's decisions of 2026-12-25:
+
+- **Look:** a signboard in the desert, with the question list as wooden signs that point at the open question. On phones the list and the question are two screens.
+- **Saving is automatic,** without a save button. A small status always shows whether everything is saved, and deleting can be undone.
+- **When the quiz was changed in another window,** the teacher can save their version as a new quiz or open the latest version. Nothing is overwritten.
+- **Creating a quiz opens the editor** right away.
+
+How it works, at `/host?edit=12`:
+
+- **When it saves:** 2 seconds after typing stops or when a field is left, with at least 5 seconds between two saves, and at the latest after 15 seconds of
+  typing. Leaving the page or switching to another app saves at once.
+- **When saving fails,** the page says why and keeps everything that was typed. No answer from the server: it tries again by itself. An expired login: log in in
+  another tab, then continue. A deleted quiz: save as a new one. Too long or too large: it saves again after the text is shortened.
+- **An unfinished question is marked, not refused.** A new question is marked only after it is left, and is not saved while it is completely empty.
+- **A question with a type or a rule that the server does not accept** is marked too. The teacher chooses another type, or removes the rule with "Lepas aturan ini".
+- **Reordering** works with "Naik" and "Turun" or by dragging. On a phone, the back button returns from the question to the list.
+- The editor keeps the normal text size, because nobody projects it.
+- **"Kuis saya" opens at `/host?daftar`,** which never joins the game that is running in this browser, and links to it instead. `/host` and `/host?kuis=12` do
+  join it, so the projector continues after a reload. This also happens when a quiz is opened from the list in a second window, which is a known issue (K-079).
+- **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
+  "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
 
 ## Visual rules
 
