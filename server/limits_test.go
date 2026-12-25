@@ -5,8 +5,11 @@ import (
 	"context"
 	"crypto"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -356,5 +359,33 @@ func TestLogStaysShort(t *testing.T) {
 	})
 	if lines := strings.Split(strings.TrimSpace(out.String()), "\n"); len(lines) != 2 || len(lines[0]) > 400 || !strings.Contains(lines[1], "again (and 999 more") {
 		t.Errorf("%d lines: %.500s", len(lines), out)
+	}
+}
+
+// A browser that is refused, and then begins a message that it never ends, must not stay connected.
+func TestRefusedConnectionsEnd(t *testing.T) {
+	t.Parallel() // it waits for closeTimeout
+	s := &server{hub: game.NewHub(game.DefaultLimits, nil), port: "0"}
+	srv := httptest.NewServer(s.routes(t.TempDir()))
+	defer srv.Close()
+	conn, err := net.Dial("tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	// Browsers mask what they send. This mask is zero, so the text stays readable.
+	join := `{"type":"join","code":"000000","name":"Ani"}`
+	message := append([]byte{0x81, 0x80 | byte(len(join)), 0, 0, 0, 0}, join...)
+	unfinished := []byte{0x81, 0x80 | 100, 0, 0, 0, 0}
+	fmt.Fprint(conn, "GET /ws HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"+
+		"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n")
+	_, _ = conn.Write(append(message, unfinished...))
+	_ = conn.SetReadDeadline(time.Now().Add(closeTimeout + 5*time.Second))
+	got, err := io.ReadAll(conn)
+	if !strings.Contains(string(got), string(game.ErrNotFound)) {
+		t.Errorf("not refused: %q", got)
+	}
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Error("still connected")
 	}
 }

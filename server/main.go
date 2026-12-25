@@ -37,7 +37,7 @@ type server struct {
 	quizzes   library.Library
 	login     *login.Login // nil when Google login is off
 	memory    quizMemory
-	limits    *limits      // nil means the default ones, without Cloudflare
+	limits    *limits // nil means the default ones, without Cloudflare
 }
 
 func main() {

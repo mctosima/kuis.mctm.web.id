@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -19,6 +21,7 @@ const (
 	writeTimeout = 5 * time.Second
 	helloTimeout = 10 * time.Second
 	pingEvery    = 15 * time.Second
+	closeTimeout = 5 * time.Second
 )
 
 const errTooManyCodes game.Error = "too_many_codes"
@@ -27,6 +30,7 @@ const errTooManyCodes game.Error = "too_many_codes"
 // dropped rather than slowing the class; it reconnects and gets a snapshot.
 type link struct {
 	ws     *websocket.Conn
+	conn   net.Conn // under ws
 	out    chan []byte
 	once   sync.Once
 	done   chan struct{}
@@ -85,12 +89,27 @@ func (l *link) write() {
 						return
 					}
 				default:
+					// Close waits for the browser, and without this forever for one that
+					// began another message and never ends it.
+					_ = l.conn.SetDeadline(time.Now().Add(closeTimeout))
 					l.ws.Close(websocket.StatusCode(4000), l.reason)
 					return
 				}
 			}
 		}
 	}
+}
+
+// openWriter remembers the connection that becomes a WebSocket.
+type openWriter struct {
+	http.ResponseWriter
+	conn net.Conn
+}
+
+func (w *openWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	conn, buf, err := http.NewResponseController(w.ResponseWriter).Hijack()
+	w.conn = conn
+	return conn, buf, err
 }
 
 // socket accepts connections only from its own address and from the site in
@@ -106,12 +125,13 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 	if origin := s.siteOrigin(); origin != "" {
 		site = []string{origin}
 	}
-	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: site})
+	open := &openWriter{ResponseWriter: w}
+	ws, err := websocket.Accept(open, r, &websocket.AcceptOptions{OriginPatterns: site})
 	if err != nil {
 		return
 	}
 	ws.SetReadLimit(maxMessage)
-	l := &link{ws: ws, out: make(chan []byte, sendBuffer), done: make(chan struct{})}
+	l := &link{ws: ws, conn: open.conn, out: make(chan []byte, sendBuffer), done: make(chan struct{})}
 	go l.write()
 	defer l.Close("bye")
 
