@@ -88,8 +88,9 @@ func (m *quizMemory) reserve(ctx context.Context, host, n int64) (keep func(int6
 // while the server and the database work, never while a browser is slow. Reserving
 // comes before the slot, so nobody holds a slot while waiting for the other.
 //
-// A request that waits gives up when its time is over (requestTimeout), or when the
-// browser leaves; until the body has arrived, the server cannot see that.
+// A request that waits gives up when its time is over (requestTimeout). A read also
+// stops when the browser leaves. A change that has arrived is finished without the
+// browser: a teacher who closes the editor must not lose the last edits.
 func (s *server) bounded(maxBody, maxAnswer int64, next hostHandler) hostHandler {
 	return func(w http.ResponseWriter, r *http.Request, host int64) {
 		size := maxBody + 1 // one more shows next that it is too large
@@ -108,6 +109,11 @@ func (s *server) bounded(maxBody, maxAnswer int64, next hostHandler) hostHandler
 			return
 		}
 		tooLarge := int64(body.Len()) > maxBody
+		if r.Method != http.MethodGet {
+			ctx, cancel := withoutBrowser(r.Context())
+			defer cancel()
+			r = r.WithContext(ctx)
+		}
 		answer := &heldAnswer{header: w.Header(), status: http.StatusOK}
 		if err := s.inSlot(r, body, answer, host, next); err != nil {
 			unavailable(w, "too many quizzes at once", err)
@@ -123,6 +129,15 @@ func (s *server) bounded(maxBody, maxAnswer int64, next hostHandler) hostHandler
 		w.WriteHeader(answer.status)
 		_, _ = answer.body.WriteTo(w)
 	}
+}
+
+// withoutBrowser keeps the time limit of a request, but not its end when the browser leaves.
+func withoutBrowser(ctx context.Context) (context.Context, context.CancelFunc) {
+	end, ok := ctx.Deadline()
+	if !ok {
+		end = time.Now().Add(requestTimeout)
+	}
+	return context.WithDeadline(context.WithoutCancel(ctx), end)
 }
 
 func (s *server) inSlot(r *http.Request, body io.Reader, answer *heldAnswer, host int64, next hostHandler) error {

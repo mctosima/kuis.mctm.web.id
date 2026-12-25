@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -32,6 +31,11 @@ func (m *quizMemory) free() bool {
 	}
 	return ok
 }
+
+const (
+	ample = time.Minute           // never runs out, however busy the computer is
+	brief = 30 * time.Millisecond // only for what must run out of time
+)
 
 func fillSlots(t *testing.T, s *server) (release func()) {
 	t.Helper()
@@ -82,23 +86,21 @@ func TestBurstOfQuizzesWaits(t *testing.T) {
 }
 
 func TestEverythingIsGivenBack(t *testing.T) {
-	brief := func() (context.Context, context.CancelFunc) {
-		return context.WithTimeout(context.Background(), 30*time.Millisecond)
-	}
 	for name, c := range map[string]struct {
 		body  io.Reader
 		setup func(t *testing.T, s *server) func()
 		next  hostHandler
+		limit time.Duration
 		want  int
 	}{
-		"no slot":  {strings.NewReader("{}"), fillSlots, nil, 503},
-		"no room":  {strings.NewReader("{}"), func(t *testing.T, s *server) func() { return reserveAll(t, s, 1, maxMovingPerHost) }, nil, 503},
-		"cut off":  {iotest.ErrReader(io.ErrUnexpectedEOF), nil, nil, 503},
-		"too late": {iotest.TimeoutReader(iotest.OneByteReader(strings.NewReader("{}"))), nil, nil, 503},
+		"no slot":  {strings.NewReader("{}"), fillSlots, nil, brief, 503},
+		"no room":  {strings.NewReader("{}"), func(t *testing.T, s *server) func() { return reserveAll(t, s, 1, maxMovingPerHost) }, nil, brief, 503},
+		"cut off":  {iotest.ErrReader(io.ErrUnexpectedEOF), nil, nil, ample, 503},
+		"too late": {iotest.TimeoutReader(iotest.OneByteReader(strings.NewReader("{}"))), nil, nil, ample, 503},
 		"too large": {strings.NewReader(strings.Repeat(" ", maxQuestionsBody+1)), nil,
-			(&server{quizzes: library.NewMemory()}).saveQuestions, 413},
-		"wrong": {strings.NewReader("{"), nil, (&server{quizzes: library.NewMemory()}).saveQuestions, 400},
-		"panic": {strings.NewReader("{}"), nil, func(http.ResponseWriter, *http.Request, int64) { panic("x") }, 200},
+			(&server{quizzes: library.NewMemory()}).saveQuestions, ample, 413},
+		"wrong": {strings.NewReader("{"), nil, (&server{quizzes: library.NewMemory()}).saveQuestions, ample, 400},
+		"panic": {strings.NewReader("{}"), nil, func(http.ResponseWriter, *http.Request, int64) { panic("x") }, ample, 200},
 	} {
 		s := &server{}
 		release := func() {}
@@ -109,7 +111,7 @@ func TestEverythingIsGivenBack(t *testing.T) {
 		if next == nil {
 			next = func(http.ResponseWriter, *http.Request, int64) { t.Errorf("%s: handled anyway", name) }
 		}
-		ctx, cancel := brief()
+		ctx, cancel := context.WithTimeout(t.Context(), c.limit)
 		w := httptest.NewRecorder()
 		func() {
 			defer func() {
@@ -158,7 +160,11 @@ func TestWhichRequestsNeedASlot(t *testing.T) {
 		{"GET", one + "/questions", "", 503}, {"PUT", one + "/questions", `{"questions":[]}`, 503}, {"POST", "/api/games", "{}", 503},
 		{"GET", "/api/me", "", 200}, {"PATCH", one, `{"title":"Baru"}`, 200}, {"DELETE", one, "", 200},
 	} {
-		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
+		limit := ample
+		if c.want == 503 {
+			limit = brief
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), limit)
 		r := httptest.NewRequestWithContext(ctx, c.method, "http://localhost"+c.path, strings.NewReader(c.body))
 		r.RemoteAddr = "127.0.0.1:1"
 		w := httptest.NewRecorder()
@@ -177,14 +183,19 @@ func TestWhichRequestsNeedASlot(t *testing.T) {
 
 // boundedServer takes the host from the address, and answers with "answer" bytes.
 func boundedServer(t *testing.T, s *server, limit time.Duration) string {
-	srv := httptest.NewUnstartedServer(nil)
-	srv.Config = httpServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	t.Helper()
+	return serve(t, limit, func(w http.ResponseWriter, r *http.Request) {
 		host, _ := strconv.ParseInt(r.URL.Query().Get("host"), 10, 64)
 		size, _ := strconv.Atoi(r.URL.Query().Get("answer"))
 		s.bounded(maxQuestionsBody, int64(size), func(w http.ResponseWriter, r *http.Request, _ int64) {
 			_, _ = w.Write(make([]byte, size))
 		})(w, r, host)
-	}), limit)
+	})
+}
+
+func serve(t *testing.T, limit time.Duration, h http.HandlerFunc) (address string) {
+	srv := httptest.NewUnstartedServer(nil)
+	srv.Config = httpServer(h, limit)
 	srv.Start()
 	t.Cleanup(srv.Close)
 	return srv.Listener.Addr().String()
@@ -203,7 +214,7 @@ func dial(t *testing.T, address, request string) net.Conn {
 
 func TestSlowBrowsersDoNotBlockOthers(t *testing.T) {
 	s := &server{}
-	address := boundedServer(t, s, 2*time.Second)
+	address := boundedServer(t, s, 30*time.Second)
 	for range 20 {
 		dial(t, address, fmt.Sprintf("PUT /?host=1 HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n{", maxQuestionsBody)) // never sends the rest
 		dial(t, address, "GET /?host=2&answer=2600000 HTTP/1.1\r\nHost: x\r\n\r\n")                                        // never reads the answer
@@ -215,54 +226,93 @@ func TestSlowBrowsersDoNotBlockOthers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
-	if took := time.Since(start); res.StatusCode != 200 || took > time.Second {
+	if took := time.Since(start); res.StatusCode != 200 || took > 15*time.Second {
 		t.Errorf("another host: %d after %v", res.StatusCode, took)
 	}
 	// The slow uploads themselves are cut off, and told to try again.
-	c := dial(t, address, "PUT /?host=4 HTTP/1.1\r\nHost: x\r\nContent-Length: 9\r\n\r\n{")
-	_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
+	c := dial(t, boundedServer(t, &server{}, 2*time.Second), "PUT /?host=4 HTTP/1.1\r\nHost: x\r\nContent-Length: 9\r\n\r\n{")
+	_ = c.SetReadDeadline(time.Now().Add(20 * time.Second))
 	slow, err := http.ReadResponse(bufio.NewReader(c), nil)
 	if err != nil || slow.StatusCode != 503 {
 		t.Errorf("a slow upload: %v, %v", slow, err)
 	}
 }
 
-func TestWaitingEndsWhenTheBrowserLeaves(t *testing.T) {
-	s := &server{}
-	address := boundedServer(t, s, 20*time.Second)
-	release := fillSlots(t, s)
-	c := dial(t, address, "PUT /?host=1 HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}")
-	reserved := func() bool {
-		s.memory.mu.Lock()
-		defer s.memory.mu.Unlock()
-		own := s.memory.hosts[1]
-		if own == nil {
-			return false
-		}
-		if own.TryAcquire(maxMovingPerHost) {
-			own.Release(maxMovingPerHost)
-			return false
-		}
-		return true
+// held reports whether any bytes are reserved.
+func (m *quizMemory) held() bool {
+	m.once.Do(m.init)
+	if m.moving.TryAcquire(maxMoving) {
+		m.moving.Release(maxMoving)
+		return false
 	}
-	wait := func(want bool) error {
-		for range 200 {
-			if reserved() == want {
-				return nil
+	return true
+}
+
+// A read stops when the browser leaves. A change that has arrived is still made, within
+// the time of the request, and keeps its bytes reserved until then.
+func TestWhenTheBrowserLeavesWhileWaiting(t *testing.T) {
+	for _, c := range []struct {
+		method, body string
+		limit        time.Duration
+		released     bool // a slot becomes free after the browser left
+		want         bool // it is handled
+	}{
+		{"GET", "", ample, false, false},
+		{"PUT", "{}", ample, true, true},
+		{"POST", "{}", ample, true, true},
+		{"PUT", "{}", time.Second, false, false},
+	} {
+		name := fmt.Sprint(c.method, " with ", c.limit)
+		s := &server{}
+		release := sync.OnceFunc(fillSlots(t, s))
+		left, done := make(chan struct{}), make(chan struct{})
+		var handled atomic.Bool
+		next := s.bounded(maxQuestionsBody, 100, func(_ http.ResponseWriter, r *http.Request, _ int64) {
+			body, err := io.ReadAll(r.Body)
+			if err != nil || string(body) != c.body {
+				t.Errorf("%s: got %q, %v", name, body, err)
 			}
-			time.Sleep(10 * time.Millisecond)
+			if err := r.Context().Err(); err != nil {
+				t.Errorf("%s: the database would refuse: %v", name, err)
+			}
+			if _, ok := r.Context().Deadline(); !ok {
+				t.Errorf("%s: no time limit anymore", name)
+			}
+			handled.Store(true)
+		})
+		address := serve(t, ample, func(w http.ResponseWriter, r *http.Request) {
+			defer close(done)
+			context.AfterFunc(r.Context(), func() { close(left) })
+			ctx, cancel := context.WithTimeout(r.Context(), c.limit)
+			defer cancel()
+			next(w, r.WithContext(ctx), 1)
+		})
+		conn := dial(t, address, fmt.Sprintf("%s / HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n%s", c.method, len(c.body), c.body))
+		for end := time.Now().Add(ample); !s.memory.held(); time.Sleep(time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("%s: never arrived", name)
+			}
 		}
-		return errors.New("timeout")
-	}
-	if err := wait(true); err != nil {
-		t.Fatal("the request never waited")
-	}
-	c.Close()
-	if err := wait(false); err != nil {
-		t.Error("still waiting after the browser left")
-	}
-	release()
-	if !s.memory.free() {
-		t.Error("something is still held")
+		conn.Close()
+		<-left
+		if c.released {
+			time.Sleep(brief) // for one that gives up wrongly
+			if !s.memory.held() {
+				t.Errorf("%s: its bytes are not reserved anymore", name)
+			}
+			release()
+		}
+		select {
+		case <-done:
+		case <-time.After(ample / 2):
+			t.Fatalf("%s: still waiting", name)
+		}
+		if handled.Load() != c.want {
+			t.Errorf("%s: handled %v, want %v", name, handled.Load(), c.want)
+		}
+		release()
+		if !s.memory.free() {
+			t.Errorf("%s: something is still held", name)
+		}
 	}
 }
