@@ -21,12 +21,19 @@ export const Scene = ({ list }: { list?: boolean }) => (
   </div>
 );
 
-/** Focuses the first of these that is on the page, once React has drawn it. */
-export const later = (...ids: string[]) =>
+/**
+ * Focuses the first of these that is on the page, once React has drawn it. A host who went to another field in the meantime, possible on a busy device,
+ * stays there: otherwise what they type ends up in the wrong field.
+ */
+export const later = (...ids: string[]) => {
+  const before = document.activeElement;
   setTimeout(() => {
+    const now = document.activeElement;
+    if (now !== before && now?.matches('input, textarea, select')) return;
     const found = ids.map((one) => document.getElementById(one)).find((e) => e?.checkVisibility());
     found?.focus({ preventScroll: found.id === 'undo' });
   });
+};
 
 /** While the quiz is loading, or when that failed. failed: what to say when the server has a problem. */
 export function Opening({ problem, failed, onRetry }: { problem: Problem | null; failed: string; onRetry: () => void }) {

@@ -175,6 +175,18 @@ await run('Mengubah, memuat ulang, dan memainkan', async () => {
   await phone.page.getByText('Canberra').click();
   await phone.page.close();
   await t.page.close();
+
+  // Di perangkat yang sibuk, isian berikutnya bisa disentuh sebelum halaman memindahkan fokus. Dulu ketikannya lalu masuk ke isian yang salah.
+  const quick = await screen(await newQuiz('Cepat', { 'confidence.enabled': false }));
+  await quick.more();
+  await quick.page.evaluate(() => { document.getElementById('s-auto_advance').click(); document.getElementById('s-discussion.prompt').focus(); });
+  await sleep(100);
+  is('going on at once keeps the focus there', [await quick.focus(), await quick.field('auto_advance').inputValue()], ['s-discussion.prompt', '10']);
+  await quick.page.evaluate(() => document.getElementById('s-auto_advance-none').click());
+  await quick.field('auto_advance').click();
+  is('otherwise it goes to the new number', await soon(quick.focus, 's-auto_advance'), 's-auto_advance');
+  await quick.saved();
+  await quick.page.close();
 });
 
 await run('Nilai yang salah', async () => {

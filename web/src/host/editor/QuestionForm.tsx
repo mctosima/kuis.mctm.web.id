@@ -3,6 +3,7 @@ import { type ReactNode, type TextareaHTMLAttributes, useLayoutEffect, useRef } 
 import { cn, Letter } from '../../shared';
 import { id as words } from '../../strings';
 import { HostButton } from '../HostButton';
+import { later } from './parts';
 import { explain, isDraft, type Issue, length, offered, type Question, type Rules } from './questions.ts';
 
 const t = words.editor;
@@ -103,7 +104,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
 
   const add = () => {
     onChange({ ...q, options: [...q.options, ''] });
-    setTimeout(() => document.getElementById(`q-option-${q.options.length + 1}`)?.focus());
+    later(`q-option-${q.options.length + 1}`);
   };
 
   const input = (i: number, option: string, issue: ReturnType<typeof find>) => (
