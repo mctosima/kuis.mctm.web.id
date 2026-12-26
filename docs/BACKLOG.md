@@ -66,7 +66,7 @@ IDs are never reused.
 | K-084 | The [slots for whole quizzes](06-technical.md#memory) have no share per host. One host who opens many large lists at once can make others wait, or get `failed`. Idea: at most two of the three slots for one host (`server/bounded.go`) | P3 | S | Ready. Do it before K-013 |
 | K-085 | Logging out does not make the browser forget a running game. On a shared laptop, the next person can continue the game of the teacher before them. Forget it at logout, or check on the server that the game belongs to the account | P2 | S | Ready. Do it before K-013 |
 | K-086 | In the question editor and the settings, on a busy device: adding two rows quickly leaves the focus on the first new row, and a host who already moved to a button is pulled back (`later()` in `web/src/host/editor/parts.tsx`) | P3 | S | Ready |
-| K-087 | Prices joined by some other signs are read as formulas: `10$x2=20$`, `10$*2=20$`, `10$×2=20$`, `10$<20$`, and `10$>5$`. Until then, `\$` keeps them text. Idea: add the signs to `AFTER_MONEY` in `web/src/rich/parse.ts` | P3 | S | Ready |
+| K-087 | Prices joined by some other signs are read as formulas: `10$x2=20$`, `10$*2=20$`, `10$×2=20$`, `10$<20$`, and `10$>5$`. Until then, `\$` keeps them text. Idea: add the signs to `AFTER_MONEY` in `web/src/rich/parse.ts`, and to the same rule in `server/internal/game/rich.go` | P3 | S | Ready |
 
 ## Ideas, not approved
 

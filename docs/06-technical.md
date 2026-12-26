@@ -108,6 +108,8 @@ Never put any of these in the repo, in a Claude project, or in a cloud environme
   both sides are tested with `web/src/rich/cases.json`. The colors of one language load with its first question.
 - **A question never waits for them.** Until a file is there, or when it cannot be loaded, the source is shown and can be answered; loading is tried again.
   When formulas appear late, taps are ignored for 0.6 seconds, because the answers move.
+- **The server reads the same marks** when it shortens questions for the recap (`rich.go` and `shorten.go` in `server/internal/game`), so a cut never goes through
+  a formula and never makes one out of money or code. A change to the rules in `parse.ts` is also made in `rich.go`, and gets a case in `cases.json`, which tests both.
 - **Never wider than the screen.** A long formula or line of code becomes a little smaller, then scrolls in its own box; a tap on it still chooses the answer.
   It is measured again when its place or the text size around it changes, which on the projector also depends on the height of the window.
 - **The text comes from another person.** KaTeX runs without `trust` and with a limit on sizes, and links or HTML in a formula count as broken.

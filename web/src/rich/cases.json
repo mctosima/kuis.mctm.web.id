@@ -125,5 +125,8 @@
   {"text": "Jadi 1$+1 = 2$", "math": [{"tex": "+1 = 2", "display": false}], "blocks": []},
   {"text": "$2 (sin x)$", "math": [{"tex": "2 (sin x)", "display": false}], "blocks": []},
   {"text": "($x$) dan ($)$)", "math": [{"tex": "x", "display": false}, {"tex": ")", "display": false}], "blocks": []},
-  {"text": "$5-a$", "math": [{"tex": "5-a", "display": false}], "blocks": []}
+  {"text": "$5-a$", "math": [{"tex": "5-a", "display": false}], "blocks": []},
+  {"text": "Harga $5 untuk satu buku ($x + 1$)", "math": [{"tex": "x + 1", "display": false}], "blocks": []},
+  {"text": "Harga (10$) atau ($x + 1$)", "math": [{"tex": "x + 1", "display": false}], "blocks": []},
+  {"text": "```php\n$total=$harga;\n````", "math": [], "blocks": ["php"]}
 ]

@@ -3,7 +3,7 @@
 //   PW=<folder playwright-core> node main-rumus.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: KaTeX dan Shiki dimuat sejak ruang tunggu dan hanya bila dipakai, harga dalam dolar tetap teks, rumus rusak tampil apa adanya, tidak ada yang
 // lebih lebar dari layar, rumus panjang bisa digeser dan tetap bisa dipilih, kontras warna kode, berkas yang gagal dimuat atau terlambat, pratinjau dan
-// peringatan di editor, nomor persamaan yang tidak menimpa rumusnya, tanda baca yang panjang, rumus yang pas lagi saat judul mengecil, rumus yang ikut ukuran layar kelas, perintah buatan sendiri yang ditolak, soal pemanasan di halaman pengaturan, dan jawaban benar tidak terkirim sebelum dibuka.
+// peringatan di editor, nomor persamaan yang tidak menimpa rumusnya, tanda baca yang panjang, rumus yang pas lagi saat judul mengecil, rumus yang ikut ukuran layar kelas, perintah buatan sendiri yang ditolak, soal pemanasan di halaman pengaturan, rekap kuis yang sangat panjang, dan jawaban benar tidak terkirim sebelum dibuka.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -295,6 +295,34 @@ try {
     await answer(p, 0); await main('Tampilkan hasil'); await host.getByText('Jawaban benar').first().waitFor(); await sleep(300);
     ok((await tooWide(host)).length === 0, 'and the result fits'); await shot(host, 'layar-ukuran-hasil');
     await main('Lihat hasil akhir'); await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click(); await host.getByRole('heading', { name: 'Kuis saya' }).waitFor();
+    await p.context().close(); await host.close();
+  }
+
+  // Rekap di HP dari kuis yang sangat panjang (lebih dari 30.000 huruf): soal dipendekkan, tanpa memotong rumus dan tanpa membuat rumus baru dari kode atau harga.
+  {
+    const fill = (start, end = '') => start + 'kata '.repeat(400).slice(0, 2000 - start.length - end.length) + end;
+    const quiz = await newQuiz('Sangat panjang', [
+      q(fill(`Harga $5 untuk satu buku ($x + 1$), ${'lalu '.repeat(48)}$\\frac{a + b + c}{d + e + f} + g$ `), ['$x$', 'Dua'], 1),
+      q(`\`\`\`php\n${'$total=$harga; $b=$c + $d;\n'.repeat(70)}\`\`\`\nApa hasilnya?`, ['`$b`', 'Dua'], 1),
+      ...Array.from({ length: 14 }, (_, i) => q(fill(`Soal ${i + 3} `), ['Ya', 'Tidak'], 1)),
+    ]);
+    const { host, code, main } = await open(quiz);
+    const p = await phone(code, 'Ani');
+    await main('Mulai'); await host.getByRole('button', { name: 'Lewati pemanasan' }).click();
+    await p.locator('h1 .katex').nth(1).waitFor(); ok((await p.locator('h1').innerText()).length > 1500, 'a long question is complete while it is played');
+    await sleep(700); // taps are ignored just after the formulas appear
+    await answer(p, 0); await main('Tampilkan hasil'); await main('Lanjut');
+    await p.locator('h1 code').waitFor(); await answer(p, 0); await main('Tampilkan hasil');
+    await host.getByRole('button', { name: 'Akhiri kuis' }).click(); await host.locator('dialog, [role=alertdialog]').getByRole('button', { name: 'Akhiri kuis' }).click();
+    await p.getByText('Kuis selesai').waitFor(); await p.locator('main ol code span[style]').first().waitFor(); await sleep(300);
+    const [first, second] = await p.locator('main ol li').evaluateAll((all) => all.map((li) => {
+      const e = li.querySelector('p');
+      return { text: e.innerText, length: e.textContent.length, math: e.querySelectorAll('.katex').length, code: e.querySelector('code')?.innerText ?? '' };
+    }));
+    ok(first.math === 1 && first.text.includes('Harga $5 untuk satu buku (') && !first.text.includes('frac') && first.text.endsWith('lalu…') && first.length < 400, `a long question ends before the formula that does not fit: ${first.text.slice(-30)}`);
+    ok(second.math === 0 && second.code.startsWith('$total=$harga; $b=$c + $d;\n$total') && second.code.endsWith('…') && second.length < 320, `shortened code stays code: ${second.code.slice(-30)}`);
+    ok((await tooWide(p)).length === 0, 'and the recap fits'); await shot(p, 'hp-rekap-pendek', { fullPage: true });
+    await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click(); await host.getByRole('heading', { name: 'Kuis saya' }).waitFor();
     await p.context().close(); await host.close();
   }
 

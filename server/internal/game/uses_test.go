@@ -16,21 +16,20 @@ func usesOfText(text string) []string {
 	return usesOf([]*item{{q: settings.Question{Text: text}}})
 }
 
-// The front end tests its parser with the same cases.
-func TestUsesNeverMissesMathOrCode(t *testing.T) {
+func richCases(t *testing.T) (cases []richCase) {
 	raw, err := os.ReadFile("../../../web/src/rich/cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var cases []struct {
-		Text   string
-		Math   []any
-		Blocks []string
-	}
 	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) < 20 {
 		t.Fatal(len(cases), err)
 	}
-	for _, c := range cases {
+	return cases
+}
+
+// The front end tests its parser with the same cases.
+func TestUsesNeverMissesMathOrCode(t *testing.T) {
+	for _, c := range richCases(t) {
 		uses := usesOfText(c.Text)
 		if len(c.Math) > 0 && !slices.Contains(uses, "math") {
 			t.Errorf("%q: math is missed", c.Text)
