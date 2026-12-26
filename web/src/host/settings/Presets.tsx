@@ -102,6 +102,13 @@ interface DialogProps extends Props {
   onClose: () => void;
 }
 
+/** After an answer: focuses this one if the focus was in the part that goes away, or is nowhere. A host who went on to another field stays there. */
+const moveOn = (from: Element | null | undefined, to: string) => {
+  const now = document.activeElement;
+  if (!now || now === document.body || from?.contains(now)) later(to);
+};
+const rowOf = (id: Notice['at']) => document.getElementById(`preset-manage-${id}`)?.closest('li');
+
 /** Beside what it is about: a preset, the list of them, or the form for a new one. */
 interface Notice {
   at: number | 'own' | 'new';
@@ -159,7 +166,7 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, ope
       setNotice({ at: gone ? 'own' : at, text: explain(problem), problem: problem.kind, about });
       if (gone) {
         onList((own) => own.filter((one) => one.id !== at));
-        later('own-presets');
+        moveOn(rowOf(at), 'own-presets');
       }
       if (['preset_not_found', 'preset_name_taken', 'preset_limit'].includes(problem.kind)) onReload(); // another window changed them
     }
@@ -181,7 +188,7 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, ope
     run(preset.id, preset.name, async () => {
       await inTime(`/api/presets/${preset.id}`, 'DELETE');
       onList((own) => own.filter((one) => one.id !== preset.id));
-      later('own-presets'); // its button is gone
+      moveOn(rowOf(preset.id), 'own-presets'); // its button is gone
       return { at: 'own', text: t.deleted(preset.name) };
     });
   const add = (event: FormEvent) => {
@@ -256,8 +263,9 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, ope
           onSubmit={(event) => {
             event.preventDefault();
             void change(preset, 'PATCH', { name }, (now) => t.renamed(now.name), () => {
-              setName(preset.id, null);
-              later(`preset-manage-${preset.id}`);
+              const input = document.getElementById(id) as HTMLInputElement | null; // not there while the dialog is closed
+              if (input?.value === name) moveOn(input.form, `preset-manage-${preset.id}`);
+              setNames(({ [preset.id]: typed, ...others }) => (typed === undefined || typed === name ? others : { ...others, [preset.id]: typed })); // perhaps already typing another one
             });
           }}
         >

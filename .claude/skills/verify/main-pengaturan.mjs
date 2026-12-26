@@ -824,6 +824,40 @@ if (empty) await run('Preset: dialog ditutup di tengah jalan', async () => {
   is('active after saving with extra spaces', [await line(), await t.field('discussion.prompt').inputValue()], [`Preset: Spasi ${stamp}`, 'Ayo  bahas ']);
   await t.click(`Atur preset Spasi ${stamp}`);
   is('with nothing to replace', await t.button('Ganti isinya').count(), 0);
+
+  // Jawaban yang datang terlambat tidak menghapus ketikan yang lebih baru dan tidak memindahkan fokus dari kolom lain.
+  const other = (await presets()).find((p) => p.name === `Spasi ${stamp}`), rename = t.page.locator(`#preset-name-${other.id}`), next = t.page.locator('#preset-name');
+  /** Fokus sesudah halaman sempat memindahkannya. */
+  const settled = async () => { await sleep(200); return t.focus(); };
+  await t.click('Ganti nama');
+  await rename.fill(`Satu ${stamp}`);
+  await t.page.keyboard.press('Enter');
+  await soon(() => sent, 5);
+  await rename.fill(`Dua ${stamp}`);
+  go();
+  await t.see(`Namanya sekarang “Satu ${stamp}”.`);
+  is('a newer name typed while renaming stays', [await settled(), await rename.count() && await rename.inputValue()], [`preset-name-${other.id}`, `Dua ${stamp}`]);
+  await rename.press('Enter');
+  await soon(() => sent, 6);
+  await next.fill('Sedang');
+  go();
+  await t.see(`Namanya sekarang “Dua ${stamp}”.`);
+  is('a rename leaves the focus in another field', [await settled(), await rename.count()], ['preset-name', 0]);
+  await t.click('Hapus');
+  await confirm('Hapus');
+  await soon(() => sent, 7);
+  await next.fill('Sedang mengetik');
+  go();
+  await t.see(`Preset “Dua ${stamp}” sudah dihapus.`);
+  is('so does a delete', await settled(), 'preset-name');
+  await send('DELETE', `/api/presets/${preset.id}`);
+  await t.click(`Atur preset Kelas 7B ${stamp}`);
+  await t.page.locator(`#preset-new-${preset.id}`).click();
+  await soon(() => sent, 8);
+  await next.fill('Sedang mengetik lagi');
+  go();
+  await t.see('Preset ini tidak ada lagi.');
+  is('and a preset that is gone', [await settled(), await next.inputValue()], ['preset-name', 'Sedang mengetik lagi']);
   await t.page.close();
   for (const p of await presets()) await send('DELETE', `/api/presets/${p.id}`);
 });
