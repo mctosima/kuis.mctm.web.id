@@ -47,7 +47,7 @@ export function PlayerApp() {
   }
 
   if (!hello || stopped) {
-    if (stopped && stopped.reason !== 'server_full') saved.set(KEY, null);
+    if (stopped && !['server_full', 'too_many_codes'].includes(stopped.reason)) saved.set(KEY, null);
     // An old session that no longer exists is not the player's mistake.
     const error = stopped?.reason === 'session_expired' ? null : (stopped?.reason ?? null);
     return <JoinForm error={error} last={hello} onJoin={setHello} />;

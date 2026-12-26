@@ -13,7 +13,7 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 ## Code
 
 - `server/`: Go. `internal/settings` (`defaults.json`; `schema.go`: validation, saving, warnings), `internal/game` (state machine, scoring, views, `record.go`: what is saved, `restore.go`: continuing after a restart),
-  `internal/login` (Google login, sessions), `internal/library` ("Kuis saya"), `internal/store` (Postgres queue, accounts, and quizzes; used only when `KUIS_DB_URL` is set), `main.go`, `account.go`, `quizzes.go`, `socket.go`.
+  `internal/login` (Google login, sessions), `internal/library` ("Kuis saya"), `internal/store` (Postgres queue, accounts, and quizzes; used only when `KUIS_DB_URL` is set), `main.go`, `account.go`, `quizzes.go`, `socket.go`, `limits.go` (limits per address).
 - `supabase/`: database migrations, applied automatically after a merge and Martin's approval.
 - `deploy/`, `.github/workflows/release.yml`: automatic releases after Martin's approval, on since 2026-12-24. Test: `deploy/test.sh` (needs Docker).
 - `web/`: React. `src/player`, `src/host`, `src/host/editor` (question editor: `autosave.ts` when and what to save, `questions.ts` rules, `copy.ts` "Simpan sebagai kuis baru"; `PhonePreview.tsx` made of the parts in `src/player/Question.tsx`; `parts.tsx` and `saving.ts` are shared with the settings), `src/host/settings` (settings screen, built from what the server sends), `src/rich` (math and code in texts: `parse.ts` the format, `RichText.tsx` shows it), `src/strings.ts` (all UI text), `src/useGame.ts` (connection).

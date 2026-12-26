@@ -93,9 +93,7 @@ type Login struct {
 
 func New(cfg Config, accounts Accounts) *Login {
 	if cfg.Keys == nil {
-		// They are fetched when the first token arrives, and again when Google changes them.
-		ctx := oidc.ClientContext(context.Background(), &http.Client{Timeout: keysTimeout})
-		cfg.Keys = oidc.NewRemoteKeySet(ctx, keysURL)
+		cfg.Keys = remoteKeys(keysURL)
 	}
 	started := time.Now().Truncate(time.Second) // as exact as the time in a token
 	return &Login{started: started, cfg: cfg, accounts: accounts, verifier: oidc.NewVerifier(issuer, cfg.Keys, &oidc.Config{ClientID: cfg.ClientID}), used: map[string]time.Time{}}
@@ -220,6 +218,9 @@ func (l *Login) User(r *http.Request) (User, error) {
 	u, err := l.accounts.Session(r.Context(), hash(token))
 	return l.withRole(u), err
 }
+
+// HasSession reports whether the browser sent a session, real or not.
+func (l *Login) HasSession(r *http.Request) bool { return l.read(r, "session") != "" }
 
 // End closes the session. When it cannot be removed, the browser keeps its cookie,
 // so that nobody believes to be signed out while the session still works.
