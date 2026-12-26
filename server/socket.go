@@ -184,7 +184,11 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		var code game.Error
-		if errors.As(err, &code) {
+		var ask *game.AskID
+		if errors.As(err, &ask) {
+			l.Send(ask)
+			l.Close("refused")
+		} else if errors.As(err, &code) {
 			l.Send(map[string]string{"type": "error", "error": string(code)})
 			l.Close("refused")
 		}

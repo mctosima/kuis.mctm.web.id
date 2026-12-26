@@ -8,7 +8,7 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - **Phase 1, the prototype, is done:** Martin tested and approved it on 2026-12-24. See [docs/07-phases.md](docs/07-phases.md)
   for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Live at `kuis.mctm.web.id` since 2026-12-24; only the admin can host. Two empty, private R2 buckets exist:
   `kuis-media` and `kuis-backup`.
-- Phase 2, quizzes and accounts, has started: games are saved in the database (K-010) and continue after a restart (K-011), and teachers log in with Google (K-012), tried with real accounts, have their own quizzes (K-014), write questions in the editor with a live phone preview (K-074 to K-076), and change the settings of a quiz (K-016, in review; presets, K-017, are not built). The first private release (K-040) is done: Martin played it on the tablet and a real phone on 2026-12-25. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
+- Phase 2, quizzes and accounts, has started: games are saved in the database (K-010) and continue after a restart (K-011), and teachers log in with Google (K-012), tried with real accounts, have their own quizzes (K-014), write questions in the editor with a live phone preview (K-074 to K-076), and change the settings of a quiz (K-016; presets, K-017, are not built). A quiz can ask for an ID number (K-025, in review). The first private release (K-040) is done: Martin played it on the tablet and a real phone on 2026-12-25. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ## Code
 
@@ -18,7 +18,7 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - `deploy/`, `.github/workflows/release.yml`: automatic releases after Martin's approval, on since 2026-12-24. Test: `deploy/test.sh` (needs Docker).
 - `web/`: React. `src/player`, `src/host`, `src/host/editor` (question editor: `autosave.ts` when and what to save, `questions.ts` rules, `copy.ts` "Simpan sebagai kuis baru"; `PhonePreview.tsx` made of the parts in `src/player/Question.tsx`; `parts.tsx` and `saving.ts` are shared with the settings), `src/host/settings` (settings screen, built from what the server sends), `src/strings.ts` (all UI text), `src/useGame.ts` (connection).
 - Run: double-click `start.command`, or `npm run build` in `web/`, then `go run .` in `server/`. Teacher page: `http://localhost:3109/host`.
-- Test: `go test ./...` in `server/` (database tests are skipped without `TEST_DB_URL`; GitHub always runs them); `npm test` in `web/`, where `npm run build` also type-checks. In a real browser: `main-kuis.mjs`, `main-editor.mjs`, and `main-pengaturan.mjs` in `.claude/skills/verify`.
+- Test: `go test ./...` in `server/` (database tests are skipped without `TEST_DB_URL`; GitHub always runs them); `npm test` in `web/`, where `npm run build` also type-checks. In a real browser: `main-kuis.mjs`, `main-editor.mjs`, `main-pengaturan.mjs`, and `main-masuk.mjs` in `.claude/skills/verify`.
 - To add a setting: add it to `defaults.json` and to `Rules`; a test fails if they differ. The settings screen shows it by itself: [fields](docs/09-configuration.md#fields-of-an-entry).
 - The colors named `good` and `bad` avoid a clash with Tailwind's `text-right`.
 

@@ -3,7 +3,7 @@
 The single list of planned work. New ideas start under [Ideas](#ideas-not-approved). [07-phases.md](07-phases.md) explains the phases, and
 finished work moves to the [changelog](CHANGELOG.md).
 
-**Last reviewed:** 2026-12-25. Review it whenever a PR is merged and at the start of each phase.
+**Last reviewed:** 2026-12-26. Review it whenever a PR is merged and at the start of each phase.
 
 | Field | Meaning |
 |---|---|
@@ -34,7 +34,7 @@ IDs are never reused.
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Ready |
 | K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent | P3 | S | Ready |
 | K-024 | Share a quiz by link | Another host gets their own copy | P3 | S | Ready |
-| K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report, never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | Ready |
+| K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report (K-033, until then it is only stored), never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | In review |
 | K-026 | Betting with a balance | A host can turn it on instead of confidence levels and set the starting balance, the bet amounts, and what is won or lost: [design](01-gameplay.md#betting-with-a-balance) | P2 | L | Ready. Split it before work starts |
 
 ## Later
@@ -45,7 +45,7 @@ IDs are never reused.
 | K-031 | Hide a bluff and use backup distractors | 3 | P1 | M |
 | K-027 | Power-ups, off by default: [design](01-gameplay.md#power-ups) | 3 | P3 | L |
 | K-032 | Misconception map | 4 | P1 | M |
-| K-033 | Report per question and per player, with CSV export | 4 | P1 | M |
+| K-033 | Report per question and per player, with CSV export. It must show the [ID number](04-reports.md#id-number) of each player; then the help text of `join.student_id` and the data page `/privasi` change too | 4 | P1 | M |
 | K-034 | Follow-up quiz from difficult questions | 4 | P2 | M |
 | K-035 | Player profile, history, and account deletion | 4 | P2 | M |
 | K-036 | Automatic deletion of old guest data, and the data page `/privasi` says so | 4 | P1 | S |
@@ -60,7 +60,6 @@ IDs are never reused.
 |---|---|---|---|---|
 | K-050 | On a phone-sized screen, the columns of the points table on the teacher's start page touch each other | P3 | S | Ready |
 | K-051 | In the prototype test, a phone on the same Wi-Fi kept loading at first and connected later. The cause is unknown, and classroom Wi-Fi may block phones from reaching the laptop | P2 | S | Ready. Check it again on the internet address |
-| K-052 | Login and join requests have no limit per IP address yet. Made-up sessions never reach the database, but a flood could still slow the server down, fill its log, and make it fetch Google's keys again and again. The limit must be loose, because a class shares one address: [security](06-technical.md#security) | P2 | S | In review |
 | K-077 | At the end of a game every phone gets a recap with the full text of all questions. For a quiz near the [limits](09-configuration.md#not-host-settings) that is about 200 KB to 1 MB per phone, which may not arrive within the 5 seconds that the server allows per message. Shorten the question text in the recap (`recap` in `server/internal/game/view.go`) | P3 | S | Ready |
 | K-081 | On a player's phone, an answer with a very long unbroken word makes its tile wider than the screen (`QuestionBody` in `web/src/player/Question.tsx`) | P3 | S | Ready |
 | K-082 | A browser remembers only one game to offer, the one chosen last. Of two live games, the older one is offered again when the newer one is over, but only if its own window is still open. Once that window is closed, no page offers the game any more. The same happens when a newer room was opened by mistake and its tab was closed. Reloading a newly opened second game before its first state arrives also leaves the older game on offer (`HostApp.tsx`). Idea: remember a short list of games, and offer those that still run | P3 | S | Ready |

@@ -94,8 +94,10 @@ func TestMerge(t *testing.T) {
 			`[{"code":"out_of_range","setting":"discussion.suggest_max"},{"code":"above_other","setting":"discussion.suggest_min","other":"discussion.suggest_max"}]`},
 		"texts":      {`{"discussion.prompt":" Ayo \n\u0000diskusi\u202e 👩‍🏫 "}`, `{"discussion.prompt":"Ayo diskusi 👩‍🏫"}`, `[]`},
 		"empty text": {`{"discussion.prompt":"\u200d "}`, `{}`, `[{"code":"text_missing","setting":"discussion.prompt"}]`},
-		"long text":  {`{"discussion.prompt":"` + strings.Repeat("x", 201) + `"}`, `{}`, `[{"code":"text_too_long","setting":"discussion.prompt"}]`},
-		"levels":     {`{"confidence.levels":[` + level(" "+long+" ", "1", "0") + `,` + level("B", "2", "-1") + `]}`, `{"confidence.levels":[` + level(long, "1", "0") + `,` + level("B", "2", "-1") + `]}`, `[]`},
+		"may be empty": {`{"join.student_id":"optional","join.student_id_label":" ","join.student_id_hint":"\u200d "}`, `{"join.student_id":"optional","join.student_id_hint":""}`,
+			`[{"code":"text_missing","setting":"join.student_id_label"}]`},
+		"long text": {`{"discussion.prompt":"` + strings.Repeat("x", 201) + `"}`, `{}`, `[{"code":"text_too_long","setting":"discussion.prompt"}]`},
+		"levels":    {`{"confidence.levels":[` + level(" "+long+" ", "1", "0") + `,` + level("B", "2", "-1") + `]}`, `{"confidence.levels":[` + level(long, "1", "0") + `,` + level("B", "2", "-1") + `]}`, `[]`},
 		"bad levels": {`{"confidence.levels":[` + level(long+"x", `""`, "0") + `,` + level("a", "1", "-5001") + `,` + level("A ", "1", "1") + `,{}]}`, `{}`,
 			`[{"code":"label_too_long","setting":"confidence.levels","level":1,"field":"label"},{"code":"number_invalid","setting":"confidence.levels","level":1,"field":"correct"},` +
 				`{"code":"out_of_range","setting":"confidence.levels","level":2,"field":"wrong"},{"code":"label_twice","setting":"confidence.levels","level":3,"field":"label"},` +

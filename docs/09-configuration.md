@@ -27,6 +27,7 @@ or the UI. The numbers in the other documents are defaults, and this file is the
 | `group`, `common` | The heading it is under. `common` puts it at the top instead of under "Lanjutan" |
 | `label`, `help`, `unit` | What the host reads. The unit follows a number |
 | `min`, `max` | Range of a number or of the points of a level. For a text, `max` is the number of characters |
+| `may_be_empty` | A text that the host may leave empty. Any other text must have at least one character |
 | `min_items`, `max_items`, `max_label` | How many confidence levels there can be, and how long a name |
 | `values` | The choices of an `enum`, each with a label |
 | `null_label`, `start` | The name of "no value", such as "Tanpa batas", and the first number to offer when that is the default |
@@ -145,8 +146,8 @@ With a different option order per player, the projector shows the options withou
 |---|---|---|
 | `join.identity` | nickname, generated nickname, real name | nickname |
 | `join.student_id` | off, optional, required | off |
-| `join.student_id_label` | text | Nomor ID |
-| `join.student_id_hint` | text, may be empty | Misalnya NIM atau nomor induk siswa |
+| `join.student_id_label` | text of up to 40 characters | Nomor ID |
+| `join.student_id_hint` | text of up to 120 characters, may be empty | Misalnya NIM atau nomor induk siswa |
 | `join.login` | optional, required | optional |
 | `join.email_domains` | list of domains; needs required login | none |
 | `join.late` | allowed, blocked | allowed |
@@ -154,6 +155,8 @@ With a different option order per player, the projector shows the options withou
 | `filter.profanity` | on, off; warn when off | on |
 | `filter.extra_words` | list | none |
 | `guest_data_days` | 1 to 90 | 90 |
+
+With `join.student_id` off, its label and hint do nothing. What happens to the number is in [04-reports.md](04-reports.md#id-number).
 
 ### Reports
 
@@ -189,10 +192,11 @@ These protect the server or the players, so only the server configuration (Marti
 
 - 100 questions per quiz, and 2000 characters for a question, 300 for an option, and 2000 for an explanation. They are in
   `server/internal/library` and `server/internal/settings`, and the server sends them to the editor. They also count for the warm-up question.
+- 20 characters for a nickname and 40 for an ID number (`Limits` in `server/internal/game/hub.go`).
 - The 120-player total, 200 quizzes per host, the R2 cap, upload sizes, [limits per address](06-technical.md#limits-per-address), and session length.
 - How many whole quizzes are handled at once (3), and how many bytes of quizzes may be on their way at once (about 21 MB, a quarter of it for one host):
   [memory](06-technical.md#memory). They are in `server/bounded.go`.
 - Reconnect hold (5 minutes) and abandoned-game timeout (30 minutes), because they keep seats occupied.
 - Host approval.
 - The 90-day maximum for guest data. Hosts can only shorten it.
-- Hiding the correct answer until the reveal, and keeping student IDs off the projector.
+- Hiding the correct answer until the reveal, and keeping student IDs off the projector and other phones.

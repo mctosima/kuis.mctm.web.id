@@ -25,6 +25,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - Changed settings are marked with their default. One or all can go back with "Kembalikan ke bawaan", and "Urungkan" undoes that.
   - The screen shows when each confidence level pays best, and warns when a choice weakens the quiz. A warning never blocks anything.
   - The start page of a quiz says in one line what differs from the defaults.
+- A quiz can ask players for an ID number, such as a NIM, separate from their name (K-025). The teacher chooses off, optional, or required in the settings, and can change what it is
+  called and the hint below it. The number is not shown on the projector or on any phone. For now it is only stored; the report will show it later (K-033).
 - A waiting room can be closed with "Tutup ruang".
 - The server refuses floods of connections, wrong codes, and login requests from one address (K-052). A class that shares one Wi-Fi stays far below the limits,
   and another website that somebody there has open cannot use them up.

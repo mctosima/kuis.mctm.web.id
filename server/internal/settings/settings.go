@@ -67,6 +67,9 @@ type Rules struct {
 	LeaderboardSize      int      `json:"leaderboard.size"`
 	PodiumEnabled        bool     `json:"podium.enabled"`
 	PhoneShowRank        bool     `json:"phone.show_rank"`
+	StudentID            string   `json:"join.student_id"`
+	StudentIDLabel       string   `json:"join.student_id_label"`
+	StudentIDHint        string   `json:"join.student_id_hint"`
 	JoinLate             string   `json:"join.late"`
 	JoinMaxPlayers       *int     `json:"join.max_players"`
 }

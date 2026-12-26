@@ -27,6 +27,15 @@ export const id = {
     codeHint: 'Enam angka di layar kelas',
     name: 'Nama panggilan',
     submit: 'Masuk',
+    // When the quiz asks for an ID number. Its name and hint come from the host.
+    oneMore: 'Satu isian lagi',
+    as: (name: string, code: string) => `${name}, kode ${spacedCode(code)}`,
+    change: 'Ubah',
+    changeLabel: 'Ubah nama atau kode',
+    mayBeEmpty: '(boleh dikosongkan)',
+    idPrivate: 'Tidak tampil di layar kelas atau di HP peserta lain.',
+    idMissing: (label: string) => `Isi ${label} dulu supaya bisa masuk.`,
+    idTooLong: (max: number) => `Paling banyak ${max} karakter. Periksa lagi yang kamu ketik.`,
   },
   errors: {
     not_found: 'Kode ini tidak ditemukan. Periksa lagi angka di layar kelas.',
@@ -105,13 +114,14 @@ export const id = {
     link: 'Data yang disimpan',
     title: 'Data yang disimpan Khuizzz',
     summary:
-      'Khuizzz menyimpan nama panggilan dan jawaban peserta, serta nama dan email pengajar. Tidak ada iklan atau pelacak, dan data ini tidak dijual.',
+      'Khuizzz menyimpan nama panggilan dan jawaban peserta, nomor ID kalau kuisnya meminta, serta nama dan email pengajar. Tidak ada iklan atau pelacak, dan data ini tidak dijual.',
     sections: [
       {
         title: 'Kalau kamu peserta',
         intro: 'Kamu tidak perlu akun, dan nama panggilanmu tidak harus nama asli.',
         points: [
           'Nama panggilan yang kamu ketik dan waktu kamu masuk ke kuis.',
+          'Nomor ID yang kamu isi, misalnya NIM. Ini hanya ada kalau pengajar memintanya, dan kadang boleh dikosongkan.',
           'Jawabanmu di setiap soal beserta waktunya, tingkat keyakinanmu, lama menjawab, dan poinmu.',
         ],
       },
@@ -135,6 +145,7 @@ export const id = {
         title: 'Siapa yang bisa melihatnya',
         points: [
           'Seisi kelas: nama panggilan di layar depan, serta total poin dan poin setiap soal di papan peringkat. Dari poin itu, orang lain bisa menebak apakah kamu benar dan seberapa yakin. Diagram jawaban hanya menampilkan jumlah, tanpa nama.',
+          'Nomor ID tidak tampil di layar kelas, di HP peserta lain, atau di halaman pengajar. Nanti nomor ini akan tampil di laporan untuk pengajar yang membuka kuisnya.',
           'Pengelola Khuizzz: semua data di atas, untuk menjalankan dan memperbaiki aplikasi.',
           'Layanan yang kami pakai: Google untuk masuk, Cloudflare untuk mengantar situs, dan Supabase untuk menyimpan data di Seoul, Korea Selatan. Seperti situs lain, layanan ini juga menerima alamat internet (IP) perangkatmu atau server kami.',
         ],
@@ -144,7 +155,7 @@ export const id = {
     keeping: 'Untuk sekarang, data belum dihapus otomatis. Kami sedang menyiapkan penghapusan otomatis data peserta setelah 90 hari.',
     request: 'Kamu bisa minta datamu dihapus kapan saja. Sebutkan nama panggilan, tanggal, dan judul kuisnya, atau email akun Google-mu.',
     contact: 'Hubungi pengelola Khuizzz',
-    updated: 'Terakhir diperbarui 24 Desember 2026.',
+    updated: 'Terakhir diperbarui 26 Desember 2026.',
     back: 'Kembali',
   },
 

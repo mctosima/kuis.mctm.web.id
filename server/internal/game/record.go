@@ -59,6 +59,7 @@ type PlayerRecord struct {
 	ID        string
 	TokenHash []byte
 	Name      string
+	StudentID string // only on its way to the database: LoadGames leaves it out, because no game needs it
 }
 
 type AnswerRecord struct {

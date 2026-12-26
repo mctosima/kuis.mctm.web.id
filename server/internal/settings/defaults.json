@@ -116,6 +116,17 @@
     {"key": "phone.show_rank", "group": "display", "type": "bool", "default": true,
      "label": "Tampilkan peringkat di HP", "help": ""},
 
+    {"key": "join.student_id", "group": "joining", "common": true, "type": "enum", "values": [
+       {"value": "off", "label": "Tidak diminta"},
+       {"value": "optional", "label": "Boleh dikosongkan"},
+       {"value": "required", "label": "Wajib diisi"}], "default": "off",
+     "label": "Minta nomor ID", "help": "Peserta mengisinya setelah nama. Untuk sekarang nomornya hanya disimpan dan belum bisa dilihat di aplikasi ini."},
+    {"key": "join.student_id_label", "group": "joining", "type": "text", "max": 40, "default": "Nomor ID",
+     "needs": {"key": "join.student_id", "in": ["optional", "required"]},
+     "label": "Sebutan nomor ID", "help": "Misalnya NIM, NISN, atau nomor karyawan."},
+    {"key": "join.student_id_hint", "group": "joining", "type": "text", "max": 120, "may_be_empty": true, "default": "Misalnya NIM atau nomor induk siswa",
+     "needs": {"key": "join.student_id", "in": ["optional", "required"]},
+     "label": "Petunjuk nomor ID", "help": "Tampil di bawah isiannya. Boleh dikosongkan."},
     {"key": "join.late", "group": "joining", "type": "enum", "values": [
        {"value": "allowed", "label": "Boleh masuk"},
        {"value": "blocked", "label": "Tidak boleh masuk"}], "default": "allowed",

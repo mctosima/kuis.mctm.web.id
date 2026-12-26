@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -396,6 +397,124 @@ func TestJoinRules(t *testing.T) {
 	tb.press("start")
 	if err := tb.join("Dodi"); err != ErrLate {
 		t.Errorf("late: %v", err)
+	}
+}
+
+func TestIDNumber(t *testing.T) {
+	text := func(s string) *string { return &s }
+	const more = `,"join.student_id_label":"NIM","join.student_id_hint":""`
+	long := strings.Repeat("9", DefaultLimits.MaxIDLength)
+	for name, c := range map[string]struct {
+		setting string
+		sent    *string
+		want    Error // "" when the player joins
+		stored  string
+	}{
+		"off":                     {"off", nil, "", ""},
+		"off, sent anyway":        {"off", text("0012"), "", ""},
+		"optional, not asked yet": {"optional", nil, ErrIDNeeded, ""},
+		"optional, left empty":    {"optional", text(" \u200b"), "", ""},
+		"optional, filled":        {"optional", text(" 00A\u0000-12  b\u202e "), "", "00A-12 b"},
+		"required, not asked yet": {"required", nil, ErrIDNeeded, ""},
+		"required, left empty":    {"required", text("\u200b "), ErrIDMissing, ""},
+		"required, longest":       {"required", text(long), "", long},
+		"required, too long":      {"required", text(long + "1"), ErrIDTooLong, ""},
+		"optional, too long":      {"optional", text(long + "1"), ErrIDTooLong, ""},
+	} {
+		tb, rec := playRecorded(t, `{"join.student_id":"`+c.setting+`"`+more+`}`)
+		conn := &fakeConn{}
+		_, err := tb.hub.Join(Message{Code: tb.code, Name: "Ani", StudentID: c.sent}, conn)
+		if c.want == "" {
+			if err != nil || len(rec.players) != 1 || rec.players[0].StudentID != c.stored {
+				t.Errorf("%s: %v, stored %+v, want %q", name, err, rec.players, c.stored)
+			}
+			continue
+		}
+		want := AskID{Type: "error", Code: c.want, Required: c.setting == "required", Label: "NIM", Max: DefaultLimits.MaxIDLength}
+		var ask *AskID
+		if !errors.As(err, &ask) || *ask != want {
+			t.Errorf("%s: %+v, want %+v", name, err, want)
+		}
+		if len(rec.players) != 0 || len(conn.all) != 0 || len(tb.host.last.Host.Players) != 0 {
+			t.Errorf("%s: has a seat", name)
+		}
+	}
+}
+
+func TestIDNumberComesAfterTheOtherChecks(t *testing.T) {
+	tb := play(t, `{"join.student_id":"required"}`)
+	join := func(code, name string) (*fakeConn, error) {
+		id, c := "1", &fakeConn{}
+		_, err := tb.hub.Join(Message{Code: code, Name: name, StudentID: &id}, c)
+		return c, err
+	}
+	ani, err := join(tb.code, "Ani")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := join(tb.code, "Budi"); err != nil {
+		t.Errorf("the same number twice: %v", err)
+	}
+	for _, c := range []struct {
+		m    Message
+		want error
+	}{{Message{Code: "0", Name: "Cici"}, ErrNotFound}, {Message{Code: tb.code, Name: "ani"}, ErrNameTaken}, {Message{Code: tb.code, Token: "x"}, ErrExpired}, {Message{Code: tb.code, Token: ani.token}, nil}} {
+		if _, err := tb.hub.Join(c.m, &fakeConn{}); err != c.want {
+			t.Errorf("%+v: %v, want %v", c.m, err, c.want)
+		}
+	}
+	tb.press("start")
+	tb.hub.Handle(tb.hostSes, Message{Type: "lock", Locked: true})
+	if err := tb.join("Cici"); err != ErrLocked {
+		t.Errorf("locked: %v", err)
+	}
+}
+
+// Nobody but the recorder may ever get an ID number: not the projector, not a phone, also not its own.
+func TestIDNumberIsNeverSent(t *testing.T) {
+	const number = "NOMOR-RAHASIA-007"
+	id := number
+	tb, rec := playRecorded(t, `{"join.student_id":"required"}`)
+	var all []*fakeConn
+	for _, n := range []string{"Ani", "Budi"} {
+		c := &fakeConn{}
+		s, err := tb.hub.Join(Message{Code: tb.code, Name: n, StudentID: &id}, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tb.conns[n], tb.ses[n] = c, s
+		all = append(all, c)
+	}
+	long := strings.Repeat(number, 9)
+	_, err := tb.hub.Join(Message{Code: tb.code, Name: "Cici", StudentID: &long}, &fakeConn{})
+	if raw, _ := json.Marshal(err); err == nil || strings.Contains(string(raw)+err.Error(), number) {
+		t.Errorf("the refusal repeats it: %s", raw)
+	}
+	all = append(all, tb.host)
+	tb.press("start", "skip_warmup")
+	tb.pick("Ani", 1, 2)
+	tb.pick("Budi", 0, 2)
+	tb.press("close", "discuss", "revote")
+	tb.pick("Ani", 1, 2)
+	tb.pick("Budi", 1, 2)
+	tb.press("close", "reveal")
+	tb.phase(result)
+	tb.hub.Beat("http://join.test")
+	tb.restart()
+	tb.press("resume", "next")
+	tb.pick("Ani", 1, 2)
+	tb.press("close", "reveal", "next")
+	tb.phase(finished)
+	all = append(all, tb.host, tb.conns["Ani"], tb.conns["Budi"])
+	sent := 0
+	for _, c := range all {
+		sent += len(c.all)
+		if strings.Contains(strings.Join(c.all, "\n"), number) {
+			t.Error("an ID number was sent to a screen")
+		}
+	}
+	if sent < 30 || len(rec.players) != 2 || rec.players[1].StudentID != number {
+		t.Errorf("not tested: %d messages, stored %+v", sent, rec.players)
 	}
 }
 

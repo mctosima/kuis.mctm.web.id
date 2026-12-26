@@ -29,6 +29,9 @@ They never replace the [visual rules](#visual-rules) about accessibility, solid 
 +------------------+   +------------------+   +------------------+
 ```
 
+When the quiz asks for an [ID number](04-reports.md#id-number), a second step follows the code and the name: one field with the host's label and hint, and "Ubah" to go
+back. It says that the number is not shown on the projector or other phones. The phone learns about it only then, because before that it knows no quiz.
+
 Other phone screens: lobby, waiting for others, discussion, write a bluff, question result, final recap, server full, disconnected.
 
 The question also appears on the phone, so students at the back can still read it.
@@ -113,7 +116,7 @@ How it works, at `/host?edit=12`:
 At `/host?atur=12`, for the owner of the quiz. It is linked from the start page of the quiz, "Kuis saya", and the question editor.
 
 - **Look:** the same signboard in the desert as the question editor, with the normal text size. On phones it is a sheet below the title.
-- **Four settings are always in view:** confidence, time limit, revote scoring, and leaderboard. "Lanjutan" holds the rest, and says how many of them are changed or
+- **Five settings are always in view:** confidence, time limit, revote scoring, leaderboard, and the ID number. "Lanjutan" holds the rest, and says how many of them are changed or
   need a look. The search box also finds the names of choices and groups.
 - **Changed settings are marked with a word,** their default, and "Kembalikan". "Kembalikan ke bawaan" resets everything. "Urungkan" brings the old values back, but
   not over something that was changed since.

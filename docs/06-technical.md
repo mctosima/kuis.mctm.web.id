@@ -128,6 +128,10 @@ after a restart: paused -> the state it was in
 - **`host.claim` in the `state` for the laptop** tells which window has the game. The server raises it each time it accepts a window: the time in milliseconds,
   or the last number plus 1, so it also rises after a restart and is not stored in the database. Each window keeps its own number, and the browser keeps the highest.
   A window with a lower one does not reconnect by itself. Players never get it, and a window without a number, from an older version, is not locked out.
+- **An [ID number](04-reports.md#id-number) goes along in `join` as `student_id`.** A phone knows only the code before it joins, so it first sends none. When everything else is right and the
+  quiz asks for one, the answer is an `error` with `required`, `label`, `hint`, and `max`: `student_id_needed` (not sent), `student_id_missing` (empty but required), or
+  `student_id_too_long`. Nobody gets a seat, and the phone joins again with the number, which may be empty when it is optional. A `join` with a token never needs it.
+- **The server passes the number on to the database and does not keep it in the game,** so no `state` can contain it. It is never logged or sent back. Without a database it is gone.
 
 ## Login
 
@@ -308,7 +312,7 @@ Mac and from a Claude project, which needs no database password.
 | `presets` | A host's own defaults and saved presets |
 | `images` | R2 key, size, owner |
 | `games` | Code, state, progress, snapshot of questions and settings at play time, and the host when login is on |
-| `players` | Nickname and final score; student ID and account come later. Reconnect tokens are stored only as a hash |
+| `players` | Nickname, ID number (`student_id`, empty when not asked or left empty), and final score; the account comes later. Reconnect tokens are stored only as a hash |
 | `answers` | Question, round, option, confidence, time, points of that round |
 | `bluffs` | Author, text, number fooled, hidden or not |
 
@@ -344,7 +348,8 @@ page that somebody at a school has open could use up the connections of that sch
 | Starting or finishing a login, and sessions that do not exist | 600 | 5 | 429 `failed` ("try again in a moment"). A real session and logging out always work |
 
 **Why a school is not refused.** The server takes 120 players, so a full class can connect 10 times each at the same moment. Three such classes at one
-address, 360 phones, can each mistype the code twice and then join, all at once (1080 connections, 720 wrong codes). If they do run out, 50 connections per second let all 360
+address, 360 phones, can each mistype the code twice and then join, all at once (1080 connections, 720 wrong codes). A quiz that asks for an ID number needs one more
+connection per phone, after the player has typed it. If they do run out, 50 connections per second let all 360
 back in within about 8 seconds. For logins, 600 is 300 teachers at once, because one login is two requests.
 
 **What it stops.** One address holds at most about 1950 connections that are not in a game (1200, plus 50 for each of the 15 seconds that one may

@@ -23,24 +23,27 @@ type Limits struct {
 	ResumeWithin   time.Duration // how old a game may be to continue after a restart
 	ReconnectGrace time.Duration
 	MaxNameLength  int
+	MaxIDLength    int // of an ID number
 }
 
 var DefaultLimits = Limits{
 	MaxPlayers: 120, SeatHold: 5 * time.Minute, HostHold: 30 * time.Minute,
-	KeepFinished: 30 * time.Minute, ResumeWithin: 6 * time.Hour, ReconnectGrace: 8 * time.Second, MaxNameLength: 20,
+	KeepFinished: 30 * time.Minute, ResumeWithin: 6 * time.Hour, ReconnectGrace: 8 * time.Second, MaxNameLength: 20, MaxIDLength: 40,
 }
 
 // Message is anything a browser sends.
 type Message struct {
-	Type     string `json:"type"`
-	Code     string `json:"code"`
-	Token    string `json:"token"`
-	Name     string `json:"name"`
-	PhaseID  int    `json:"phase_id"`
-	Option   int    `json:"option"`
-	Level    *int   `json:"level"`
-	Locked   bool   `json:"locked"`
-	PlayerID string `json:"player_id"`
+	Type  string `json:"type"`
+	Code  string `json:"code"`
+	Token string `json:"token"`
+	Name  string `json:"name"`
+	// StudentID is nil when the phone does not know yet that the quiz asks for it, and empty when the player left it empty.
+	StudentID *string `json:"student_id"`
+	PhaseID   int     `json:"phase_id"`
+	Option    int     `json:"option"`
+	Level     *int    `json:"level"`
+	Locked    bool    `json:"locked"`
+	PlayerID  string  `json:"player_id"`
 }
 
 // Error is sent to the browser as a code; the UI owns the wording.
@@ -58,7 +61,24 @@ const (
 	ErrGameFull    Error = "game_full"
 	ErrNameInvalid Error = "name_invalid"
 	ErrNameTaken   Error = "name_taken"
+	// These come in an AskID.
+	ErrIDNeeded  Error = "student_id_needed" // it was not sent
+	ErrIDMissing Error = "student_id_missing"
+	ErrIDTooLong Error = "student_id_too_long"
 )
+
+// AskID refuses a player who can join once their ID number is right, and tells the phone how to ask for it.
+// It never repeats what was typed.
+type AskID struct {
+	Type     string `json:"type"` // "error", like every refusal
+	Code     Error  `json:"error"`
+	Required bool   `json:"required"`
+	Label    string `json:"label"`
+	Hint     string `json:"hint"`
+	Max      int    `json:"max"` // characters
+}
+
+func (a *AskID) Error() string { return string(a.Code) }
 
 // Hub holds all running games. One mutex is enough for 120 players.
 type Hub struct {
@@ -211,11 +231,15 @@ func (h *Hub) Join(m Message, c Conn) (*Session, error) {
 		if err != nil {
 			return nil, err
 		}
+		studentID, err := h.studentID(g, m.StudentID)
+		if err != nil {
+			return nil, err
+		}
 		token = crand.Text()
 		p = &player{id: crand.Text()[:10], tokenHash: hash(token), name: name, orders: map[*item][]int{}}
 		g.players = append(g.players, p)
 		if g.rec != nil {
-			g.rec.AddPlayer(g.id, PlayerRecord{ID: p.id, TokenHash: p.tokenHash, Name: p.name})
+			g.rec.AddPlayer(g.id, PlayerRecord{ID: p.id, TokenHash: p.tokenHash, Name: p.name, StudentID: studentID})
 		}
 	}
 	p.conn, p.missing = c, false
@@ -225,13 +249,45 @@ func (h *Hub) Join(m Message, c Conn) (*Session, error) {
 	return &Session{g: g, player: p, conn: c}, nil
 }
 
-func (h *Hub) admit(g *Game, name string, now time.Time) (string, error) {
-	name = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+// studentID checks the ID number of a new player, and returns "" when the quiz does not ask for one. It only goes to the
+// recorder: the game does not keep it, so no screen can show it. Two players may have the same one, because a refusal
+// would tell who is in the class, and let anyone keep a classmate out.
+func (h *Hub) studentID(g *Game, sent *string) (string, error) {
+	if g.rules.StudentID == "off" {
+		return "", nil
+	}
+	ask := &AskID{
+		Type: "error", Required: g.rules.StudentID == "required",
+		Label: g.rules.StudentIDLabel, Hint: g.rules.StudentIDHint, Max: h.limits.MaxIDLength,
+	}
+	if sent == nil {
+		ask.Code = ErrIDNeeded
+		return "", ask
+	}
+	id := visible(*sent)
+	switch {
+	case id == "" && ask.Required:
+		ask.Code = ErrIDMissing
+		return "", ask
+	case len([]rune(id)) > ask.Max:
+		ask.Code = ErrIDTooLong
+		return "", ask
+	}
+	return id, nil
+}
+
+// visible removes what cannot be seen, and spaces that do not matter.
+func visible(text string) string {
+	return strings.Join(strings.Fields(strings.Map(func(r rune) rune {
 		if unicode.IsPrint(r) || unicode.IsSpace(r) {
 			return r
 		}
 		return -1
-	}, name)), " ")
+	}, text)), " ")
+}
+
+func (h *Hub) admit(g *Game, name string, now time.Time) (string, error) {
+	name = visible(name)
 	switch {
 	case g.phase == finished:
 		return "", ErrFinished
