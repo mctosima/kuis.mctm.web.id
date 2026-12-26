@@ -215,7 +215,7 @@ The server's container has 256 MB, and a full quiz of 2.5 MB takes many times it
 2. **Receive** the whole body.
 3. **Take one of 3 slots** to decode, check, and store the quiz. It is kept during the database call, because the quiz is still in memory then. That costs
    hardly any speed: these calls share the two database connections of "Kuis saya". Only the last step of opening a game, storing it, uses the
-   connections of the live games.
+   connections of the live games. One host gets at most 2 of the 3, so one host with many requests cannot make all the others wait.
 4. **Give the slot back, then send the answer,** so a slow browser never holds a slot. An answer that is not received within 30 seconds is cut off.
 
 Whoever has to wait does so for at most the 10 seconds of a request, and then gets `failed`. When the browser leaves, the
@@ -226,6 +226,7 @@ must not get lost either when the teacher closes the page, and one that arrives 
 
 Measured on 2026-12-25 with 20 full-size saves at the same moment, a real Postgres, and 0.1 second per query: 204 to 218 MB before, and 68 to 70 MB after.
 With the limit per host lifted, as if they were different hosts, it is 89 to 97 MB, and 128 MB when the database answers at once.
+It was not measured again after one host was limited to 2 slots, which can only lower these numbers.
 
 ## Changing settings
 

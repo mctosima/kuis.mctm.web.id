@@ -28,7 +28,7 @@ func (m *quizMemory) free() bool {
 	defer m.mu.Unlock()
 	ok := m.slots.TryAcquire(quizSlots) && m.moving.TryAcquire(maxMoving)
 	for _, own := range m.hosts {
-		ok = ok && own.TryAcquire(maxMovingPerHost)
+		ok = ok && own.slots.TryAcquire(quizSlotsPerHost) && own.moving.TryAcquire(maxMovingPerHost)
 	}
 	return ok
 }
@@ -38,11 +38,12 @@ const (
 	brief = 30 * time.Millisecond // only for what must run out of time
 )
 
+// fillSlots uses other hosts than the tests, so the limit of one host stays out of it.
 func fillSlots(t *testing.T, s *server) (release func()) {
 	t.Helper()
 	var all []func()
-	for range quizSlots {
-		one, err := s.memory.slot(t.Context())
+	for i := range quizSlots {
+		one, err := s.memory.slot(t.Context(), int64(-1-i))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -86,6 +87,48 @@ func TestBurstOfQuizzesWaits(t *testing.T) {
 	}
 }
 
+// However many requests one host sends, the next host still gets a slot at once.
+func TestOneHostLeavesASlotForTheOthers(t *testing.T) {
+	s := &server{}
+	in, finish := make(chan int64, 10), make(chan struct{})
+	handle := s.bounded(maxQuestionsBody, 0, func(_ http.ResponseWriter, _ *http.Request, host int64) {
+		in <- host
+		<-finish // a slow database
+	})
+	var wg sync.WaitGroup
+	send := func(host int64) {
+		wg.Go(func() { handle(httptest.NewRecorder(), httptest.NewRequest("PUT", "/", strings.NewReader("{}")), host) })
+	}
+	enters := func(want int64) {
+		t.Helper()
+		select {
+		case host := <-in:
+			if host != want {
+				t.Errorf("host %d is in, want %d", host, want)
+			}
+		case <-time.After(ample / 2):
+			t.Errorf("host %d never got a slot", want)
+		}
+	}
+	for range 6 {
+		send(1)
+	}
+	for range quizSlotsPerHost {
+		enters(1)
+	}
+	time.Sleep(brief) // for one more that gets in wrongly
+	if len(in) > 0 {
+		t.Errorf("one host has more than %d slots", quizSlotsPerHost)
+	}
+	send(2)
+	enters(2)
+	close(finish)
+	wg.Wait()
+	if !s.memory.free() {
+		t.Error("something is still held")
+	}
+}
+
 func TestEverythingIsGivenBack(t *testing.T) {
 	for name, c := range map[string]struct {
 		body  io.Reader
@@ -94,7 +137,22 @@ func TestEverythingIsGivenBack(t *testing.T) {
 		limit time.Duration
 		want  int
 	}{
-		"no slot":  {strings.NewReader("{}"), fillSlots, nil, brief, 503},
+		"no slot": {strings.NewReader("{}"), fillSlots, nil, brief, 503},
+		"no slot for this host": {strings.NewReader("{}"), func(t *testing.T, s *server) func() {
+			var all []func()
+			for range quizSlotsPerHost {
+				one, err := s.memory.slot(t.Context(), 1)
+				if err != nil {
+					t.Fatal(err)
+				}
+				all = append(all, one)
+			}
+			return func() {
+				for _, one := range all {
+					one()
+				}
+			}
+		}, nil, brief, 503},
 		"no room":  {strings.NewReader("{}"), func(t *testing.T, s *server) func() { return reserveAll(t, s, 1, maxMovingPerHost) }, nil, brief, 503},
 		"cut off":  {iotest.ErrReader(io.ErrUnexpectedEOF), nil, nil, ample, 503},
 		"too late": {iotest.TimeoutReader(iotest.OneByteReader(strings.NewReader("{}"))), nil, nil, ample, 503},
