@@ -109,5 +109,21 @@
   {"text": "```text\nhalo\n```", "math": [], "blocks": ["text"]},
   {"text": "```ruby\nputs 1\n```", "math": [], "blocks": ["ruby"]},
   {"text": "Tanpa apa-apa", "math": [], "blocks": []},
-  {"text": "", "math": [], "blocks": []}
+  {"text": "", "math": [], "blocks": []},
+  {"text": "Dari 10$-20$", "math": [], "blocks": []},
+  {"text": "Tambah 10$+5$", "math": [], "blocks": []},
+  {"text": "Kurs 10$=Rp150.000, 20$=Rp300.000", "math": [], "blocks": []},
+  {"text": "Kurs 10$=150.000 rupiah, 20$=300.000 rupiah", "math": [], "blocks": []},
+  {"text": "Kurs USD ($) dan AUD (A$)", "math": [], "blocks": []},
+  {"text": "Tanda \"$\" dan \"A$\"", "math": [], "blocks": []},
+  {"text": "Beli $5-an atau 10$", "math": [], "blocks": []},
+  {"text": "Beli 5$-an atau 10$-an", "math": [], "blocks": []},
+  {"text": "$100 (atau 90$)", "math": [], "blocks": []},
+  {"text": "Suhu 10$^\\circ$C", "math": [{"tex": "^\\circ", "display": false}], "blocks": []},
+  {"text": "Hitung 5$!$", "math": [{"tex": "!", "display": false}], "blocks": []},
+  {"text": "Nilai 2$-x$ dan 3$+2y$", "math": [{"tex": "-x", "display": false}, {"tex": "+2y", "display": false}], "blocks": []},
+  {"text": "Jadi 1$+1 = 2$", "math": [{"tex": "+1 = 2", "display": false}], "blocks": []},
+  {"text": "$2 (sin x)$", "math": [{"tex": "2 (sin x)", "display": false}], "blocks": []},
+  {"text": "($x$) dan ($)$)", "math": [{"tex": "x", "display": false}, {"tex": ")", "display": false}], "blocks": []},
+  {"text": "$5-a$", "math": [{"tex": "5-a", "display": false}], "blocks": []}
 ]

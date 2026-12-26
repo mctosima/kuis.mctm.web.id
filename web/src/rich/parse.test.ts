@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { render, renderCompact } from './math.ts';
+import { definesCommand, render, renderCompact } from './math.ts';
 import { brokenMath, parse, width } from './parse.ts';
 
 // The server reads the same cases, to be sure that it never misses a quiz with math or code.
@@ -78,9 +78,29 @@ test('formulas from another person', () => {
   // Sizes are capped, and nothing is drawn over its neighbors.
   assert.ok(!/(?:width|height):[1-9]\d{2,}/.test(render('\\rule{500em}{500em}', false)!));
   assert.doesNotMatch(render('\\rlap{x}\\mathllap{y}', false)!, /class="[^"]*[lr]lap/);
-  // A definition does not reach the next formula.
-  assert.ok(render('\\gdef\\bocor{1}\\bocor', false));
-  assert.equal(render('\\bocor', false), null);
+});
+
+test('a formula cannot define commands, because a short definition can freeze every phone', () => {
+  const start = performance.now();
+  for (const bomb of [`\\def\\a{${'\\frac12'.repeat(200)}}${'\\a'.repeat(280)}`, `\\def\\a{${'x'.repeat(1000)}}${'\\a'.repeat(490)}`, `x\\tag{${'x'.repeat(1000)}}${'\\df@tag'.repeat(140)}`]) {
+    assert.ok(bomb.length <= 2100);
+    assert.equal(render(bomb, true), null);
+    assert.equal(renderCompact(bomb, true), null);
+  }
+  assert.ok(performance.now() - start < 1000, `${performance.now() - start} ms`);
+  for (const how of ['\\def\\a{1}', '\\gdef\\a{1}', '\\edef\\a{1}', '\\xdef\\a{1}', '\\let\\a=1', '\\let \\a 1', '\\futurelet\\a 1 2', '\\global\\def\\a{1}', '\\long\\def\\a{1}', '\\newcommand{\\a}{1}', '\\newcommand\\a{1}', '\\renewcommand{\\a}{1}', '\\providecommand{\\a}{1}',
+    '\\\\\\def\\a{1}', '{\\def\\a{1}}', '%\n\\def\\a{1}', '\\verb|x|\\def\\a{1}', '\\verb\\x\\\\def\\a{1}', '\\verb\\x\\%\\verb\n\\def\\a{1}\n', '\\gdef\\df@tag{1}', '\\@firstoftwo{1}{2}']) {
+    assert.ok(definesCommand(how), how);
+    assert.equal(render(`${how}x`, true), null, how);
+  }
+  for (const fine of ['\\left(x\\right)', 'a \\leq b', 'a \\longrightarrow b', 'a \\\\let b', 'a \\\\def', 'x \\tag{1}', '\\begin{align}a &= b \\nonumber\\end{align}', 'a@b', '\\verb|x|']) {
+    assert.ok(!definesCommand(fine), fine);
+    assert.ok(render(fine, true), fine);
+  }
+  assert.ok(!definesCommand('\\lets') && !definesCommand('\\define'));
+  // The largest that a question can hold without definitions is still shown.
+  assert.ok(render(`\\begin{pmatrix}${'1&'.repeat(980)}\\end{pmatrix}`, true));
+  assert.equal(render(`\\begin{pmatrix}${'1&'.repeat(4000)}\\end{pmatrix}`, true), null);
 });
 
 test('a formula that can be shown can also be shown in a list', () => {

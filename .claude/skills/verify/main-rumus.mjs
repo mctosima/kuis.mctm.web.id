@@ -3,7 +3,7 @@
 //   PW=<folder playwright-core> node main-rumus.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: KaTeX dan Shiki dimuat sejak ruang tunggu dan hanya bila dipakai, harga dalam dolar tetap teks, rumus rusak tampil apa adanya, tidak ada yang
 // lebih lebar dari layar, rumus panjang bisa digeser dan tetap bisa dipilih, kontras warna kode, berkas yang gagal dimuat atau terlambat, pratinjau dan
-// peringatan di editor, nomor persamaan yang tidak menimpa rumusnya, tanda baca yang panjang, rumus yang pas lagi saat judul mengecil, soal pemanasan di halaman pengaturan, dan jawaban benar tidak terkirim sebelum dibuka.
+// peringatan di editor, nomor persamaan yang tidak menimpa rumusnya, tanda baca yang panjang, rumus yang pas lagi saat judul mengecil, rumus yang ikut ukuran layar kelas, perintah buatan sendiri yang ditolak, soal pemanasan di halaman pengaturan, dan jawaban benar tidak terkirim sebelum dibuka.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -269,6 +269,35 @@ try {
     await p.context().close(); await host.close();
   }
 
+  // Jendela layar kelas berubah saat soal terbuka. Ukuran rumusnya harus sama dengan sesudah halaman dimuat ulang.
+  {
+    const sum = (n) => `$$${'abcdefghijklmnopqrstuvwxyz'.slice(0, n).split('').map((c) => `${c}^2`).join(' + ')}$$`;
+    const quiz = await newQuiz('Ukuran layar', [q(sum(20), [sum(9), `$\\frac{${sum(5).slice(2, -2)}}{2}$`, 'Tidak ada'], 1)]);
+    const { host, code, main } = await open(quiz);
+    const p = await phone(code, 'Ani');
+    await main('Mulai'); await host.getByRole('button', { name: 'Lewati pemanasan' }).click();
+    await host.locator('main ul .katex').first().waitFor();
+    const size = async (width, height) => { await host.setViewportSize({ width, height }); await sleep(400); };
+    const sizes = () => host.locator('main .rich-fit').evaluateAll((all) => all.map((e) => Math.round(parseFloat(getComputedStyle(e).fontSize) * 10) / 10));
+    const same = (a, b) => a.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 0.6);
+    for (const [name, from, to] of [['only higher', [1920, 950], [1920, 1080]], ['only lower', [1920, 1080], [1920, 700]], ['larger', [1000, 800], [1920, 1080]], ['smaller', [1920, 1080], [1000, 800]], ['only wider, with the same text size', [1000, 600], [1920, 600]]]) {
+      await size(...from); await host.reload(); await host.locator('main ul .katex').first().waitFor(); await sleep(400);
+      const before = (await sizes())[2];
+      await size(...to);
+      const found = await sizes(), wide = await tooWide(host);
+      if (name === 'larger') await shot(host, 'layar-membesar');
+      await host.reload(); await host.locator('main ul .katex').first().waitFor(); await sleep(400);
+      const fresh = await sizes();
+      ok(same(found, fresh) && wide.length === 0, `formulas follow a window that gets ${name}: ${found} and ${fresh} ${wide.join('; ')}`);
+      if (name.startsWith('only wider')) ok(before < fresh[2], `and there was one to grow: ${before}`);
+    }
+    await size(1280, 800);
+    await answer(p, 0); await main('Tampilkan hasil'); await host.getByText('Jawaban benar').first().waitFor(); await sleep(300);
+    ok((await tooWide(host)).length === 0, 'and the result fits'); await shot(host, 'layar-ukuran-hasil');
+    await main('Lihat hasil akhir'); await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click(); await host.getByRole('heading', { name: 'Kuis saya' }).waitFor();
+    await p.context().close(); await host.close();
+  }
+
   // Soal pemanasan yang ditulis di halaman pengaturan, di HP. Hanya soal itu yang memakai rumus.
   {
     const quiz = await newQuiz('Pemanasan berumus', [q('Satu?', ['Ya', 'Tidak'], 1)]);
@@ -289,6 +318,24 @@ try {
     ok(found.length === 0, `and everything fits (pengaturan) ${found.join('; ')}`);
     await row.evaluate((e) => { e.scrollIntoView(); scrollBy(0, -90); }); await shot(s, 'pengaturan-pemanasan');
     for (let i = 0; !JSON.stringify((await send('GET', `/api/quizzes/${quiz}/settings`)).values).includes('"$1$"'); i++) { if (i > 40) throw new Error('the warm-up question is not saved'); await sleep(300); }
+    {
+      // HP diputar: rumus yang tadi mengecil tumbuh lagi.
+      const t = await c.newPage(); watch(t, 'pengaturan diputar');
+      await t.route(/\/api\/quizzes\/\d+\/settings$/, async (r) => {
+        if (r.request().method() !== 'GET') return r.abort();
+        const answer = await r.fetch(), page = await answer.json();
+        page.values['warmup.question'].text = '$\\frac{a^2 + b^2 + c^2 + d^2 + e^2 + f^2 + g^2 + h^2 + i^2 + j^2}{2}$';
+        await r.fulfill({ response: answer, json: page });
+      });
+      await t.goto(`${base}/host?atur=${quiz}`);
+      const formula = t.locator('[data-setting="warmup.question"] p .rich-fit'), size = () => formula.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+      const show = async () => { await t.getByRole('button', { name: 'Lanjutan' }).click(); await formula.locator('.katex').first().waitFor(); await sleep(300); };
+      await show(); const small = await size();
+      await t.setViewportSize({ width: 740, height: 360 }); await sleep(400); const turned = await size();
+      await t.reload(); await show(); const fresh = await size();
+      ok(small < fresh && Math.abs(turned - fresh) < 0.3, `the formula in the settings grows with the screen: ${small}, ${turned}, and ${fresh}`);
+      await t.close();
+    }
     await c.close();
     const { host, code, main } = await open(quiz);
     const p = await phone(code, 'Ani'); await sleep(1000);
@@ -324,6 +371,12 @@ try {
   await shot(e, 'editor-peringatan');
   await e.locator('#q-text').fill('Berapa $\\frac{1}{2}$?');
   await e.getByText('Rumus ini tidak bisa ditampilkan').waitFor({ state: 'detached' }); ok(true, 'the note goes when the formula is right');
+  // Perintah buatan sendiri bisa membuat rumus pendek menjadi jutaan huruf dan membekukan semua layar.
+  const start = Date.now();
+  await e.locator('#q-text').fill(`$$\\def\\a{${'\\frac12'.repeat(200)}}${'\\a'.repeat(280)}$$`);
+  await e.getByText('Perintah buatan sendiri, seperti dengan \\def atau \\newcommand, tidak bisa dipakai.').waitFor();
+  ok(Date.now() - start < 3000 && (await e.locator('[data-preview] h1').innerText()).startsWith('$$\\def'), `a formula that defines commands is refused and explained at once: ${Date.now() - start} ms`);
+  await shot(e, 'editor-perintah');
   // Daftar soal: rumus yang hanya ada dalam bentuk besar tetap tampil, sebaris dengan teksnya.
   await e.locator('#q-text').fill('Dari $$x + y = 5 \\tag{1}$$ dan $$\\begin{align}a &= b\\end{align}$$ hitung');
   const line = e.locator('ol .line-clamp-2').first();

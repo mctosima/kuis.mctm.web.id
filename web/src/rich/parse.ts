@@ -15,12 +15,20 @@ export type Part =
 const FENCE = /(`{3,})([^`\n]*)\n([\s\S]*?)\1`*/y;
 const TICKS = /`+/y;
 const MATH_WORD = String.raw`(?:(?:arc)?(?:sin|cos|tan|sec|csc|cot)h?|log|ln|exp|lim|mod|max|min|gcd|det)(?!\p{L})`;
-/** An amount, with what may touch it: "5", "5k", "5rb", "5/kg", "5/m²", "5)". One letter after the slash is a unit only when it is a usual one, so not in "5/x". */
-const AMOUNT = /^\d[\d.,]*((?:rb|jt|ribu|juta|([kKM]))?(?:\/(?:\p{L}{2,}|([mglsh]))[²³]?)*[)\],;?"'”’]*)(?=\s)/u;
+/** After an amount and its dollar sign, another amount, a currency, or "-an": "10$-20$", "10$=Rp150.000, 20$=…", "10$-an". Not "2$-x$" or "1$+1 = 2$". */
+const AFTER_MONEY = new RegExp(
+  String.raw`^(?:[-+=−]\s?\d[\d.,]*(?:\$|[,;]\s|\s+(?!${MATH_WORD})\p{L}{2,})|=\s?(?!${MATH_WORD})\p{L}{2,3}\$?\.?\s?\d|-an(?![\p{L}$]))`,
+  'u',
+);
+/** A dollar sign alone between brackets or quotes: "USD ($) dan AUD (A$)". */
+const ALONE = /^(?:\(\$\)|\[\$\]|"\$"|“\$”|'\$'|‘\$’)(?!\$)/;
+/** An amount, with what may touch it: "5", "5k", "5rb", "5/kg", "5/m²", "5-an", "5)". One letter after the slash is a unit only when it is a usual one, so not in "5/x". */
+const AMOUNT = /^\d[\d.,]*((?:rb|jt|ribu|juta|([kKM]))?(?:\/(?:\p{L}{2,}|([mglsh]))[²³]?)*(?:-an)?[)\],;?"'”’]*)(?=\s)/u;
 const STARTS_WITH_MATH_WORD = new RegExp(String.raw`^\s+${MATH_WORD}`, 'u');
 /** At least two words or numbers, and no sign that only a formula has. */
 const SENTENCE = /^(?:\s+[^\s\\^_={}+*<>]+){2,}\s*$/;
 const NORMAL_WORD = new RegExp(String.raw`\s(?!${MATH_WORD})\p{L}{2,}`, 'u');
+const BRACKET_WORD = new RegExp(String.raw`\s\((?!${MATH_WORD})\p{L}{2,}`, 'u');
 
 /**
  * What stands between two dollar signs is a sentence about money: an amount followed by words, such as "$5 atau 10$", "$5 juta dan A$", "$5/kg atau 10$".
@@ -36,7 +44,9 @@ function isMoney(tex: string): boolean {
   // "$3k untuk semua k$": the letter is a variable.
   const letter = unit ?? suffix;
   if (letter && new RegExp(String.raw`\p{L}\s+${letter}(?!\p{L})`, 'u').test(rest)) return false;
-  return SENTENCE.test(rest) && NORMAL_WORD.test(rest);
+  if (!SENTENCE.test(rest)) return false;
+  // "$100 (atau 90$)": the bracket closes behind the dollar sign, which no formula does.
+  return NORMAL_WORD.test(rest) || (rest.split('(').length > rest.split(')').length && BRACKET_WORD.test(rest));
 }
 
 function codeAt(text: string, at: number): { part: Part; end: number } | null {
@@ -72,7 +82,11 @@ function mathAt(text: string, at: number): { part: Part; end: number } | null {
   // "US$5" is money.
   if (!display && (/\s/.test(text[from] ?? ' ') || /\p{L}/u.test(text[at - 1] ?? ''))) return null;
   // The amount can also stand before the dollar sign: "10$, 20$", "(10$)", "10$/kg", "10$? Atau 5$". Not "5$!$".
-  if (!display && /\d/.test(text[at - 1] ?? '') && /^(?:[,.;)\]/"'”’–]|[?!:]\s)/.test(text.slice(from, from + 2))) return null;
+  if (!display && /\d/.test(text[at - 1] ?? '')) {
+    const next = text.slice(from, from + 40);
+    if (/^(?:[,.;)\]/"'”’–]|[?!:]\s)/.test(next) || AFTER_MONEY.test(next)) return null;
+  }
+  if (!display && at > 0 && ALONE.test(text.slice(at - 1, from + 2))) return null;
   for (let i = from; i < text.length; i++) {
     if (text[i] === '\\') i++;
     else if (text[i] === '`' && codeAt(text, i)) return null; // dollars inside code are code

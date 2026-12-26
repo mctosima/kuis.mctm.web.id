@@ -247,7 +247,7 @@ function Warmup({ def, value, id, describedBy, onChange, onRemove, rules, open, 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <p className="min-w-0 break-words">
+        <p className="min-w-0 flex-auto break-words">
           <RichText text={q.text} />
         </p>
         <HostButton id={id} aria-label={`${open ? t.questionClose : t.questionOpen}: ${def.label}`} aria-expanded={open} aria-describedby={describedBy} onClick={() => onOpen(!open)} className="-mx-3 px-3! text-accent">

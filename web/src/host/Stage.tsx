@@ -122,7 +122,8 @@ function Options({ state }: { state: GameState }) {
           >
             {letters && <Letter option={i} />}
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 break-words">
-              <span className="min-w-0">
+              {/* As wide as there is room, or a formula that was made smaller could not grow again. */}
+              <span className="min-w-0 flex-auto">
                 <RichText key={rounds ? 'small' : 'large'} text={text} />
               </span>
               {correct === i && (

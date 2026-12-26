@@ -3,6 +3,23 @@ import katex from 'katex';
 /** "%" starts a comment in LaTeX and would hide the rest without a word. Teachers mean percent. */
 const percent = (tex: string) => tex.replace(/\\[\s\S]|%/g, (found) => (found === '%' ? '\\%' : found));
 
+/** What defines or renames a command. No other command in KaTeX does. */
+const DEFINES = String.raw`(?:g|e|x)?def|(?:future)?let|global|long|newcommand|renewcommand|providecommand`;
+/** KaTeX's own commands have an @ in their name. \df@tag, for one, repeats the text of \tag, as a definition would. */
+const COMMAND = new RegExp(String.raw`^\\(?:(?:${DEFINES})$|[a-zA-Z]*@)`);
+const ANYWHERE = new RegExp(String.raw`\\(?:(?:${DEFINES})(?![a-zA-Z@])|[a-zA-Z]*@)`);
+
+/**
+ * Whether a formula defines its own commands. Those are refused: a short definition can become millions of characters, which freezes every phone, and
+ * KaTeX's maxExpand counts how often a command is used, not how long the result is. Read as KaTeX does, so "\\let" is a new line and the word "let".
+ * After \verb that is not certain, so there it counts wherever it stands.
+ */
+export const definesCommand = (tex: string) =>
+  tex.includes('\\verb') ? ANYWHERE.test(tex) : (tex.match(/\\(?:[a-zA-Z@]+|[^])/g) ?? []).some((command) => COMMAND.test(command));
+
+/** In characters. The longest text that a question can have stays far below it without definitions: about 600,000. */
+const MAX_HTML = 1_000_000;
+
 const known = new Map<string, string | null>();
 
 /** HTML with MathML for screen readers, or null when this is not valid LaTeX. The text comes from another person, so nothing in it is trusted. */
@@ -13,6 +30,7 @@ export function render(tex: string, display: boolean): string | null {
   let refused = false;
   let html: string | null = null;
   try {
+    if (definesCommand(tex)) throw new Error('defines a command');
     html = katex.renderToString(percent(tex), {
       displayMode: display,
       output: 'htmlAndMathml',
@@ -31,7 +49,7 @@ export function render(tex: string, display: boolean): string | null {
   } catch {
     // Not only ParseError: whatever goes wrong, the question must stay readable.
   }
-  if (refused) html = null;
+  if (refused || (html && html.length > MAX_HTML)) html = null;
   if (known.size > 500) known.clear(); // the editor asks again for every letter that is typed
   known.set(key, html);
   return html;

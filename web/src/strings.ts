@@ -265,8 +265,8 @@ export const id = {
     count: (n: number, max: number) => `${number.format(n)} dari ${number.format(max)} karakter`,
 
     // Math and code. A formula that cannot be shown never blocks anything.
-    brokenMath: (sources: string[]) =>
-      `Rumus ini tidak bisa ditampilkan: ${listing.format(sources)}. Peserta melihat tulisannya apa adanya. Periksa penulisan LaTeX-nya.`,
+    brokenMath: (sources: string[], defines: boolean) =>
+      `Rumus ini tidak bisa ditampilkan: ${listing.format(sources)}. Peserta melihat tulisannya apa adanya. ${defines ? 'Perintah buatan sendiri, seperti dengan \\def atau \\newcommand, tidak bisa dipakai. Tulis rumusnya langsung.' : 'Periksa penulisan LaTeX-nya.'}`,
     rich: {
       title: 'Cara menulis rumus dan kode',
       body: 'Berlaku untuk pertanyaan, pilihan, dan penjelasan. Rumus ditulis dalam LaTeX.',

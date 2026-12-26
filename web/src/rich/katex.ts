@@ -1,7 +1,7 @@
 // Everything for math in one file that is loaded only when a text has a formula. The style is part of it, so there is never a formula without its style.
 import css from 'katex/dist/katex.min.css?inline';
 
-export { render, renderCompact } from './math.ts';
+export { definesCommand, render, renderCompact } from './math.ts';
 
 const style = document.createElement('style');
 style.textContent = css;

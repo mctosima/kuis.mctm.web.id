@@ -18,7 +18,7 @@ export function MathNote({ id, text, className }: { id: string; text: string; cl
   const short = (source: string) => ([...source].length > 60 ? `${[...source].slice(0, 59).join('')}…` : source);
   return (
     <div className={cn('break-words', className)}>
-      <Note id={id}>{t.brokenMath([...new Set(broken)].map(short))}</Note>
+      <Note id={id}>{t.brokenMath([...new Set(broken)].map(short), broken.some(loaded!.definesCommand))}</Note>
     </div>
   );
 }

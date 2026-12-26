@@ -111,17 +111,24 @@ function Fit({ block, smallest = 0.75, content, className, children }: { block: 
       mark();
     };
     fit();
-    let last = around.clientWidth;
-    const watch = new ResizeObserver(() => {
-      if (around.clientWidth !== last) fit();
-      last = around.clientWidth;
-    });
+    // The projector's text also grows with the height of the window. What fit() itself changes is not in here, so it never starts itself again.
+    const place = () => [around.clientWidth, ...[box.parentElement!, document.documentElement].map((e) => getComputedStyle(e).fontSize)].join();
+    let last = place();
+    const refit = () => {
+      if (place() === last) return;
+      fit();
+      last = place();
+    };
+    const watch = new ResizeObserver(refit);
     watch.observe(around);
+    // A place that holds only a formula keeps its size when the text size around it changes.
+    window.addEventListener('resize', refit);
     // A font that is used for the first time can still change the width.
     document.fonts.addEventListener('loadingdone', fit);
     box.addEventListener('scroll', mark, { passive: true });
     return () => {
       watch.disconnect();
+      window.removeEventListener('resize', refit);
       document.fonts.removeEventListener('loadingdone', fit);
       box.removeEventListener('scroll', mark);
     };

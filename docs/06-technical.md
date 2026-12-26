@@ -109,7 +109,10 @@ Never put any of these in the repo, in a Claude project, or in a cloud environme
 - **A question never waits for them.** Until a file is there, or when it cannot be loaded, the source is shown and can be answered; loading is tried again.
   When formulas appear late, taps are ignored for 0.6 seconds, because the answers move.
 - **Never wider than the screen.** A long formula or line of code becomes a little smaller, then scrolls in its own box; a tap on it still chooses the answer.
-- **The text comes from another person.** KaTeX runs without `trust`, with limits on sizes and macros, and links or HTML in a formula count as broken. Shiki's colors
+  It is measured again when its place or the text size around it changes, which on the projector also depends on the height of the window.
+- **The text comes from another person.** KaTeX runs without `trust` and with a limit on sizes, and links or HTML in a formula count as broken.
+  So do formulas that define commands (`\def`, `\let`, `\newcommand`, or any name with an `@`): KaTeX limits how often a command is used, not how long the result
+  gets, so a short one could freeze every screen. A formula that becomes more than 1,000,000 characters of HTML is refused too. Shiki's colors
   become React elements, not HTML. It uses the browser's regular expressions, because the security policy blocks WebAssembly. Fonts stay separate files, because the policy
   refuses fonts inside a style sheet (`vite.config.ts`).
 

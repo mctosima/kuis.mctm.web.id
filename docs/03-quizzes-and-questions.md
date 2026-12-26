@@ -11,10 +11,12 @@ In question text, options, and explanations:
 - Math is LaTeX between dollar signs: `$x^2$` inside a sentence, `$$…$$` on its own line. `\$` is a normal dollar sign.
 - **Money stays text:** "Harga $5 dan $10" has no math. A formula starts with a dollar sign that has no letter before it and no space after it, and ends with one
   that has no space before it and no digit after it. An amount followed by words is money too, also with a unit or a mark right after it:
-  "$5 atau 10$", "$5k atau 10$", "$5/kg atau 10$", "($5) atau (10$)". So is an amount before the dollar sign: "10$, 20$", "(10$)", "10$/kg".
+  "$5 atau 10$", "$5k atau 10$", "$5/kg atau 10$", "($5) atau (10$)". So is an amount before the dollar sign: "10$, 20$", "(10$)", "10$/kg", "10$-20$",
+  "10$=Rp150.000". A dollar sign alone in brackets or quotes, such as "USD ($)", is text too.
   - Still math: an amount followed by a math word such as `sin`, `log`, or `mod` (`$2 sin x$`), and one letter after a slash that is no usual unit
     (`$5/x atau 6/x$`). The units of one letter are m, g, l, s, and h.
 - `%` in a formula is a percent sign, with or without a backslash. In LaTeX it would start a comment and hide the rest.
+- A formula cannot define its own commands, such as with `\def`, `\let`, or `\newcommand`. It counts as broken, and the editor says why.
 - An equation number, from `\tag{1}` or from `align`, stands right behind the formula.
 - In the editor's list of questions, a `$$…$$` formula stays on the line with the text.
 - Code uses Markdown backticks: one on each side inside a sentence, three on lines of their own for a block, with a language name for syntax colors.
