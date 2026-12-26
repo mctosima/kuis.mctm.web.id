@@ -69,7 +69,7 @@ type PlayerView struct {
 
 type RecapEntry struct {
 	Number  int    `json:"number"`
-	Text    string `json:"text"`
+	Text    string `json:"text"` // shortened when the quiz is very long
 	Answer  string `json:"answer"`
 	Level   string `json:"level"`
 	Sure    bool   `json:"sure"` // answered at the highest level
@@ -227,7 +227,10 @@ func (g *Game) recap(p *player) []RecapEntry {
 		if !it.revealed {
 			continue
 		}
-		e := RecapEntry{Number: number, Text: it.q.Text}
+		if it.recapText == "" {
+			g.fillRecapTexts()
+		}
+		e := RecapEntry{Number: number, Text: it.recapText}
 		a := it.lastAnswer(p)
 		if a != nil {
 			e.Answer = it.q.Options[a.option]

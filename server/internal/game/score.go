@@ -30,6 +30,8 @@ type item struct {
 	order    []int // display position -> option index, for the projector
 	rounds   []*round
 	revealed bool // reached the result; only then does it count
+
+	recapText string // q.Text for the recap on phones, filled when it is first needed
 }
 
 func (it *item) correct(a *answer) bool { return a != nil && a.option == it.q.Correct-1 }

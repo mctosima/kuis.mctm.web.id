@@ -34,6 +34,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 
 ### Changed
 
+- When the questions of a quiz are very long together, the recap on phones shows only the start of the long ones, so it still
+  arrives quickly. In other quizzes every question is complete (K-077).
 - The product is now called Khuizzz, with a new logo, app icon, and tagline on the join page and the login page.
 - The app has the Khuizzz colors, warm brown and orange instead of blue and gray, in light and dark mode (K-070).
 - The join page opens with a desert at dusk, and the whole form fits on small phones (K-071).

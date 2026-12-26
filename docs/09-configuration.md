@@ -190,6 +190,9 @@ These protect the server or the players, so only the server configuration (Marti
 
 - 100 questions per quiz, and 2000 characters for a question, 300 for an option, and 2000 for an explanation. They are in
   `server/internal/library` and `server/internal/settings`, and the server sends them to the editor. They also count for the warm-up question.
+- 30,000 characters for all question texts together in the recap on phones, so it arrives in time. Up to that, every question
+  is complete. Above it, questions longer than 300 characters are shortened to 300. Both numbers are constants in
+  `server/internal/game/shorten.go`. Options are not shortened, because two long ones could then look the same.
 - The 120-player total, 200 quizzes per host, the R2 cap, upload sizes, [limits per address](06-technical.md#limits-per-address), and session length.
 - How many whole quizzes are handled at once (3), and how many bytes of quizzes may be on their way at once (about 21 MB, a quarter of it for one host):
   [memory](06-technical.md#memory). They are in `server/bounded.go`.
