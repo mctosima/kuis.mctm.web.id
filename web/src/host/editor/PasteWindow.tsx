@@ -10,11 +10,12 @@ import { later } from './parts';
 import { type Answer, readAnswer } from './paste.ts';
 import { Note, QuestionForm } from './QuestionForm';
 import { changeType, isDraft, offered, type Question, removeOption, type Rules, summary } from './questions.ts';
-import { damage, isDamaged, isReady, issuesOf, type Item, repair, sort } from './review.ts';
+import { damage, isDamaged, isReady, isSameText, issuesOf, type Item, join, repair, sort } from './review.ts';
 import { MathNote } from './RichHelp';
 
 const t = id.editor.paste;
-type Read = Extract<Answer, { ok: true }>;
+/** known, replaced: how many questions of it were here already, and how many of those got its newer version. */
+type Read = Extract<Answer, { ok: true }> & { known: number; replaced: number };
 
 interface Props {
   /** While closed it keeps everything, so closing it by accident loses nothing. */
@@ -25,10 +26,17 @@ interface Props {
   onClose: () => void;
   /** waiting: how many the teacher wants too, but still has to fix. */
   onAdd: (questions: Question[], waiting: number) => void;
+  /** What would be lost with the page. The page warns, because it also has the links that leave it. */
+  onHold: (held: Held) => void;
+}
+export interface Held {
+  questions: number;
+  /** Something was pasted that has not been read. */
+  text: boolean;
 }
 
 /** Questions from any AI: copy the prompt, paste the answer, look at every question, and add the good ones. Nothing reaches the quiz before that. */
-export function PasteWindow({ open, rules, room, onClose, onAdd }: Props) {
+export function PasteWindow({ open, rules, room, onClose, onAdd, onHold }: Props) {
   const [topic, setTopic] = useState('');
   const [text, setText] = useState('');
   /** The text that the questions below came from. */
@@ -43,13 +51,9 @@ export function PasteWindow({ open, rules, room, onClose, onAdd }: Props) {
   // Not even on the hidden page: a next teacher at this computer must find nothing. This teacher gets everything back.
   const shown = open && !useContext(Hidden);
 
-  const unsaved = open && (text.trim() !== '' || items.length > 0);
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [unsaved]);
+  const count = items.length;
+  const typed = text.trim() !== '';
+  useEffect(() => onHold({ questions: count, text: typed }), [onHold, count, typed]);
 
   if (!shown) return null;
 
@@ -60,18 +64,16 @@ export function PasteWindow({ open, rules, room, onClose, onAdd }: Props) {
     setTimeout(() => page.current?.scrollTo(0, 0));
   };
   const read = () => {
-    if (items.length > 0 && text === source) return go('review', 'paste-review'); // back to what was already changed there
+    if (items.length > 0 && (text === source || !text.trim())) return go('review', 'paste-review'); // back to what was already changed there
     const found = readAnswer(text, rules);
     if (!found.ok) {
       setFailed(found.reason);
       return later('paste-answer');
     }
-    // After an earlier answer was added, only questions that still have to be fixed are here. The new ones come behind them.
-    const kept = source === '' ? items : [];
-    const next = (number: number) => number + kept.length;
-    setAnswer({ ...found, lost: found.lost.map((one) => ({ ...one, number: next(one.number) })) });
+    const { items: joined, ...news } = join(items, found, answer?.lost ?? [], isSameText(source, text));
+    setAnswer({ ...found, ...news });
     setSource(text);
-    setItems([...kept, ...found.questions.map((one) => ({ ...one, number: next(one.number), use: true }))]);
+    setItems(joined);
     setEditing(null);
     go('review', 'paste-review');
   };
@@ -129,6 +131,7 @@ export function PasteWindow({ open, rules, room, onClose, onAdd }: Props) {
                   <h3 id="paste-title" className="text-lg font-bold">
                     {t.pasteTitle}
                   </h3>
+                  {items.length > 0 && <p className="mt-2 text-pretty">{t.kept(items.length)}</p>}
                   <textarea
                     id="paste-answer"
                     name="paste-answer"
@@ -172,6 +175,8 @@ export function PasteWindow({ open, rules, room, onClose, onAdd }: Props) {
                     <code className="mt-1 block font-mono text-sm font-normal break-all text-ink">{answer.lost[0].source}…</code>
                   </Notice>
                 )}
+                {answer && (answer.cutOff || answer.lost.length > 0) && <p className="font-medium text-pretty">{t.nextAnswer}</p>}
+                {answer && answer.known + answer.replaced > 0 && <Notice>{t.repeated(answer.known, answer.replaced)}</Notice>}
                 {answer && answer.more > 0 && <Notice>{t.more(answer.more, rules.limits.questions)}</Notice>}
                 {answer?.fromZero && <Notice>{t.fromZero}</Notice>}
                 {damaged.length > 1 && (
@@ -329,10 +334,25 @@ function Card({ item, rules, editing, onEdit, onChange, onRepair }: CardProps) {
         </label>
         <p className="text-mute">{use ? id.editor.types[q.type] : t.left}</p>
       </div>
-      {use && (hurt || wrong || item.cut) && (
+      {use && (hurt || wrong || item.cut || item.guessed) && (
         <div className="mt-1 mb-3 space-y-2">
           {item.cut && <Note>{t.cut}</Note>}
           {wrong && <Note blocked={issues.some((i) => !isDraft(i))}>{wrong.text}</Note>}
+          {item.guessed && (
+            <div>
+              <Note>{t.guessed}</Note>
+              <HostButton
+                aria-label={t.about(t.checked, number)}
+                onClick={() => {
+                  onChange((old) => ({ ...old, guessed: false }));
+                  later(`paste-edit-${number}`, 'paste-review');
+                }}
+                className="-ml-3 px-3! text-accent"
+              >
+                <Check aria-hidden className="size-5" /> {t.checked}
+              </HostButton>
+            </div>
+          )}
           {hurt && (
             <div>
               <Note>{t.damaged(damage(q))}</Note>
@@ -367,15 +387,15 @@ function Card({ item, rules, editing, onEdit, onChange, onRepair }: CardProps) {
             total={1}
             quiet={false}
             lostCorrect={item.lostCorrect === true && q.correct === 0}
-            onChange={(next) => onChange((old) => ({ ...old, q: next }))}
+            onChange={(next) => onChange((old) => ({ ...old, q: next, guessed: false }))}
             onType={(type) =>
               onChange((old) => {
                 const next = changeType({ key: number, q: old.q, other: old.other }, type, rules);
-                return { ...old, q: next.q, other: next.other, lostCorrect: false };
+                return { ...old, q: next.q, other: next.other, lostCorrect: false, guessed: false };
               })
             }
             onRemoveOption={(i) => {
-              onChange((old) => ({ ...old, q: removeOption(old.q, i), lostCorrect: old.q.correct === i + 1 || old.lostCorrect }));
+              onChange((old) => ({ ...old, q: removeOption(old.q, i), lostCorrect: old.q.correct === i + 1 || old.lostCorrect, guessed: false }));
               later('paste-options');
             }}
             onRemoveSetting={() => {}}

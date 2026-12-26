@@ -118,8 +118,9 @@ The format and what is accepted: [paste from AI](03-quizzes-and-questions.md#pas
 - **Three steps:** copy the prompt, paste the answer, and check the questions. When the browser refuses to copy, the prompt is shown and selected.
 - **The review shows each question with its formulas, code, correct answer, and explanation.** The teacher can leave a question out, or change it with the form of the editor. The button says how many
   it adds, and the line beside it why others are not included. When they do not all fit in the quiz, it says how many have to go first.
+- **A next answer joins the questions that are there.** After an answer that was cut off or partly unreadable, the page says what to ask the AI and which buttons to press.
 - **The questions are added at the end** and saved like anything else in the editor. Those that still need work stay in the window.
-- **Closing it loses nothing,** also with Escape or the back button, as long as the editor is open. Leaving the page while it is open warns.
+- **Closing it loses nothing,** also with Escape or the back button, as long as the editor is open. Leaving the editor warns while questions wait there, also when the window is closed. When nothing waits, nothing asks.
 - **After logging out, or when a save finds that the login has ended,** the window is taken off the page. The same teacher finds it as it was, and another teacher finds nothing of it.
 
 ### Quiz settings

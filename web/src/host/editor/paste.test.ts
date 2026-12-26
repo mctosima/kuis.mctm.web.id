@@ -54,6 +54,14 @@ test('the line break of LaTeX survives when nothing was doubled, and is not doub
   assert.equal(unescape(String.raw`\\sin x \\\\ \\cos x`), String.raw`\sin x \\ \cos x`);
   assert.equal(unescape(String.raw`C:\\ dan D:\\`), String.raw`C:\ dan D:` + '\\');
 });
+test('commands that JSON has as an escape also show that nothing was doubled', () => {
+  assert.equal(unescape(String.raw`$$\frac{1}{2} \\ \frac{3}{4}$$`), '$$\frac{1}{2} \\\\ \frac{3}{4}$$');
+  assert.equal(unescape(String.raw`\begin{matrix} 1 \\ 2`), '\begin{matrix} 1 \\\\ 2');
+  assert.equal(unescape(String.raw`$\theta \\ \neq$`), '$\theta \\\\ \neq$');
+  // Right as it is, so it means what JSON.parse says.
+  for (const text of ['Folder C:\\\nu = 3', '$x$\nu = 3, C:\\ dan D:\\', '$$1 \\\\ 2\nu$$', '$1 \\\\\\\\ 2 \nu$', 'a\tan\\ b', '$x\n= \\ 2$'])
+    assert.equal(unescape(JSON.stringify(text).slice(1, -1)), text, JSON.stringify(text));
+});
 test('quotes that were not escaped, real line breaks, commas too many, and round quotes', () => {
   assert.deepEqual(texts('{"questions": [{"text": "Arti kata "graf", menurutmu", "options": ["si "a"", "b",], "correct": 1,},]}'), ['Arti kata "graf", menurutmu']);
   assert.deepEqual(texts('{"questions": [{"text": "Baris\nkedua", "options": ["a", "b"], "correct": 1}]}'), ['Baris\nkedua']);
@@ -69,6 +77,52 @@ test('a question that cannot be read does not cost the others', () => {
     assert.deepEqual([answer.questions.map(({ number, q }) => [number, q.text]), answer.lost.map((l) => l.number), answer.cutOff], [[[1, 'Satu'], [3, 'Tiga']], [2], false], broken);
     assert.ok(answer.lost[0].source.startsWith(broken.slice(0, 10)));
   }
+});
+test('a broken question without its end does not swallow the next one', () => {
+  const [q1, q3, q4] = ['Satu', 'Tiga', 'Empat'].map((text) => JSON.stringify(one(text)));
+  for (const broken of [JSON.stringify(one('Dua')).slice(0, -1), '{"type": "multiple_choice", "text": "Dua", "options": ["a", "b"', '{"text": "Dua', '{"text": "Dua", "options": ["a", "b"], "correct": 1, "explanation": "x"']) {
+    for (const comma of [', ', '\n']) {
+      const answer = read(`{"questions": [${q1}, ${broken}${comma}${q3}, ${q4}]}`);
+      assert.deepEqual([answer.questions.map(({ number, q }) => [number, q.text]), answer.lost.map((l) => l.number), answer.cutOff], [[[1, 'Satu'], [3, 'Tiga'], [4, 'Empat']], [2], false], broken + comma);
+    }
+  }
+  const own = (id: number, end = '}') => JSON.stringify({ id, ...one(String(id)) }).slice(0, -1) + end;
+  assert.deepEqual(texts(`[${own(1)}, ${own(2, '')}, ${own(3)}]`), ['1', '3'], 'questions that start with a field of their own');
+});
+test('the next part of an answer that was cut off is read too, wherever the first part stopped', () => {
+  const first = `{"questions": [${JSON.stringify(one('Satu'))}, ${JSON.stringify(one('Dua', { explanation: '' }))}`;
+  const second = list(one('Tiga'), one('Empat'), one('Lima'));
+  for (let n = first.indexOf('}') + 1; n <= first.length; n++) for (const between of ['\n', '', '\n```\nLanjutannya:\n```json\n']) {
+    const text = first.slice(0, n) + between + second;
+    const answer = read(text);
+    const [found, lost] = [answer.questions.map(({ q }) => q.text), answer.lost.length];
+    assert.deepEqual([found.filter((x) => x !== 'Dua'), answer.cutOff], [['Satu', 'Tiga', 'Empat', 'Lima'], false], text);
+    if (n > first.indexOf('{', 20) + 1 && n < first.length) assert.equal(found.length + lost, 5, text);
+  }
+});
+test('an answer that stops between two questions, or right after a broken one, is called cut off', () => {
+  const start = `{"questions": [${JSON.stringify(one('Satu'))},`;
+  assert.equal(read(`${start}\n\nMau saya lanjutkan?`).cutOff, true);
+  const answer = read(`${start} {"text": Dua, "options": ["a"`);
+  assert.deepEqual([answer.lost.length, answer.cutOff], [1, true]);
+});
+test('a valid question that contains the format is one question', () => {
+  const code = 'Apa isi `{"type": "x", "text": "y"}` dan {"questions": [{"text": "z"}]}?';
+  const answer = read(`[{"text": rusak}, ${JSON.stringify(one(code))}, ${JSON.stringify(one('Tiga'))}]`);
+  assert.deepEqual([answer.questions.map(({ q }) => q.text), answer.lost.length], [[code, 'Tiga'], 1]);
+});
+test('a question with quotes that were not escaped is only a guess', () => {
+  const guess = (fields: string) => {
+    const answer = read(`{"questions": [${JSON.stringify(one('Satu'))}, {${fields}}, ${JSON.stringify(one('Tiga'))}]}`);
+    assert.deepEqual([answer.questions.length, answer.questions[0].guessed, answer.questions[2].guessed, answer.lost, answer.cutOff], [3, undefined, undefined, [], false], fields);
+    return answer.questions[1];
+  };
+  for (const fields of [
+    '"text": "Mana yang benar?", "options": ["print("a", "b")", "print("a")", "print(a)"], "correct": 2', '"text": "x", "options": ["a", "b"], "correct": 1, "explanation": "pakai {"a": "b"} saja"',
+    '"text": "x", "options": ["a", "b"], "correct": 1, "explanation": "kurung "}" di akhir"', '"text": "Arti kata "graf" itu", "options": ["a", "b"], "correct": 1',
+  ]) assert.equal(guess(fields).guessed, true, fields);
+  assert.equal(guess(JSON.stringify(one('kata "graf" dan {"a": "b"}')).slice(1, -1)).guessed, undefined);
+  assert.equal(read('{"text": "x", "options": ["a", "b"], "correct": 1, "explanation": "pakai {"a": "b"} saja"}').questions[0].guessed, true, 'also outside a list');
 });
 test('an answer that was cut off keeps every whole question, wherever it stops', () => {
   const whole = list(one('Satu', { explanation: 'Karena "x", ya' }), one('Dua'));
@@ -125,6 +179,19 @@ test('absurd sizes: never more than a quiz can have, and quick', () => {
   for (const bit of ['[', '{', '{"text":', '[{"text":"', '{"a', '"', '\\', '[{"a":1},', '{"x":[1,', '"questions":[{"text":"a"},', '} ', '{"text":"a" ']) readAnswer(bit.repeat(size / bit.length), rules);
   readAnswer(`[${'{"a":"b}, {"'.repeat(size / 14)}",!`, rules); // every question runs to the end before it turns out wrong
   assert.ok(performance.now() - start < 8000, `${performance.now() - start} ms`);
+});
+test('long runs of the same character are read in one go', () => {
+  const size = longestAnswer(rules) - 100;
+  for (const [before, bit, after] of [
+    ['[{"a":b}', ' ', 'x'], ['[{"a":b}', '\n', ', x'], ['[{"a":b},', ' ', 'x'], ['[{"a":b} ', '} ', 'x'], ['[{"a":b} ', '{ ', 'x'], ['[{"a":b} ', '{"text" ', 'x'], ['[{"a":b} ', ']  ', 'x'],
+    ['[{"text":"', '" ', 'x'], ['[{"text":"a"', ' ', '"x'], ['[{"text":"a",', ' ', 'x'], ['[{"text":"', '\\\\', 'x'], ['[', '{"text":x ', ''], ['[', '{"text":"a" b" ', ''], ['', '{"questions":[', ''], ['[{"text":"a"},', '{"questions":[', ''],
+    ['', '{"questions":[{"text":"a"}', ''], ['[{"text":"$', '\\f$', '"}]'], ['[{"text":"$', '\\ni', '"}]'], ['[{"text":"a"} ', '{"text":"a"} x ', ''], ['', '[{"text":"a"} x', ''], ['[{"text":', '9', 'x'],
+  ]) {
+    const start = performance.now();
+    readAnswer(before + bit.repeat((size - 20) / bit.length) + after, rules);
+    const took = performance.now() - start;
+    assert.ok(took < 2500, `${before}${bit}…${after}: ${took} ms`);
+  }
 });
 
 test('the prompt follows the limits and types of the server, and its own example can be read', () => {

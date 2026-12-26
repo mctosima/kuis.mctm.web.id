@@ -10,7 +10,7 @@ import { useShownAgain } from '../useShownAgain';
 import { type Answer, Autosave } from './autosave.ts';
 import { copier } from './copy.ts';
 import { later, LeaveDialog, link, Opening, Scene, useLeaving } from './parts';
-import { PasteWindow } from './PasteWindow';
+import { type Held, PasteWindow } from './PasteWindow';
 import { PreviewColumn, PreviewDialog } from './PhonePreview';
 import { QuestionForm } from './QuestionForm';
 import { QuestionList } from './QuestionList';
@@ -80,6 +80,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const [asking, setAsking] = useState(false);
   const [looking, setLooking] = useState(false);
   const [pasting, setPasting] = useState(false);
+  const [held, setHeld] = useState<Held>({ questions: 0, text: false });
   /** The paste window went back in the history by itself. */
   const wentBack = useRef(false);
   const [busy, setBusy] = useState<'copy' | 'newest' | null>(null);
@@ -129,7 +130,14 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     if (inside && index >= 0 && inHistory() !== undefined && inHistory() !== index) history.replaceState({ soal: index }, '');
   }, [inside, index]);
 
-  const { leaving, stay, leaveNow, link: way } = useLeaving(auto, dirty);
+  const { leaving, stay, leaveNow, link: way } = useLeaving(auto, dirty || held.questions > 0);
+  const losing = held.questions > 0 || (pasting && held.text);
+  useEffect(() => {
+    if (!losing) return;
+    const warn = (e: BeforeUnloadEvent) => auto.awake && e.preventDefault(); // asleep: the teacher has already chosen to leave
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [auto, losing]);
 
   // The settings can have been changed on their own page meanwhile. Only they are read again: the questions stay as they are on this page.
   const refresh = useCallback(() => {
@@ -490,9 +498,11 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
         room={rules.limits.questions - list.length}
         onClose={closePaste}
         onAdd={addPasted}
+        onHold={setHeld}
       />
       {asking && <Confirm title={t.newestTitle} body={t.newestBody} action={t.newestAction} onClose={() => setAsking(false)} onConfirm={openNewest} />}
       {leaving && trouble && <LeaveDialog onStay={stay} onLeave={leaveNow} />}
+      {leaving && !dirty && held.questions > 0 && <LeaveDialog title={t.paste.leaveTitle} body={t.paste.leaveBody(held.questions)} onStay={stay} onLeave={leaveNow} />}
     </div>
   );
 }

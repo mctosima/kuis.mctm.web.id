@@ -1,6 +1,7 @@
 // Reads the questions out of what an AI answered: docs/03-quizzes-and-questions.md#paste-from-ai. Pure, and nothing in the text is trusted.
 // Not JSON.parse: that says only that something is wrong, and one bad question would cost all others.
 import { id } from '../../strings.ts';
+import { isCommand } from './latex.ts';
 import { offered, type Question, type Rules } from './questions.ts';
 
 export interface Found {
@@ -9,15 +10,18 @@ export interface Found {
   q: Question;
   /** It was so absurdly long that only the start was taken. It is still over the limits, so it cannot be added like this. */
   cut?: boolean;
+  /** Quotes in it were not escaped, so where its texts end is a guess. An option can be split in two, and the correct one shifted. */
+  guessed?: boolean;
 }
 
+export type Lost = { number: number; source: string };
 export type Answer =
   | { ok: false; reason: 'empty' | 'too_long' | 'no_json' | 'no_questions' | 'unreadable' | 'cut_off' }
   | {
       ok: true;
       questions: Found[];
       /** Those that cannot be read, with how they start. */
-      lost: { number: number; source: string }[];
+      lost: Lost[];
       /** The answer stops in the middle of a question or of the list. */
       cutOff: boolean;
       /** How many come after the most that a quiz can have. */
@@ -44,23 +48,33 @@ const PLAIN = /(?:-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)(?![\w.])/y;
 const AFTER_VALUE = /\s*(?:$|[}\]]|,\s*(?:$|["{[}\]\-\d]|true|false|null))/y;
 /** Behind a quote inside a value: a quote or bracket before it is missing, and this already is the next field. */
 const FIELD = /(?:type|text|options|correct|explanation)"\s*:/y;
-/** The end of a broken question: another one follows, or the list ends. Not the "}{" of \frac{1}{2}. */
-const NEXT = /\}\s*(?:,?\s*(?=\{\s*")|(?=\]\s*(?:$|[}`;])))/g;
+/** Where the question after a broken one can start: at an object with this first field, or behind the end of another. Not the "}{" of \frac{1}{2}. */
+const START = /\{\s*"([^"\\\n]{1,60})"\s*:|\}\s*(?:,\s*)?(?=\{\s*")/g;
+const KNOWN = ['type', 'text', 'options', 'correct', 'explanation', 'questions'];
+/** An answer in several parts: the next one starts inside the list of one that was cut off. */
+const PART = /\{\s*"questions"\s*:/y;
+/** The end of the list. */
+const CLOSED = /\][^\S\n]*(?:$|[\n}`;])/g;
+const QUOTE = /\s*"/y;
 
 const ESCAPES: Record<string, string> = { '"': '"', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
 const ESCAPE = /\\(u[0-9a-fA-F]{4}|[^])/g;
+const ESCAPE_OR_DOLLAR = /\$\$?|\\(u[0-9a-fA-F]{4}|[^])/g;
 
 /**
  * The text between two quotes. An escape that JSON does not have, such as \s in \sin, is a backslash that was not doubled, so it stays one.
- * In a text with such a command and without any doubled one, nothing was doubled, so "\\" is the line break of LaTeX and not half of it.
+ * In a text with an undoubled command and without any doubled one, nothing was doubled, so "\\" is the line break of LaTeX and not half of it.
+ * \n, \r, and \t mean a command only between dollar signs, and only in front of the rest of one.
  */
 export function unescape(raw: string): string {
   if (!raw.includes('\\')) return raw;
   let single = false;
   let doubled = false;
-  for (const { 1: c, index } of raw.matchAll(ESCAPE)) {
-    if (c === '\\') doubled ||= /[a-zA-Z]/.test(raw[index + 2] ?? '');
-    else if (c.length === 1 && /[a-zA-Z]/.test(c) && !(c in ESCAPES)) single = true;
+  let math = false;
+  for (const { 1: c, index } of raw.matchAll(ESCAPE_OR_DOLLAR)) {
+    if (c === undefined) math = !math;
+    else if (c === '\\') doubled ||= /^(?:[a-zA-Z]|\\\\)/.test(raw.slice(index + 2, index + 4));
+    else if (c.length === 1 && /[a-zA-Z]/.test(c)) single ||= !(c in ESCAPES) || ((math || c === 'b' || c === 'f') && isCommand(c, raw.slice(index + 2, index + 40)));
   }
   return raw.replace(ESCAPE, (found, c: string) =>
     c === '\\' ? (single && !doubled ? found : '\\') : c.length > 1 ? String.fromCharCode(parseInt(c.slice(1), 16)) : (ESCAPES[c] ?? found),
@@ -73,10 +87,13 @@ const like = (fields: Fields) => fields.has('text') || fields.has('options');
 class Reader {
   text: string;
   at = 0;
-  found: Fields[] = [];
-  numbers: number[] = [];
-  lost: { number: number; source: string }[] = [];
+  found: { number: number; fields: Fields; guessed: boolean }[] = [];
+  lost: Lost[] = [];
   cutOff = false;
+  /** A list stopped without its end, and no question came after it. */
+  unclosed = false;
+  /** A quote in the current question was not escaped. */
+  guessing = false;
   count = 0;
   /** Characters that may still be read, some of them many times. A text of only brackets must not take forever. */
   budget: number;
@@ -141,6 +158,8 @@ class Reader {
       this.comma('}');
     }
     this.at++;
+    // A whole question inside another one, such as in its options: the outer one has no end.
+    if (depth > 1 && fields.has('text') && fields.has('options')) throw new Wrong();
     return fields;
   }
 
@@ -159,6 +178,7 @@ class Reader {
       else if (c === '"') {
         AFTER_VALUE.lastIndex = this.at + 1;
         if (key || AFTER_VALUE.test(text)) return unescape(text.slice(from, this.at++));
+        this.guessing = true;
         this.at++;
         if (field()) throw new Wrong();
         this.at--;
@@ -168,41 +188,71 @@ class Reader {
     throw new Cut();
   }
 
+  /** Right behind the object. A quote there means that a quote and bracket inside a text looked like the end. */
   add(fields: Fields) {
-    this.found.push(fields);
-    this.numbers.push(++this.count);
+    QUOTE.lastIndex = this.at;
+    const guessed = this.guessing || QUOTE.test(this.text);
+    this.found.push({ number: ++this.count, fields, guessed });
+    this.unclosed = false;
+    return guessed;
   }
   lose(from: number) {
     const source = this.text.slice(from, from + 120).replace(/\s+/g, ' ');
     this.lost.push({ number: ++this.count, source });
   }
 
+  /** Goes to the next question after the broken one at `from`, which may have no end. False when there is none. */
+  skip(from: number): boolean {
+    const { text } = this;
+    START.lastIndex = from;
+    const first = START.exec(text);
+    const own = first?.index === from ? first[1] : undefined; // all questions may start with a field such as "id"
+    START.lastIndex = from + 1;
+    for (let next; this.budget >= 0 && (next = START.exec(text)); ) {
+      if (next[1] !== undefined && next[1] !== own && !KNOWN.includes(next[1])) continue;
+      this.at = next[1] === undefined ? START.lastIndex : next.index;
+      return true;
+    }
+    CLOSED.lastIndex = from;
+    if (!CLOSED.test(text)) this.cutOff = true;
+    this.at = text.length;
+    return false;
+  }
+
   /** A list of questions. One that cannot be read is skipped, and an answer that stops here keeps what came before. */
   list() {
     const before = this.count;
+    let guessed = false;
     this.at++;
     try {
       for (let c = this.peek(); c !== ']'; c = this.peek()) {
         if (c === ',') {
           this.at++;
+          guessed = false;
           continue;
         }
         const from = this.at;
-        if (c !== '{') {
-          if (this.count === before) throw new Wrong(); // another kind of list
-          return; // the list was never closed, and other text follows
+        PART.lastIndex = from;
+        if (c !== '{' && guessed) {
+          if (!this.skip(from)) return; // the rest of a text that seemed to have ended
+          guessed = false;
+          continue;
         }
+        if (c !== '{' || PART.test(this.text)) {
+          if (this.count > before) this.unclosed = true; // the list was never closed, and other text or the next part follows
+          else if (c !== '{') throw new Wrong(); // another kind of list
+          return;
+        }
+        this.guessing = false;
         try {
           const fields = this.object(1);
-          if (like(fields)) this.add(fields);
+          if (like(fields)) guessed = this.add(fields);
           else this.lose(from);
         } catch (e) {
           if (!(e instanceof Wrong)) throw e;
           this.lose(from);
           this.budget -= this.at - from;
-          NEXT.lastIndex = from + 1;
-          if (this.budget < 0 || !NEXT.test(this.text)) return void (this.at = this.text.length);
-          this.at = NEXT.lastIndex;
+          if (!this.skip(from)) return;
         }
       }
       this.at++;
@@ -218,6 +268,7 @@ class Reader {
     const before = this.count;
     let listed = false;
     const fields: Fields = new Map();
+    this.guessing = false;
     try {
       if (this.text[from] === '[') this.list();
       else this.object(0, fields, () => void (listed = true));
@@ -244,6 +295,7 @@ class Reader {
       if (good) open.lastIndex = Math.max(this.at, found.index + 1);
       else this.cutOff = false; // only an open bracket in the text
     }
+    this.cutOff ||= this.unclosed;
   }
 }
 
@@ -251,7 +303,7 @@ class Reader {
 const tidy = (text: string) =>
   text.replace(/\r\n/g, '\n').replace(/[\0-\x07\x0b\x0e-\x1f\x7f]/g, '').replace(/\p{Surrogate}/gu, '\ufffd');
 
-function toQuestion(fields: Fields, { limits, types }: Rules): Omit<Found, 'number'> {
+function toQuestion(fields: Fields, { limits, types }: Rules): Omit<Found, 'number' | 'guessed'> {
   let cut = false;
   const text = (value: unknown, limit: number) => {
     const all = typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
@@ -298,7 +350,7 @@ export function readAnswer(answer: string, rules: Rules): Answer {
   const text = round ? answer.replace(/[“”„]/g, '"') : answer;
   const reader = new Reader(text);
   reader.all();
-  const { found, numbers, lost, cutOff } = reader;
+  const { found, lost, cutOff } = reader;
   if (!found.length) {
     const reason = lost.length ? 'unreadable' : cutOff ? 'cut_off' : !/[{[]/.test(text) ? 'no_json' : /"(?:text|options)"/.test(text) ? 'unreadable' : 'no_questions';
     return { ok: false, reason };
@@ -306,9 +358,9 @@ export function readAnswer(answer: string, rules: Rules): Answer {
   const kept = found.slice(0, rules.limits.questions);
   return {
     ok: true,
-    questions: kept.map((fields, i) => ({ number: numbers[i], ...toQuestion(fields, rules) })),
+    questions: kept.map(({ number, fields, guessed }) => ({ number, ...toQuestion(fields, rules), ...(guessed && { guessed }) })),
     lost, cutOff,
     more: found.length - kept.length,
-    fromZero: found.some((fields) => ['0', 0].includes(fields.get('correct') as number)),
+    fromZero: found.some(({ fields }) => ['0', 0].includes(fields.get('correct') as number)),
   };
 }

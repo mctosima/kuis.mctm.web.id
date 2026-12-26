@@ -3,7 +3,7 @@
 //   PW=<folder playwright-core> node main-tempel.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: perintah disalin (juga bila browser menolak), jawaban yang rusak memberi pesan tanpa menghapus tempelan, soal yang salah ditandai dan
 // diperbaiki di tempat, rumus yang kehilangan garis miring, tidak ada yang tersimpan sebelum tombol tambah, soal ditambahkan di akhir lewat simpan otomatis,
-// sisa soal yang belum benar, batas jumlah soal, jawaban terpotong, tidak ada HTML yang jalan, fokus, Escape, tombol kembali, ukuran tombol, lebar layar,
+// sisa soal yang belum benar, jawaban lanjutan dan jawaban yang dibetulkan, tanda kutip yang meragukan, peringatan saat keluar dari editor, batas jumlah soal, jawaban terpotong, tidak ada HTML yang jalan, fokus, Escape, tombol kembali, ukuran tombol, lebar layar,
 // dan isi jendela yang hilang dari halaman sesudah keluar akun, berganti akun, atau sesi habis. Jawaban /api/me dan 401 ditirukan di jaringan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -241,6 +241,65 @@ await run('Rumus tanpa garis miring ganda, terpotong, dan HTML', async () => {
   await t.see('3 soal dari AI ditambahkan');
   await t.saved();
   is('saved with the repaired formulas, and the lines of the code', (await stored(id)).slice(0, 2).map((x) => x.text), ['$\\theta \\neq \\beta$ dan $\\sin x$', good[1].text]);
+  await t.page.close();
+});
+
+await run('Jawaban lanjutan, teks yang dibetulkan, tanda kutip, dan keluar dari editor', async () => {
+  const id = await newQuiz('Lanjutan'), t = await screen(id);
+  const p = (n) => q(`Pertanyaan ${n}`, [`${n} a`, `${n} b`], 1);
+  const cards = () => t.page.locator('[data-question]').evaluateAll((all) => all.map((e) => /Pertanyaan \d( diubah| baru)?/.exec(e.innerText)?.[0]));
+  const again = async (text) => { await t.click('Kembali'); await t.paste(text); await t.page.locator('#paste-review').waitFor(); };
+  const cut = `{"questions": [${JSON.stringify(p(1))}, ${JSON.stringify(p(2))}, {"text": "Perta`;
+  await t.click('Tempel dari AI');
+  await t.paste(cut);
+  is('says what to do next', await t.has('Sesudah itu tekan Kembali, ganti isi kotaknya'));
+  await t.click('Ubah, soal 1');
+  await t.page.locator('#paste-text').fill('Pertanyaan 1 diubah');
+  await t.click('Selesai mengubah');
+  await t.click('Kembali');
+  is('the first step says that they stay', await t.has('2 soal dari jawaban sebelumnya tetap ada.'));
+  await t.click('Periksa soal');
+  is('the same text repeats nothing', await cards(), ['Pertanyaan 1 diubah', 'Pertanyaan 2']);
+  await again('');
+  is('an empty box leads back to them', await cards(), ['Pertanyaan 1 diubah', 'Pertanyaan 2']);
+  await again(wrap(p(3), p(4)));
+  is('the rest comes behind them, with the change', [await cards(), await t.main()], [['Pertanyaan 1 diubah', 'Pertanyaan 2', 'Pertanyaan 3', 'Pertanyaan 4'], 'Tambahkan 4 soal']);
+  await again(wrap({ ...p(3), text: 'Pertanyaan 3 baru' }, p(4)));
+  is('a corrected text replaces its question', [await cards(), await t.has('1 soal diganti dengan versi baru')], [['Pertanyaan 1 diubah', 'Pertanyaan 2', 'Pertanyaan 3 baru', 'Pertanyaan 4'], true]);
+  await t.shot('laptop-lanjutan');
+
+  await again(`[{"text": "Pertanyaan 5", "options": ["print("a", "b")", "print("a")", "print(a)"], "correct": 2}]`);
+  is('unescaped quotes: it waits', [await t.card(5).getByText('AI lupa menandai tanda kutip').isVisible(), await t.main()], [true, 'Tambahkan 4 soal']);
+  is('layout with that notice', await t.layout(), fine);
+  await t.card(5).scrollIntoViewIfNeeded();
+  await t.shot('laptop-tanda-kutip');
+  await t.click('Sudah cocok, soal 5');
+  is('until the teacher has checked it', [await t.main(), await soon(t.focus, 'paste-edit-5')], ['Tambahkan 5 soal', 'paste-edit-5']);
+  await again(wrap(wrong));
+  await t.page.locator('#paste-add').click();
+  await t.see('5 soal dari AI ditambahkan sebagai soal 1 sampai 5. 1 soal lagi menunggu diperbaiki');
+  await t.saved();
+
+  await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+  await t.see('Masih ada soal dari AI yang belum ditambahkan');
+  await t.shot('laptop-keluar');
+  await t.click('Tetap di sini');
+  is('leaving asks first', [new URL(t.page.url()).search, t.dialogs], [`?edit=${id}`, []]);
+  await t.page.reload();
+  is('so does a reload', t.dialogs, ['beforeunload']);
+  await t.page.locator('h1').first().waitFor();
+  t.dialogs.length = 0;
+  await t.click('Tempel dari AI');
+  await t.paste(wrap(wrong));
+  await t.click('Tutup');
+  await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+  await t.click('Keluar tanpa menyimpan');
+  await t.page.waitForURL((url) => !url.search.includes('edit'));
+  is('and leaves without asking twice', t.dialogs, []);
+  await t.page.goto(`${base}/host?edit=${id}`);
+  await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+  await t.page.waitForURL((url) => !url.search.includes('edit'));
+  is('nothing waits, nothing asks', t.dialogs, []);
   await t.page.close();
 });
 
