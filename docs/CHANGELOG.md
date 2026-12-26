@@ -27,6 +27,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - The start page of a quiz says in one line what differs from the defaults.
 - Math and code in questions, options, and explanations (K-020): `$x^2$`, `$$…$$`, and Markdown backticks with colors for 21 programming languages. They show on phones,
   the projector, and in the editor's preview, and prices such as $5 stay text. The editor explains how to write them and says when a formula cannot be shown.
+- "Tempel dari AI" in the question editor (K-018): copy a prompt for any AI, paste its answer, check every question, and add the good ones. Questions with a mistake say why and can be fixed
+  there, formulas that lost their backslashes can be repaired, and an answer that was cut off keeps its complete questions. Nothing is saved before the teacher adds it.
 - A waiting room can be closed with "Tutup ruang".
 - The server refuses floods of connections, wrong codes, and login requests from one address (K-052). A class that shares one Wi-Fi stays far below the limits,
   and another website that somebody there has open cannot use them up.

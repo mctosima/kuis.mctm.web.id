@@ -90,9 +90,11 @@ interface Props {
   onDelete: () => void;
   /** A question that is not in a list, so it cannot be moved or deleted. */
   alone?: boolean;
+  /** Starts the id of every field, for a second form on the same page. */
+  prefix?: string;
 }
 
-export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, preview, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete, alone }: Props) {
+export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, preview, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete, alone, prefix = 'q' }: Props) {
   const { limits, types } = rules;
   const issues = problems.filter((i) => !quiet || !isDraft(i));
   const find = (codes: string[], option?: number) => issues.find((i) => codes.includes(i.code) && i.option === option);
@@ -109,14 +111,14 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
 
   const add = () => {
     onChange({ ...q, options: [...q.options, ''] });
-    later(`q-option-${q.options.length + 1}`);
+    later(`${prefix}-option-${q.options.length + 1}`);
   };
 
   const input = (i: number, option: string, issue: ReturnType<typeof find>) => (
     <div className="min-w-0 flex-1">
       <Area
-        id={`q-option-${i + 1}`}
-        name={`q-option-${i + 1}`}
+        id={`${prefix}-option-${i + 1}`}
+        name={`${prefix}-option-${i + 1}`}
         rows={1}
         autoComplete="off"
         placeholder={t.optionHint(i)}
@@ -124,14 +126,14 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
         onChange={(e) => onChange({ ...q, options: q.options.map((o, j) => (j === i ? e.target.value : o)) })}
         aria-label={t.optionLabel(i)}
         aria-invalid={issue ? true : undefined}
-        aria-describedby={cn(issue && `q-option-${i + 1}-note`, formula(option) && `q-option-${i + 1}-math`) || undefined}
+        aria-describedby={cn(issue && `${prefix}-option-${i + 1}-note`, formula(option) && `${prefix}-option-${i + 1}-math`) || undefined}
         className={cn(field, 'py-3.5 text-xl font-medium')}
       />
       <Counter text={option} limit={limits.option} />
-      <MathNote id={`q-option-${i + 1}-math`} text={option} className="pb-3" />
+      <MathNote id={`${prefix}-option-${i + 1}-math`} text={option} className="pb-3" />
       {issue && (
         <div className="pb-3">
-          <Note id={`q-option-${i + 1}-note`} blocked={!isDraft(issue)}>
+          <Note id={`${prefix}-option-${i + 1}-note`} blocked={!isDraft(issue)}>
             {explain(issue, q, rules)}
           </Note>
         </div>
@@ -153,7 +155,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
   return (
     <div>
       <div className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-1', alone && 'hidden')}>
-        <h2 id="q-title" tabIndex={-1} className="text-lg font-semibold tabular-nums">
+        <h2 id={`${prefix}-title`} tabIndex={-1} className="text-lg font-semibold tabular-nums">
           {words.questionOf(index + 1, total)}
         </h2>
         <div className="-mx-3 flex">
@@ -170,19 +172,19 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
       </div>
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-        <fieldset id="q-type" tabIndex={-1} className="min-w-0" aria-describedby={typeIssue && 'q-type-note'}>
+        <fieldset id={`${prefix}-type`} tabIndex={-1} className="min-w-0" aria-describedby={typeIssue && `${prefix}-type-note`}>
           <legend className="sr-only">{t.type}</legend>
           <div className="inline-flex max-w-full rounded-xl bg-bar p-1">
             {offered.filter((type) => types[type]).map((type) => (
               <label key={type} className={kind}>
-                <input type="radio" name="q-type" checked={q.type === type} onChange={() => onType(type)} className="sr-only" />
+                <input type="radio" name={`${prefix}-type`} checked={q.type === type} onChange={() => onType(type)} className="sr-only" />
                 {t.types[type]}
               </label>
             ))}
           </div>
           {typeIssue && (
             <div className="mt-2">
-              <Note id="q-type-note" blocked>
+              <Note id={`${prefix}-type-note`} blocked>
                 {explain(typeIssue, q, rules)}
               </Note>
             </div>
@@ -198,8 +200,8 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
       )}
 
       <Area
-        id="q-text"
-        name="q-text"
+        id={`${prefix}-text`}
+        name={`${prefix}-text`}
         rows={1}
         autoComplete="off"
         aria-label={t.text}
@@ -207,31 +209,31 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
         value={q.text}
         onChange={(e) => onChange({ ...q, text: e.target.value })}
         aria-invalid={textIssue ? true : undefined}
-        aria-describedby={cn(textIssue && 'q-text-note', formula(q.text) && 'q-text-math') || undefined}
+        aria-describedby={cn(textIssue && `${prefix}-text-note`, formula(q.text) && `${prefix}-text-math`) || undefined}
         className={cn(field, 'mt-6 leading-tight font-extrabold', big ? 'text-2xl md:text-3xl' : 'text-xl md:text-2xl')}
       />
       <Counter text={q.text} limit={limits.text} />
-      <MathNote id="q-text-math" text={q.text} className="mt-2" />
+      <MathNote id={`${prefix}-text-math`} text={q.text} className="mt-2" />
       {textIssue && (
         <div className="mt-2">
-          <Note id="q-text-note" blocked={!isDraft(textIssue)}>
+          <Note id={`${prefix}-text-note`} blocked={!isDraft(textIssue)}>
             {explain(textIssue, q, rules)}
           </Note>
         </div>
       )}
       <RichHelp />
 
-      <fieldset id="q-options" tabIndex={-1} className="mt-6 min-w-0" aria-describedby={[(correctIssue || lostCorrect) && 'q-correct-note', countIssue && 'q-count-note'].filter(Boolean).join(' ') || undefined}>
+      <fieldset id={`${prefix}-options`} tabIndex={-1} className="mt-6 min-w-0" aria-describedby={[(correctIssue || lostCorrect) && `${prefix}-correct-note`, countIssue && `${prefix}-count-note`].filter(Boolean).join(' ') || undefined}>
         <legend className="sr-only">{t.options}</legend>
         {/* Said aloud only when it is news. */}
-        <div role={lostCorrect ? 'alert' : undefined} id="q-correct-note">
+        <div role={lostCorrect ? 'alert' : undefined} id={`${prefix}-correct-note`}>
           {(correctIssue || lostCorrect) && (
             <Note blocked={correctIssue && !isDraft(correctIssue)}>{lostCorrect ? t.lostCorrect : explain(correctIssue!, q, rules)}</Note>
           )}
         </div>
         {countIssue && (
           <div className="mt-2">
-            <Note id="q-count-note" blocked={!isDraft(countIssue)}>
+            <Note id={`${prefix}-count-note`} blocked={!isDraft(countIssue)}>
               {explain(countIssue, q, rules)}
             </Note>
           </div>
@@ -246,8 +248,8 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
                   <label className="flex min-h-14 cursor-pointer items-center gap-2.5 text-xl">
                     <input
                       type="radio"
-                      id={`q-correct-${i + 1}`}
-                      name="q-correct"
+                      id={`${prefix}-correct-${i + 1}`}
+                      name={`${prefix}-correct`}
                       checked={good}
                       onChange={() => onChange({ ...q, correct: i + 1 })}
                       aria-label={t.optionCorrect(i)}
@@ -275,32 +277,32 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
         )}
       </fieldset>
 
-      <label htmlFor="q-explanation" className="mt-8 block font-semibold">
+      <label htmlFor={`${prefix}-explanation`} className="mt-8 block font-semibold">
         {t.explanation} <span className="font-normal text-mute">{t.explanationNote}</span>
       </label>
       <Area
-        id="q-explanation"
-        name="q-explanation"
+        id={`${prefix}-explanation`}
+        name={`${prefix}-explanation`}
         rows={2}
         autoComplete="off"
         placeholder={t.explanationHint}
         value={q.explanation}
         onChange={(e) => onChange({ ...q, explanation: e.target.value })}
         aria-invalid={explanationIssue ? true : undefined}
-        aria-describedby={cn(explanationIssue && 'q-explanation-note', formula(q.explanation) && 'q-explanation-math') || undefined}
+        aria-describedby={cn(explanationIssue && `${prefix}-explanation-note`, formula(q.explanation) && `${prefix}-explanation-math`) || undefined}
         className={cn(field, 'mt-2 max-h-96 bg-tile p-4 text-lg')}
       />
       <Counter text={q.explanation} limit={limits.explanation} />
-      <MathNote id="q-explanation-math" text={q.explanation} className="mt-2" />
+      <MathNote id={`${prefix}-explanation-math`} text={q.explanation} className="mt-2" />
       {explanationIssue && (
         <div className="mt-2">
-          <Note id="q-explanation-note" blocked>
+          <Note id={`${prefix}-explanation-note`} blocked>
             {explain(explanationIssue, q, rules)}
           </Note>
         </div>
       )}
       {settingIssue ? (
-        <div id="q-setting" tabIndex={-1} className="mt-6">
+        <div id={`${prefix}-setting`} tabIndex={-1} className="mt-6">
           <Note blocked>{explain(settingIssue, q, rules)}</Note>
           <HostButton onClick={() => onRemoveSetting(settingIssue.setting ?? '')} className="-ml-3 px-3! text-accent">
             {t.settingRemove}

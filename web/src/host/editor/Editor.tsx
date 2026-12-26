@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, Plus, SlidersHorizontal, Smartphone, Undo2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, CircleAlert, ClipboardPaste, LoaderCircle, Plus, SlidersHorizontal, Smartphone, Undo2, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { call, type Problem } from '../../api';
 import { cn } from '../../shared';
@@ -10,6 +10,7 @@ import { useShownAgain } from '../useShownAgain';
 import { type Answer, Autosave } from './autosave.ts';
 import { copier } from './copy.ts';
 import { later, LeaveDialog, link, Opening, Scene, useLeaving } from './parts';
+import { PasteWindow } from './PasteWindow';
 import { PreviewColumn, PreviewDialog } from './PhonePreview';
 import { QuestionForm } from './QuestionForm';
 import { QuestionList } from './QuestionList';
@@ -60,6 +61,8 @@ type Removed = { kind: 'question'; name: string; entry: Entry; index: number } |
 
 /** On a phone, the question that is open is remembered in the browser history, so the back button returns to the list. */
 const inHistory = (): number | undefined => history.state?.soal;
+/** So is the window for questions from an AI, or the back button would leave the editor with everything that was pasted. */
+const pasteInHistory = (): boolean => history.state?.tempel === true;
 const onPhone = () => matchMedia('(width < 48rem)').matches;
 
 function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
@@ -76,6 +79,9 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const [said, setSaid] = useState('');
   const [asking, setAsking] = useState(false);
   const [looking, setLooking] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  /** The paste window went back in the history by itself. */
+  const wentBack = useRef(false);
   const [busy, setBusy] = useState<'copy' | 'newest' | null>(null);
   const [failed, setFailed] = useState<{ way: 'copy' | 'newest'; problem: Problem } | null>(null);
   const [copy] = useState(() => copier(inTime));
@@ -101,6 +107,8 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   useEffect(() => {
     const back = () => {
       history.replaceState(history.state, '', address(target.current)); // it can have become another quiz
+      if (wentBack.current) return void (wentBack.current = false);
+      if (pasting || pasteInHistory()) return setPasting(pasteInHistory());
       setLooking(false); // its question can go out of view
       const at = inHistory();
       if (at !== undefined && list.length > 0) {
@@ -170,6 +178,25 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     setList((all) => [...all, { key, q: emptyQuestion(rules), fresh: true }]);
     show(key);
     later('q-text');
+  };
+  const openPaste = () => {
+    if (!pasteInHistory()) history.pushState({ ...history.state, tempel: true }, ''); // after a reload it still is there
+    setPasting(true);
+  };
+  const closePaste = () => {
+    setPasting(false);
+    if (!pasteInHistory()) return;
+    wentBack.current = true;
+    history.back();
+  };
+  /** Adds them at the end. The automatic saving does the rest, so the server checks them like any other question. */
+  const addPasted = (questions: Question[], waiting: number) => {
+    const made = questions.map((q): Entry => ({ key: ++lastKey, q }));
+    setList((all) => [...all.map((e) => ({ ...e, fresh: false })), ...made]);
+    setOpen(made[0].key);
+    setTold(t.paste.added(made.length, list.length + 1, waiting));
+    closePaste();
+    later(`row-${made[0].key}`);
   };
   const reorder = (from: number, to: number) => {
     setList((all) => move(all, from, to));
@@ -281,9 +308,14 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   );
   const addButton =
     list.length < rules.limits.questions ? (
-      <HostButton primary onClick={add} className="w-full">
-        <Plus aria-hidden className="size-5" /> {t.add}
-      </HostButton>
+      <>
+        <HostButton primary onClick={add} className="w-full">
+          <Plus aria-hidden className="size-5" /> {t.add}
+        </HostButton>
+        <HostButton onClick={openPaste} className="mt-2 w-full bg-tile hover:bg-cactus!">
+          <ClipboardPaste aria-hidden className="size-5" /> {t.paste.open}
+        </HostButton>
+      </>
     ) : (
       <p className="py-2 text-mute">{t.fullQuiz(rules.limits.questions)}</p>
     );
@@ -349,9 +381,14 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
         <main className="sky-ink mx-auto max-w-[90rem] px-4 pt-10 pb-60 md:px-6 md:pt-20">
           <h1 className="max-w-[20ch] text-4xl font-bold break-words text-balance md:text-5xl">{title}</h1>
           <p className="mt-4 max-w-[40ch] text-xl text-pretty">{t.empty}</p>
-          <HostButton primary id="first" onClick={add} className="mt-8 min-h-14 px-8 text-xl">
-            {t.writeFirst}
-          </HostButton>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <HostButton primary id="first" onClick={add} className="min-h-14 px-8 text-xl">
+              {t.writeFirst}
+            </HostButton>
+            <HostButton onClick={openPaste} className="min-h-14 px-8 text-xl ring-2 ring-accent">
+              <ClipboardPaste aria-hidden className="size-6" /> {t.paste.open}
+            </HostButton>
+          </div>
           {notice}
         </main>
       ) : (
@@ -446,6 +483,14 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
           }}
         />
       )}
+      {/* Out of the way while the login has ended: the page behind it says so, and what was pasted comes back after logging in again. */}
+      <PasteWindow
+        open={pasting && trouble !== 'login_required' && trouble !== 'not_host'}
+        rules={rules}
+        room={rules.limits.questions - list.length}
+        onClose={closePaste}
+        onAdd={addPasted}
+      />
       {asking && <Confirm title={t.newestTitle} body={t.newestBody} action={t.newestAction} onClose={() => setAsking(false)} onConfirm={openNewest} />}
       {leaving && trouble && <LeaveDialog onStay={stay} onLeave={leaveNow} />}
     </div>

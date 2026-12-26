@@ -63,7 +63,7 @@ before it is meant to be public.
 |---|---|
 | My quizzes (Kuis saya) | The teacher's start page: list, create, edit, rename, duplicate, delete, and the sample quiz, which can only be opened and duplicated. Opening one shows its rules and "Buka ruang tunggu", or what is missing in each unfinished question. Sharing by link comes with K-024 |
 | Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right: [decisions](#question-editor) |
-| Paste from AI (Tempel dari AI) | Prompt to copy, paste box, parsed questions with their errors |
+| Paste from AI (Tempel dari AI) | A window of the question editor: prompt to copy, paste box, then the questions with their errors: [how it works](#paste-from-ai) |
 | Quiz settings (Pengaturan kuis) | Common settings first, the rest under "Lanjutan": [how it works](#quiz-settings). Presets come with K-017 |
 | Reports (Laporan) | Misconception map, results per question and per player, export |
 | Profile (Profil) | Name, photo, game history, delete account |
@@ -109,6 +109,18 @@ How it works, at `/host?edit=12`:
   offers the game anyway, so a bad connection never keeps a teacher out of a class. Until then the start page is shown without its buttons, and keeps their place.
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
   "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
+
+### Paste from AI
+
+"Tempel dari AI" stands below "Tambah soal", and beside "Tulis soal pertama" in an empty quiz. It opens a window over the whole page, plain, without the desert.
+The format and what is accepted: [paste from AI](03-quizzes-and-questions.md#paste-from-ai).
+
+- **Three steps:** copy the prompt, paste the answer, and check the questions. When the browser refuses to copy, the prompt is shown and selected.
+- **The review shows each question with its formulas, code, correct answer, and explanation.** The teacher can leave a question out, or change it with the form of the editor. The button says how many
+  it adds, and the line beside it why others are not included. When they do not all fit in the quiz, it says how many have to go first.
+- **The questions are added at the end** and saved like anything else in the editor. Those that still need work stay in the window.
+- **Closing it loses nothing,** also with Escape or the back button, as long as the editor is open. Leaving the page while it is open warns.
+- **After logging out, or when a save finds that the login has ended,** the window is taken off the page. The same teacher finds it as it was, and another teacher finds nothing of it.
 
 ### Quiz settings
 

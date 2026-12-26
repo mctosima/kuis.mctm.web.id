@@ -313,6 +313,118 @@ export const id = {
       option: (i: number) => `Pilihan ${letter(i)}`,
     },
 
+    // Questions from an AI: the prompt, what the teacher pastes, and the review.
+    paste: {
+      open: 'Tempel dari AI',
+      close: 'Tutup',
+      lead: 'Minta AI apa saja menulis soal, lalu tempel jawabannya di sini. Tidak ada yang masuk ke kuis sebelum kamu memeriksanya.',
+      copyTitle: '1. Salin perintah untuk AI',
+      topic: 'Soal tentang apa?',
+      topicNote: '(boleh kosong, nanti AI yang bertanya)',
+      topicHint: 'Misalnya: 10 soal fotosintesis untuk kelas 8',
+      copy: 'Salin perintah',
+      copied: 'Tersalin. Tempel di AI pilihanmu, lalu salin seluruh jawabannya.',
+      copyRefused: 'Browser tidak mengizinkan salin otomatis. Perintahnya sudah dipilih di bawah ini, jadi tinggal disalin sendiri.',
+      show: 'Lihat perintahnya',
+      prompt: 'Perintah untuk AI',
+      pasteTitle: '2. Tempel jawaban AI',
+      answer: 'Jawaban AI',
+      answerHint: 'Tempel seluruh jawaban AI di sini…',
+      read: 'Periksa soal',
+      failed: {
+        empty: 'Belum ada yang ditempel. Salin jawaban AI, lalu tempel di sini.',
+        too_long: 'Teks ini terlalu panjang untuk satu kuis. Tempel sebagian dulu, atau minta AI menulis lebih sedikit soal.',
+        no_json: 'Tidak ada soal di teks ini. Pastikan yang disalin adalah jawaban AI, bukan perintahnya, dan AI menjawab dalam format yang diminta. Kalau tidak, kirim perintahnya sekali lagi.',
+        no_questions: 'Tidak ada soal yang dikenali di teks ini. Kirim perintahnya sekali lagi ke AI, lalu salin seluruh jawabannya.',
+        unreadable: 'Format jawaban ini rusak, jadi soalnya tidak bisa dibaca. Minta AI: “Tulis ulang semuanya sebagai JSON yang benar”, lalu tempel jawaban barunya.',
+        cut_off: 'Jawaban AI terpotong sebelum soal pertama selesai. Salin lagi seluruh jawabannya, atau minta AI menulis lebih sedikit soal.',
+      },
+
+      reviewTitle: '3. Periksa soalnya',
+      careful: 'AI bisa salah. Periksa isi dan jawaban benar setiap soal sebelum ditambahkan.',
+      cutOff: (n: number) => `Jawaban AI terpotong. ${n} soal yang utuh ada di bawah, sisanya tidak ada. Minta AI menulis sisanya, lalu tempel setelah ini.`,
+      lost: (all: number[]) => `Soal ${listing.format(all.map(String))} tidak bisa dibaca karena formatnya rusak. Minta AI menulis ulang soal itu, lalu tempel setelah ini. Awalnya:`,
+      lostMany: (n: number) => `${n} soal tidak bisa dibaca karena formatnya rusak. Minta AI menulis ulang soal-soal itu, lalu tempel setelah ini. Yang pertama:`,
+      more: (n: number, max: number) => `Satu kuis paling banyak ${max} soal, jadi ${n} soal terakhir tidak diambil.`,
+      fromZero: 'AI mungkin menghitung nomor jawaban dari 0, bukan dari 1. Kalau begitu, tanda jawaban benar bergeser di semua soal. Periksa satu per satu, atau minta AI menghitung dari 1.',
+      use: (n: number) => `Soal ${n}`,
+      left: 'Tidak ikut ditambahkan',
+      isCorrect: 'Jawaban benar',
+      explanation: 'Penjelasan:',
+      cut: 'Soal ini panjang sekali, jadi hanya bagian awalnya yang diambil.',
+      damaged: (commands: string[]) => `Ada rumus yang kehilangan garis miring terbalik: ${listing.format(commands)}.`,
+      repair: 'Perbaiki rumusnya',
+      fine: 'Biarkan apa adanya',
+      damagedMany: (n: number) => `Rumus di ${n} soal kehilangan garis miring terbalik, karena AI tidak menulisnya dua kali.`,
+      repairAll: (n: number) => `Perbaiki rumus di ${n} soal`,
+      repaired: 'Rumusnya diperbaiki. Periksa hasilnya.',
+      fix: 'Perbaiki',
+      edit: 'Ubah',
+      done: 'Selesai mengubah',
+      about: (what: string, n: number) => `${what}, soal ${n}`,
+      waiting: (n: number) => `${n} soal perlu diperbaiki dulu, jadi belum ikut.`,
+      leftOut: (n: number) => `${n} soal tidak ikut.`,
+      over: (room: number, over: number) => `Kuis ini hanya muat ${room} soal lagi. Hilangkan centang ${over} soal dulu.`,
+      nothing: 'Belum ada soal yang bisa ditambahkan.',
+      add: (n: number) => (n ? `Tambahkan ${n} soal` : 'Tambahkan soal'),
+      back: 'Kembali',
+      added: (n: number, from: number, waiting: number) =>
+        `${n === 1 ? `1 soal dari AI ditambahkan sebagai soal ${from}.` : `${n} soal dari AI ditambahkan sebagai soal ${from} sampai ${from + n - 1}.`}${waiting ? ` ${waiting} soal lagi menunggu diperbaiki di “Tempel dari AI”.` : ''}`,
+
+      /** What the teacher gives to the AI. types: those that the editor offers. */
+      write: ({ topic, types, limits, room }: { topic: string; types: { name: string; min: number; max: number }[]; limits: { text: number; option: number; explanation: number }; room: number }) => {
+        const about: Record<string, (min: number, max: number) => string> = {
+          multiple_choice: (min, max) => `- "multiple_choice": pilihan ganda dengan ${min} sampai ${max} pilihan, dan tepat satu yang benar. Biasanya 4 pilihan.`,
+          true_false: () => '- "true_false": pernyataan yang benar atau salah. Isi "options" selalu ["Benar", "Salah"].',
+        };
+        const examples: Record<string, string> = {
+          multiple_choice: String.raw`  {
+    "type": "multiple_choice",
+    "text": "Berapa nilai $\\frac{1}{2} + \\frac{1}{4}$?",
+    "options": ["$\\frac{2}{6}$", "$\\frac{3}{4}$", "$\\frac{1}{6}$", "$\\frac{1}{8}$"],
+    "correct": 2,
+    "explanation": "Samakan penyebutnya: $\\frac{2}{4} + \\frac{1}{4} = \\frac{3}{4}$."
+  }`,
+          true_false: `  {
+    "type": "true_false",
+    "text": "Matahari adalah sebuah planet.",
+    "options": ["Benar", "Salah"],
+    "correct": 2,
+    "explanation": "Matahari adalah bintang."
+  }`,
+        };
+        const known = types.filter(({ name }) => about[name]);
+        return String.raw`Bantu saya menulis soal kuis untuk kelas saya.
+
+${topic ? `Permintaan saya: ${topic}` : 'Sebelum menulis soal, tanyakan dulu kepada saya: topiknya, untuk siapa, dan berapa soal.'}
+
+Isi soal:
+- Tulis dalam bahasa Indonesia, kecuali saya meminta bahasa lain.
+- Pastikan jawaban benarnya memang benar. Pilihan yang salah harus masuk akal, misalnya dari salah paham yang sering terjadi.
+- Ubah-ubah letak jawaban benar.
+- Tulis penjelasan singkat kenapa jawabannya benar.
+- Paling banyak ${room} soal. Pertanyaan paling panjang ${number.format(limits.text)} karakter, setiap pilihan ${number.format(limits.option)}, dan penjelasan ${number.format(limits.explanation)}.
+
+Jenis soal ("type"):
+${known.map(({ name, min, max }) => about[name](min, max)).join('\n')}
+
+Format jawaban: hanya satu blok kode berisi JSON yang valid, tanpa kalimat lain, persis seperti contoh ini:
+
+{"questions": [
+${known.map(({ name }) => examples[name]).join(',\n')}
+]}
+
+Aturan format:
+- "correct" adalah nomor pilihan yang benar, dihitung dari 1. Pilihan pertama adalah 1, bukan 0.
+- Jangan menulis huruf A, B, C di depan pilihan.
+- Tanda kutip di dalam teks ditulis \" dan baris baru ditulis \n.
+- Rumus ditulis dalam LaTeX di antara tanda dolar: $x^2$ di dalam kalimat, $$x^2$$ di baris sendiri. Jangan pakai \( \) atau \[ \].
+- PENTING: setiap garis miring terbalik LaTeX ditulis dua kali di dalam JSON. Tulis $\\frac{1}{2}$ dan $\\theta$, bukan $\frac{1}{2}$ dan $\theta$.
+- Kode pendek ditulis di antara tanda ${'`'}. Kode beberapa baris ditulis seperti ini, dengan nama bahasanya: "${'```'}python\nprint(1)\n${'```'}"
+- Selain rumus dan kode, tulis teks biasa tanpa Markdown atau HTML.`;
+      },
+    },
+
     quote: (text: string, max = 40) => {
       const all = [...text.trim().replace(/\s+/g, ' ')];
       return all.length ? `“${all.slice(0, max).join('')}${all.length > max ? '…' : ''}”` : '';
