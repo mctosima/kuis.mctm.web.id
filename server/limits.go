@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"kuis/internal/game"
 	"kuis/internal/login"
 )
 
@@ -138,6 +139,7 @@ func (q *quietLog) printf(format string, args ...any) {
 type limits struct {
 	cloudflare                    bool // see visitor
 	connections, codes, accounts  *limiter
+	trying                        sync.Mutex // see tryCode
 	noAddress, noTunnel, badLogin quietLog
 }
 
@@ -189,6 +191,24 @@ func (l *limits) visitor(r *http.Request) netip.Addr {
 		return group.Addr()
 	}
 	return a
+}
+
+const errTooManyCodes game.Error = "too_many_codes"
+
+// tryCode lets a new player join, unless the address has no wrong codes left. New players take turns, so that
+// codes sent at the same moment cannot all pass before the first wrong one counts. Joining is
+// short and one at a time anyway, and a right code uses nothing.
+func (l *limits) tryCode(from netip.Addr, join func() error) error {
+	l.trying.Lock()
+	defer l.trying.Unlock()
+	if !l.codes.allows(from) {
+		return errTooManyCodes
+	}
+	err := join()
+	if err == game.ErrNotFound {
+		l.codes.take(from)
+	}
+	return err
 }
 
 func tooMany(w http.ResponseWriter) {

@@ -249,6 +249,87 @@ func TestFloodOfConnections(t *testing.T) {
 	}
 }
 
+// Requests that cannot become a connection must not use up the limit: any website that
+// somebody at a school has open could send them.
+func TestOnlyRealConnectionsCount(t *testing.T) {
+	catchLog(t)
+	srv, code := behindTunnel(t, rates{connections: rate{2, time.Hour}, codes: rate{5, time.Hour}})
+	upgrade := map[string]string{
+		"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==",
+	}
+	ask := func(origin string, headers map[string]string) *http.Response {
+		t.Helper()
+		req, _ := http.NewRequest("GET", srv.URL+"/ws", nil)
+		req.Header.Set("Cf-Connecting-Ip", school)
+		req.Header.Set("Origin", origin)
+		for name, value := range headers {
+			req.Header.Set(name, value)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { res.Body.Close() })
+		return res
+	}
+	for range 5 {
+		for _, c := range []struct {
+			what, origin string
+			headers      map[string]string
+			want         int
+		}{
+			{"no WebSocket", testSite, nil, http.StatusUpgradeRequired},
+			{"another website", "https://evil.example", upgrade, http.StatusForbidden},
+			{"a page without an address", "null", upgrade, http.StatusForbidden},
+		} {
+			if got := ask(c.origin, c.headers).StatusCode; got != c.want {
+				t.Errorf("%s: %d, want %d", c.what, got, c.want)
+			}
+		}
+	}
+	for _, name := range []string{"Ani", "Budi"} {
+		if _, m, err := hello(t, srv, school, map[string]string{"type": "join", "code": code, "name": name}); err != nil || m["type"] != "joined" {
+			t.Errorf("%s: %v %v", name, m, err)
+		}
+	}
+	res := ask(testSite, upgrade) // the third real one
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusTooManyRequests || strings.TrimSpace(string(body)) != `{"error":"failed"}` || res.Header.Get("Upgrade") != "" || res.Header.Get("Sec-WebSocket-Accept") != "" {
+		t.Errorf("above the limit: %d %v %q", res.StatusCode, res.Header, body)
+	}
+}
+
+// Codes that arrive together must not all pass before the first wrong one counts.
+func TestCodesAtTheSameMoment(t *testing.T) {
+	catchLog(t)
+	l := newLimits(rates{codes: rate{10, time.Hour}}, true)
+	from := netip.MustParseAddr(school)
+	together := func(answer error) map[error]int {
+		got := map[error]int{}
+		var mu sync.Mutex
+		var all sync.WaitGroup
+		for range 40 {
+			all.Go(func() {
+				err := l.tryCode(from, func() error { time.Sleep(time.Millisecond); return answer })
+				mu.Lock()
+				defer mu.Unlock()
+				got[err]++
+			})
+		}
+		all.Wait()
+		return got
+	}
+	for range 9 {
+		l.codes.take(from)
+	}
+	if got := together(nil); got[nil] != 40 {
+		t.Errorf("right codes with one wrong code left: %v, want all 40 to join", got)
+	}
+	if got := together(game.ErrNotFound); got[game.ErrNotFound] != 1 || got[errTooManyCodes] != 39 {
+		t.Errorf("wrong codes with one left: %v, want 1 answer", got)
+	}
+}
+
 func TestSearchingForCodes(t *testing.T) {
 	catchLog(t)
 	srv, code := behindTunnel(t, rates{connections: rate{1000, time.Second}, codes: rate{3, time.Hour}, accounts: rate{5, time.Hour}})

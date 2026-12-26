@@ -26,7 +26,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - The screen shows when each confidence level pays best, and warns when a choice weakens the quiz. A warning never blocks anything.
   - The start page of a quiz says in one line what differs from the defaults.
 - A waiting room can be closed with "Tutup ruang".
-- The server refuses floods of connections, wrong codes, and login requests from one address (K-052). A class that shares one Wi-Fi stays far below the limits.
+- The server refuses floods of connections, wrong codes, and login requests from one address (K-052). A class that shares one Wi-Fi stays far below the limits,
+  and another website that somebody there has open cannot use them up.
 - The first private release is live at `kuis.mctm.web.id` since 2026-12-24. Later ones are built and deployed automatically after Martin approves them (K-045 to K-047).
 
 ### Changed

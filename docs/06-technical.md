@@ -334,12 +334,13 @@ before the phone is told it was saved.
 ### Limits per address
 
 In `server/limits.go`. An address may do a number of things at once, and gets some back every second. What is refused does not count, so
-waiting always helps.
+waiting always helps. A request to `/ws` that is not a WebSocket, or that comes from another website, is refused without counting. Otherwise any
+page that somebody at a school has open could use up the connections of that school.
 
 | What counts | At once | Back per second | When it is used up |
 |---|---|---|---|
 | WebSocket connections | 1200 | 50 | 429 before a connection opens. The page says "Menyambung lagi…", keeps the seat, and tries again after 0.4 seconds, then ever later, up to 5 seconds |
-| Wrong game codes | 1200 | 10 | `too_many_codes` for new players at that address, also with a right code. A phone that already has a seat always returns |
+| Wrong game codes | 1200 | 10 | `too_many_codes` for new players at that address, also with a right code. A right code uses nothing, and a phone that already has a seat always returns |
 | Starting or finishing a login, and sessions that do not exist | 600 | 5 | 429 `failed` ("try again in a moment"). A real session and logging out always work |
 
 **Why a school is not refused.** The server takes 120 players, so a full class can connect 10 times each at the same moment. Three such classes at one
@@ -347,7 +348,7 @@ address, 360 phones, can each mistype the code twice and then join, all at once 
 back in within about 8 seconds. For logins, 600 is 300 teachers at once, because one login is two requests.
 
 **What it stops.** One address holds at most about 1950 connections that are not in a game (1200, plus 50 for each of the 15 seconds that one may
-last: 10 to say who it is, and up to 5 to close). At about 32 KB each that is 62 MB of the 256 MB. Trying all 900,000 codes takes one address about 25 hours.
+last: 10 to say who it is, and up to 5 to close). At about 32 KB each that is 62 MB of the 256 MB. Trying all 900,000 codes takes one address about 25 hours, also when it sends many at the same moment.
 
 **Which address.** The release starts with `-behind-cloudflare`. Every request then comes from the Cloudflare Tunnel, and `Cf-Connecting-Ip` names the visitor;
 Cloudflare overwrites whatever the visitor sent. The header is believed only with that flag and only from a private or local address. This
