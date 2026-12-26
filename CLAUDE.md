@@ -18,7 +18,7 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 - `deploy/`, `.github/workflows/release.yml`: automatic releases after Martin's approval, on since 2026-12-24. Test: `deploy/test.sh` (needs Docker).
 - `web/`: React. `src/player`, `src/host`, `src/host/editor` (question editor: `autosave.ts` when and what to save, `questions.ts` rules, `copy.ts` "Simpan sebagai kuis baru"; `PhonePreview.tsx` made of the parts in `src/player/Question.tsx`; `parts.tsx` and `saving.ts` are shared with the settings), `src/host/settings` (settings screen, built from what the server sends), `src/strings.ts` (all UI text), `src/useGame.ts` (connection).
 - Run: double-click `start.command`, or `npm run build` in `web/`, then `go run .` in `server/`. Teacher page: `http://localhost:3109/host`.
-- Test: `go test ./...` in `server/` (database tests are skipped without `TEST_DB_URL`; GitHub always runs them); `npm test` in `web/`, where `npm run build` also type-checks. In a real browser: `main-kuis.mjs`, `main-editor.mjs`, and `main-pengaturan.mjs` in `.claude/skills/verify`.
+- Test: `go test ./...` in `server/` (database tests are skipped without `TEST_DB_URL`; GitHub always runs them); `npm test` in `web/`, where `npm run build` also type-checks. In a real browser: `main-kuis.mjs`, `main-editor.mjs`, `main-pengaturan.mjs`, and `main-masuk.mjs` (login) in `.claude/skills/verify`.
 - To add a setting: add it to `defaults.json` and to `Rules`; a test fails if they differ. The settings screen shows it by itself: [fields](docs/09-configuration.md#fields-of-an-entry).
 - The colors named `good` and `bad` avoid a clash with Tailwind's `text-right`.
 

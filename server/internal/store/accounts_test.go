@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -69,6 +70,20 @@ func TestAccounts(t *testing.T) {
 	if host := one[int64](t, db, `select host_id from kuis.games where id = $1`, id); host != u.ID {
 		t.Errorf("host %d, want %d", host, u.ID)
 	}
+	// After a restart, a game still belongs to the account that opened it.
+	owner := func(want int64) {
+		t.Helper()
+		games, err := s.LoadGames(ctx, time.Now())
+		at := slices.IndexFunc(games, func(g game.SavedGame) bool { return g.ID == id })
+		if err != nil || at < 0 || games[at].Host != want {
+			t.Errorf("loaded game at %d, %v; want host %d", at, err, want)
+		}
+	}
+	owner(u.ID)
+	if _, err := db.Exec(ctx, `update kuis.games set host_id = null where id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	owner(0)
 }
 
 // Session checks come from anyone on the internet, so they must not need the database.

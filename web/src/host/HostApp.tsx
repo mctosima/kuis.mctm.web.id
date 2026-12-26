@@ -18,6 +18,8 @@ const Editor = lazy(() => import('./editor/Editor'));
 const Settings = lazy(() => import('./settings/Settings'));
 
 const KEY = 'kuis:host';
+/** The server's answers when this window may not have its game: nobody is logged in, or somebody else. */
+const REFUSED = ['login_required', 'not_host', 'not_yours'];
 /** The quiz in the address, /host?kuis=12. Without one, the page shows the list. Links load the page again, so it never changes. */
 const quiz = new URLSearchParams(location.search).get('kuis');
 /** The quiz whose questions are edited, /host?edit=12. */
@@ -101,7 +103,9 @@ function Host() {
   });
   const stopped = last?.hello === room ? last : null; // not the end of the room before this one
 
-  const gone = stopped !== null && stopped.reason !== 'replaced' && state?.phase !== 'finished';
+  // Also on the final screen. The game is kept, because its teacher may log in again.
+  const refused = stopped !== null && REFUSED.includes(stopped.reason);
+  const gone = stopped !== null && !refused && stopped.reason !== 'replaced' && state?.phase !== 'finished';
 
   useEffect(() => {
     if (gone) forget(room!);
@@ -133,7 +137,7 @@ function Host() {
       </main>
     );
   }
-  if (!room || gone) {
+  if (!room || gone || refused) {
     return (
       <Login>
         <Start onOpen={enter} />
@@ -175,7 +179,8 @@ function Start({ onOpen }: { onOpen: (room: Room) => void }) {
     const room = saved.get<Room>(KEY);
     if (room) {
       const ask = { code: room.code, token: room.token };
-      const answer = await call<{ running: boolean }>('/api/games/check', 'POST', ask, { signal: AbortSignal.timeout(4_000) }).catch(() => null);
+      const answer = await call<{ running: boolean; other?: boolean }>('/api/games/check', 'POST', ask, { signal: AbortSignal.timeout(4_000) }).catch(() => null);
+      if (answer?.other) return setRunning(false); // of the teacher before, who may come back for it
       if (answer?.running === false) stopOffering(room); // without an answer it may still be running
     }
     setRunning(saved.get<Room>(KEY) !== null);
