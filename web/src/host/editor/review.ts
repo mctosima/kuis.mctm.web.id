@@ -17,6 +17,9 @@ export interface Item extends Found {
   lostCorrect?: boolean;
 }
 
+/** After a change in the form. Who marks another correct answer has seen it, so counting from 0 is no longer a doubt. */
+export const edit = (item: Item, q: Question): Item => ({ ...item, q, guessed: false, ...(q.correct !== item.q.correct && { fromZero: false }) });
+
 const LETTER: Record<string, string> = { '\b': 'b', '\f': 'f', '\n': 'n', '\r': 'r', '\t': 't' };
 const SUSPECT = /[\b\f\n\r\t]([a-zA-Z]*)/g;
 /** Stands beside each suspect, to see in which part of the text it is. No text has it. */
@@ -128,7 +131,7 @@ export function join(items: Item[], read: { questions: Found[]; lost: Lost[] }, 
     if (met.has(one) || !free.has(item)) continue;
     meet(one, item);
     if (same(item.q, item.origin) || same(item.q, repair(item.origin))) {
-      Object.assign(item, { cut: undefined, guessed: undefined, fine: undefined, other: undefined, lostCorrect: undefined }, one, { number: item.number, origin: one.q });
+      Object.assign(item, { cut: undefined, guessed: undefined, fine: undefined, other: undefined, lostCorrect: undefined, fromZero: undefined }, one, { number: item.number, origin: one.q });
       replaced++;
     } else if (!same(item.q, one.q)) kept++;
   }

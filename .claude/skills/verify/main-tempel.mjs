@@ -320,6 +320,17 @@ await run('Jawaban lanjutan, teks yang dibetulkan, tanda kutip, dan keluar dari 
   await t.page.close();
 });
 
+await run('Jawaban yang menghitung dari 0', async () => {
+  const id = await newQuiz('Dari nol'), t = await screen(id);
+  await t.click('Tempel dari AI');
+  await t.paste(wrap(q('Nol', ['a', 'b'], 0), q('Satu', ['a', 'b'], 1)));
+  await t.click('Kembali');
+  await t.paste(wrap(q('Lanjutan', ['a', 'b'], 1)));
+  await t.page.locator('#paste-review').waitFor();
+  is('the notice about counting from 0 stays after a continuation', await t.has('AI mungkin menghitung nomor jawaban dari 0'));
+  await t.page.close();
+});
+
 await run('Mode gelap', async () => {
   const id = await newQuiz('Gelap', [q('Soal lama', ['a', 'b'], 1)]), t = await screen(id, 'gelap');
   await t.shot('gelap-editor');

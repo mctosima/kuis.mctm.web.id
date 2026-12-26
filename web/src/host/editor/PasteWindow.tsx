@@ -10,7 +10,7 @@ import { later } from './parts';
 import { type Answer, readAnswer } from './paste.ts';
 import { Note, QuestionForm } from './QuestionForm';
 import { changeType, isDraft, offered, type Question, removeOption, type Rules, summary } from './questions.ts';
-import { damage, isDamaged, isReady, issuesOf, type Item, join, repair, sort } from './review.ts';
+import { damage, edit, isDamaged, isReady, issuesOf, type Item, join, repair, sort } from './review.ts';
 import { MathNote } from './RichHelp';
 
 const t = id.editor.paste;
@@ -179,7 +179,7 @@ export function PasteWindow({ open, rules, room, onClose, onAdd, onHold }: Props
                 {answer && (answer.cutOff || answer.lost.length > 0) && <p className="font-medium text-pretty">{t.nextAnswer}</p>}
                 {answer && answer.known + answer.replaced + answer.kept > 0 && <Notice>{t.repeated(answer.known, answer.replaced, answer.kept)}</Notice>}
                 {answer && answer.more > 0 && <Notice>{t.more(answer.more, rules.limits.questions)}</Notice>}
-                {answer?.fromZero && <Notice>{t.fromZero}</Notice>}
+                {items.some((item) => item.use && item.fromZero) && <Notice>{t.fromZero}</Notice>}
                 {damaged.length > 1 && (
                   <Notice>
                     {t.damagedMany(damaged.length)}
@@ -388,7 +388,7 @@ function Card({ item, rules, editing, onEdit, onChange, onRepair }: CardProps) {
             total={1}
             quiet={false}
             lostCorrect={item.lostCorrect === true && q.correct === 0}
-            onChange={(next) => onChange((old) => ({ ...old, q: next, guessed: false }))}
+            onChange={(next) => onChange((old) => edit(old, next))}
             onType={(type) =>
               onChange((old) => {
                 const next = changeType({ key: number, q: old.q, other: old.other }, type, rules);

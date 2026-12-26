@@ -78,7 +78,8 @@ What is marked (`web/src/host/editor/review.ts`):
 - **A formula that lost its backslash.** `\s` in `\sin` does not exist in JSON, so it stays a backslash. But `\f`, `\b`, `\t`, `\n`, and `\r` do, so `\frac` becomes an invisible character and
   "rac". The page names those commands and offers "Perbaiki rumusnya" or "Biarkan apa adanya"; until then the question is not added. A tab counts only in front of the
   rest of a known command (`latex.ts`), and a line break only when that also makes it part of a formula. Code is never touched, so a backslash that was lost there is not seen. Nothing is changed without that button.
-- **A correct answer of 0** may mean that the AI counted from 0 everywhere, so the page asks to check all of them.
+- **A correct answer of 0** may mean that the AI counted from 0 everywhere, so the page asks to check all of them. Every question of that answer is marked for it, and the notice
+  stays while a marked one is wanted. A new version of a question or another correct answer chosen by the teacher takes its mark away; a question that comes back unchanged keeps it.
 - Broken LaTeX is a warning, as in the editor.
 
 ## Drafts and limits

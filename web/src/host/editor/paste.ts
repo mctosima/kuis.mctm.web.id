@@ -12,6 +12,8 @@ export interface Found {
   cut?: boolean;
   /** Quotes in it were not escaped, so where its texts end is a guess. An option can be split in two, and the correct one shifted. */
   guessed?: boolean;
+  /** A question of its answer has 0 as the correct one, so the AI may have counted from 0 in all of them. Not part of the question itself. */
+  fromZero?: boolean;
 }
 
 export type Lost = { number: number; source: string };
@@ -26,8 +28,6 @@ export type Answer =
       cutOff: boolean;
       /** How many come after the most that a quiz can have. */
       more: number;
-      /** One of them has 0 as its correct answer, so the AI may have counted from 0 in all of them. */
-      fromZero: boolean;
     };
 
 /** Characters. Twice a full quiz, because of the marks of JSON and its indents. */
@@ -399,11 +399,11 @@ export function readAnswer(answer: string, rules: Rules): Answer {
     return { ok: false, reason };
   }
   const kept = found.slice(0, rules.limits.questions);
+  const fromZero = found.some(({ fields }) => ['0', 0].includes(fields.get('correct') as number));
   return {
     ok: true,
-    questions: kept.map(({ number, fields, guessed }) => ({ number, ...toQuestion(fields, rules), ...(guessed && { guessed }) })),
+    questions: kept.map(({ number, fields, guessed }) => ({ number, ...toQuestion(fields, rules), ...(guessed && { guessed }), ...(fromZero && { fromZero }) })),
     lost, cutOff,
     more: found.length - kept.length,
-    fromZero: found.some(({ fields }) => ['0', 0].includes(fields.get('correct') as number)),
   };
 }

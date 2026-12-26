@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Found, readAnswer } from './paste.ts';
 import type { Question, Rules } from './questions.ts';
-import { damage, isReady, type Item, join, repair, sort } from './review.ts';
+import { damage, edit, isReady, type Item, join, repair, sort } from './review.ts';
 
 const rules: Rules = {
   limits: { questions: 100, text: 2000, option: 300, explanation: 2000 },
@@ -68,19 +68,40 @@ test('the same question is not repeated, also when the teacher changed it', () =
 
 /** What the window shows after these answers, one after the other. */
 const after = (...answers: string[]) => {
-  let result = { ...join([], { questions: [], lost: [] }, []), fromZero: false };
+  let result = join([], { questions: [], lost: [] }, []);
   for (const text of answers) {
     const found = readAnswer(text, rules);
     assert.ok(found.ok);
-    result = { ...join(result.items, found, []), fromZero: found.fromZero };
+    result = join(result.items, found, []);
   }
   return result;
 };
 const five = [0, 1, 2, 3, 0].map((correct, i) => q(`Soal ${i}`, { options: ['a', 'b', 'c', 'd'].map((o) => `${o}${i}`), correct, explanation: `Karena ${i}` }));
 test('an answer that counted from 0, then the corrected one: five stay five', () => {
   const fixed = five.map((one) => ({ ...one, correct: one.correct + 1 }));
-  const { items, known, replaced, kept, fromZero } = after(JSON.stringify(five), JSON.stringify(fixed));
-  assert.deepEqual([items.map((item) => item.q), items.map((item) => item.number), known, replaced, kept, fromZero], [fixed, [1, 2, 3, 4, 5], 0, 5, 0, false]);
+  const { items, known, replaced, kept } = after(JSON.stringify(five), JSON.stringify(fixed));
+  assert.deepEqual([items.map((item) => item.q), items.map((item) => item.number), known, replaced, kept], [fixed, [1, 2, 3, 4, 5], 0, 5, 0]);
+  assert.deepEqual(items.filter((item) => item.fromZero), []);
+});
+test('counting from 0 stays a doubt on each question until it has a new version', () => {
+  const abc = (...correct: number[]) => correct.map((n, i) => q(`Soal ${'ABC'[i]}`, { options: ['a', 'b', 'c', 'd'].map((o) => `${o}${'ABC'[i]}`), correct: n }));
+  const first = JSON.stringify(abc(0, 2, 1));
+  const fixed = abc(1, 3, 2);
+  const [d, e] = [q('Soal D'), q('Soal E', { correct: 2 })];
+  const marked = (...answers: string[]) => after(...answers).items.filter((item) => item.fromZero).map((item) => item.q.text);
+  const onlyA = JSON.stringify([fixed[0]]);
+  const more = JSON.stringify([d, e]);
+  assert.deepEqual(marked(first), ['Soal A', 'Soal B', 'Soal C']);
+  assert.deepEqual(marked(first, onlyA), ['Soal B', 'Soal C']);
+  assert.deepEqual(marked(first, onlyA, more), ['Soal B', 'Soal C']);
+  assert.deepEqual(marked(first, onlyA, more, JSON.stringify(fixed)), []);
+  assert.deepEqual(marked(first, first), ['Soal A', 'Soal B', 'Soal C'], 'the same answer again');
+  assert.deepEqual(marked(first, JSON.stringify([abc(0, 2, 1)[1], d])), ['Soal A', 'Soal B', 'Soal C'], 'unchanged in an answer without a 0');
+  assert.deepEqual(after(first, onlyA, more).items.map((item) => item.q), [fixed[0], ...abc(0, 2, 1).slice(1), d, e], 'the mark is not part of a question');
+});
+test('the teacher who marks another correct answer takes the doubt about counting from 0 away', () => {
+  const read = item(1, q('x'), { fromZero: true });
+  assert.deepEqual([edit(read, q('y')).fromZero, edit(read, q('x', { correct: 2 })).fromZero], [true, false]);
 });
 test('an answer without doubled backslashes, then the corrected one', () => {
   const right = [

@@ -24,7 +24,7 @@ const first = (fields: object) => read(list(fields)).questions[0].q;
 
 test('the documented format', () => {
   const answer = read(list(one('Satu'), one('Dua')));
-  assert.deepEqual(answer, { ok: true, questions: [{ number: 1, q: one('Satu') }, { number: 2, q: one('Dua') }], lost: [], cutOff: false, more: 0, fromZero: false });
+  assert.deepEqual(answer, { ok: true, questions: [{ number: 1, q: one('Satu') }, { number: 2, q: one('Dua') }], lost: [], cutOff: false, more: 0 });
 });
 test('a code block, text around it, a bare list, one question, and several blocks', () => {
   const both = list(one('Satu'), one('Dua'));
@@ -176,7 +176,8 @@ test('the correct answer as a number, a letter, or its text, when that means onl
   assert.equal(at('2', ['2', '4']), 0, 'the second one, or the first with the text 2');
   assert.equal(at('2', ['1', '2']), 2);
   assert.equal(at(9), 9, 'the check says that it does not exist');
-  assert.deepEqual([0, 1].map((correct) => read(list(one('Satu', { correct }))).fromZero), [true, false]);
+  const marks = [0, '0', 1].map((correct) => read(list(one('Satu', { correct }), one('Dua'))).questions.map((found) => found.fromZero));
+  assert.deepEqual(marks, [[true, true], [true, true], [undefined, undefined]], 'one 0 marks the whole answer');
 });
 test('true or false', () => {
   assert.deepEqual(first({ type: 'true_false', text: 'x', correct: false }), { type: 'true_false', text: 'x', options: ['Benar', 'Salah'], correct: 2, explanation: '' });
