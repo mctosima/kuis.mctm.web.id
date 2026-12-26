@@ -8,7 +8,7 @@ import { later } from '../editor/parts';
 import { Area, Note, QuestionForm } from '../editor/QuestionForm';
 import { changeType, check, type Question, removeOption } from '../editor/questions.ts';
 import { HostButton } from '../HostButton';
-import { asLevels, parseNumber, type TypedLevel } from './settings.ts';
+import { asLevels, parseNumber, type TypedLevel } from './values.ts';
 
 const t = words.settings;
 const field = 'min-h-12 rounded-xl border-2 border-mute/70 bg-surface px-3 text-lg aria-invalid:border-bad';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Definition, SettingProblem } from '../../types.ts';
-import { change, current, describe, explain, isAbout, layout, notUsed, parseNumber, same, valueOf, without } from './settings.ts';
+import { change, current, describe, explain, isAbout, layout, notUsed, parseNumber, same, valueOf, without } from './values.ts';
 
 const here = new URL('.', import.meta.url);
 const file = JSON.parse(readFileSync(new URL('../../../../server/internal/settings/defaults.json', here), 'utf8')) as { groups: { key: string; label: string }[]; settings: Definition[] };
