@@ -99,6 +99,7 @@ type Game struct {
 
 	host         Conn
 	hostLastSeen time.Time
+	claim        int64 // rises each time a teacher's window is accepted
 
 	rec     Recorder // nil keeps the game in memory only
 	id      int64    // the recorder's id

@@ -3,7 +3,7 @@
 //   PW=<folder playwright-core> node main-rumus.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: KaTeX dan Shiki dimuat sejak ruang tunggu dan hanya bila dipakai, harga dalam dolar tetap teks, rumus rusak tampil apa adanya, tidak ada yang
 // lebih lebar dari layar, rumus panjang bisa digeser dan tetap bisa dipilih, kontras warna kode, berkas yang gagal dimuat atau terlambat, pratinjau dan
-// peringatan di editor, nomor persamaan yang tidak menimpa rumusnya, tanda baca yang panjang, rumus yang pas lagi saat judul mengecil, dan jawaban benar tidak terkirim sebelum dibuka.
+// peringatan di editor, nomor persamaan yang tidak menimpa rumusnya, tanda baca yang panjang, rumus yang pas lagi saat judul mengecil, soal pemanasan di halaman pengaturan, dan jawaban benar tidak terkirim sebelum dibuka.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -266,6 +266,43 @@ try {
     await check(p, 2, 'HP, hasil'); await check(host, 3, 'layar, hasil');
     await shot(p, 'nomor-hp-hasil', { fullPage: true }); await shot(host, 'nomor-layar-hasil');
     await main('Lihat hasil akhir'); await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click(); await host.getByRole('heading', { name: 'Kuis saya' }).waitFor();
+    await p.context().close(); await host.close();
+  }
+
+  // Soal pemanasan yang ditulis di halaman pengaturan, di HP. Hanya soal itu yang memakai rumus.
+  {
+    const quiz = await newQuiz('Pemanasan berumus', [q('Satu?', ['Ya', 'Tidak'], 1)]);
+    const c = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'id-ID', storageState: await hostCtx.storageState() });
+    const s = await c.newPage(); watch(s, 'pengaturan');
+    await s.goto(`${base}/host?atur=${quiz}`); await s.getByRole('button', { name: 'Lanjutan' }).click();
+    const row = s.locator('[data-setting="warmup.question"]');
+    await row.waitFor(); await sleep(500);
+    ok(s.lazy.length === 0, `the settings load neither without math: ${s.lazy}`);
+    await row.getByRole('button', { name: /^Ubah soal/ }).click();
+    await s.locator('#q-text').fill(`Berapa $\\frac{1}{2} + \\frac{1}{2}$, ${LONG}?`);
+    await s.locator('#q-option-1').fill('$\\frac{1$');
+    await row.getByText('Rumus ini tidak bisa ditampilkan: $\\frac{1$').waitFor(); ok(true, 'the warm-up form explains a broken formula');
+    await s.locator('#q-option-1').fill('$1$');
+    await row.locator('p .katex').first().waitFor(); ok(true, 'the settings show the formula of the warm-up question');
+    await row.getByText('Cara menulis rumus dan kode').click(); await row.locator('details .katex').first().waitFor(); await sleep(300);
+    const found = await tooWide(s);
+    ok(found.length === 0, `and everything fits (pengaturan) ${found.join('; ')}`);
+    await row.evaluate((e) => { e.scrollIntoView(); scrollBy(0, -90); }); await shot(s, 'pengaturan-pemanasan');
+    for (let i = 0; !JSON.stringify((await send('GET', `/api/quizzes/${quiz}/settings`)).values).includes('"$1$"'); i++) { if (i > 40) throw new Error('the warm-up question is not saved'); await sleep(300); }
+    await c.close();
+    const { host, code, main } = await open(quiz);
+    const p = await phone(code, 'Ani'); await sleep(1000);
+    ok(p.lazy.some((f) => f.startsWith('katex-')), 'math that only the warm-up has is loaded in the waiting room');
+    await main('Mulai'); await p.locator('h1 .katex').first().waitFor(); await host.locator('h1 .katex').first().waitFor(); await sleep(300);
+    ok((await tooWide(p)).length === 0 && (await tooWide(host)).length === 0, 'the warm-up with a formula fits');
+    // Guru juga bisa mengajar dari HP.
+    await host.setViewportSize({ width: 360, height: 740 }); await sleep(400);
+    const small = await tooWide(host); ok(small.length === 0, `also on the teacher's phone ${small.join('; ')}`);
+    await shot(p, 'pemanasan-hp'); await shot(host, 'pemanasan-guru-hp', { fullPage: true });
+    await host.setViewportSize({ width: 1280, height: 800 });
+    await host.getByRole('button', { name: 'Lewati pemanasan' }).click(); await p.getByText('Satu?').waitFor(); await answer(p, 0);
+    await main('Tampilkan hasil'); await main('Lihat hasil akhir'); await p.getByText('Kuis selesai').waitFor();
+    await host.getByRole('button', { name: 'Kembali ke Kuis saya' }).click(); await host.getByRole('heading', { name: 'Kuis saya' }).waitFor();
     await p.context().close(); await host.close();
   }
 

@@ -18,6 +18,7 @@ import (
 
 	"kuis/internal/game"
 	"kuis/internal/library"
+	"kuis/internal/settings"
 )
 
 // free reports whether nothing is held anymore.
@@ -142,7 +143,7 @@ func reserveAll(t *testing.T, s *server, host, n int64) (release func()) {
 	return func() { keep(0) }
 }
 
-// Every request that handles a whole quiz needs a slot, and no other does.
+// Every request that handles a whole quiz needs a slot, and so does a save of the settings.
 func TestWhichRequestsNeedASlot(t *testing.T) {
 	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", quizzes: library.NewMemory(), port: "0"}
 	id, err := s.quizzes.AddQuiz(t.Context(), 0, game.Quiz{Title: "Uji"})
@@ -158,7 +159,8 @@ func TestWhichRequestsNeedASlot(t *testing.T) {
 	}{
 		{"GET", "/api/quizzes", "", 503}, {"POST", "/api/quizzes", `{"title":"x","from":0}`, 503}, {"GET", one, "", 503},
 		{"GET", one + "/questions", "", 503}, {"PUT", one + "/questions", `{"questions":[]}`, 503}, {"POST", "/api/games", "{}", 503},
-		{"GET", "/api/me", "", 200}, {"PATCH", one, `{"title":"Baru"}`, 200}, {"DELETE", one, "", 200},
+		{"GET", one + "/settings", "", 503}, {"PUT", one + "/settings", `{"values":{}}`, 503},
+		{"GET", "/api/me", "", 200}, {"POST", "/api/games/check", "{}", 200}, {"PATCH", one, `{"title":"Baru"}`, 200}, {"DELETE", one, "", 200},
 	} {
 		limit := ample
 		if c.want == 503 {
@@ -314,5 +316,51 @@ func TestWhenTheBrowserLeavesWhileWaiting(t *testing.T) {
 		if !s.memory.free() {
 			t.Errorf("%s: something is still held", name)
 		}
+	}
+}
+
+// The settings page saves by itself, so its last change must not get lost, and a save
+// that is cut off must be tried again instead of being called wrong.
+func TestSettingsAreSavedWhenTheBrowserLeaves(t *testing.T) {
+	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", quizzes: library.NewMemory(), port: "0"}
+	id, err := s.quizzes.AddQuiz(t.Context(), 0, game.Quiz{Title: "Uji"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	revision, err := settings.Revision(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes := s.routes(t.TempDir())
+	save := func(ctx context.Context, body io.Reader) *httptest.ResponseRecorder {
+		r := httptest.NewRequestWithContext(ctx, "PUT", fmt.Sprintf("http://localhost/api/quizzes/%d/settings", id), body)
+		r.RemoteAddr = "127.0.0.1:1"
+		w := httptest.NewRecorder()
+		routes.ServeHTTP(w, r)
+		return w
+	}
+	body := fmt.Sprintf(`{"revision":%q,"values":{"time_limit":60}}`, revision)
+	if w := save(t.Context(), io.MultiReader(strings.NewReader(body[:9]), iotest.ErrReader(io.ErrUnexpectedEOF))); w.Code != 503 {
+		t.Errorf("cut off: %d %s", w.Code, w.Body)
+	}
+
+	release := fillSlots(t, s)
+	ctx, leave := context.WithCancel(t.Context())
+	done := make(chan *httptest.ResponseRecorder)
+	go func() { done <- save(ctx, strings.NewReader(body)) }()
+	for end := time.Now().Add(ample); !s.memory.held(); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("never arrived")
+		}
+	}
+	time.Sleep(brief) // the body has arrived, and it waits for a slot
+	leave()
+	time.Sleep(brief)
+	release()
+	if w := <-done; w.Code != 200 {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+	if q, err := s.quizzes.Quiz(t.Context(), 0, id); err != nil || string(q.Settings["time_limit"]) != "60" {
+		t.Errorf("stored %s, %v", q.Settings, err)
 	}
 }

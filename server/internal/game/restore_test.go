@@ -161,6 +161,47 @@ func TestRestartChangesNoScore(t *testing.T) {
 	}
 }
 
+// The teacher's windows compare these numbers to know which one has the game.
+func TestClaimRisesWithEveryWindow(t *testing.T) {
+	tb, _ := playRecorded(t, `{}`, "Ani")
+	last := tb.host.last.Host.Claim
+	rises := func(when string) {
+		t.Helper()
+		if got := tb.host.last.Host.Claim; got <= last {
+			t.Errorf("%s: claim %d after %d", when, got, last)
+		}
+		last = tb.host.last.Host.Claim
+	}
+	open := func() {
+		t.Helper()
+		tb.host = &fakeConn{}
+		var err error
+		if tb.hostSes, err = tb.hub.Host(Message{Code: tb.code, Token: tb.token}, tb.host); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open()
+	rises("a second window in the same millisecond")
+	tb.clock = tb.clock.Add(-time.Hour)
+	open()
+	rises("after the clock was set back")
+	tb.clock = tb.clock.Add(time.Hour)
+	tb.press("start")
+	if got := tb.host.last.Host.Claim; got != last {
+		t.Errorf("a new phase changed the claim from %d to %d", last, got)
+	}
+	tb.restart()
+	rises("after a restart")
+	for _, raw := range tb.conns["Ani"].all {
+		if strings.Contains(raw, `"claim"`) {
+			t.Errorf("a player got the claim: %s", raw)
+		}
+	}
+	if !strings.Contains(tb.host.all[0], `"claim":`) {
+		t.Error("the teacher's first state has no claim")
+	}
+}
+
 func TestSecondRestartWhilePaused(t *testing.T) {
 	tb, rec := playRecorded(t, `{`+noWarmup+`}`, "Ani", "Budi", "Cici")
 	tb.press("start")
@@ -324,6 +365,28 @@ func TestDamagedGamesAreLeftOut(t *testing.T) {
 	tb.phase(paused)
 	if tb.hub.games[tb.code].id != 7 || len(tb.host.last.Host.Players) != 1 {
 		t.Error("the wrong game was opened")
+	}
+}
+
+// The rules of a running game were fixed when it was opened, so limits that came with a later release do not count.
+func TestGameWithOldSettingsIsReopened(t *testing.T) {
+	tb, rec := playRecorded(t, `{}`, "Ani")
+	load := func() SavedGame {
+		s, _ := rec.LoadGames(t.Context(), tb.clock)
+		return s[0]
+	}
+	long := strings.Repeat("x", 3000)
+	for name, value := range map[string]string{
+		"confidence.levels": `[{"label":"` + long[:60] + `","correct":400,"wrong":0},{"label":"Yakin","correct":700,"wrong":-200},{"label":"yakin","correct":1000,"wrong":-800}]`,
+		"warmup.question":   `{"type":"true_false","text":"` + long + `","options":["Benar","Salah"],"correct":1,"explanation":""}`,
+	} {
+		s := load()
+		s.Settings[name] = json.RawMessage(value)
+		if g, err := restoreGame(s, tb.clock, tb.hub.limits); err != nil {
+			t.Errorf("%s: not reopened: %v", name, err)
+		} else if name == "confidence.levels" && g.rules.ConfidenceLevels[0].Label != long[:60] {
+			t.Errorf("the levels became %+v", g.rules.ConfidenceLevels)
+		}
 	}
 }
 

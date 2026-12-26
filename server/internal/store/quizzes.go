@@ -160,6 +160,39 @@ func (s *Store) SaveQuestions(ctx context.Context, host, id int64, revision stri
 	return now, nil
 }
 
+// SaveSettings locks the quiz first, like SaveQuestions. The lock and the settings are in the same row, so whoever
+// waited for the lock reads the new ones.
+func (s *Store) SaveSettings(ctx context.Context, host, id int64, revision string, sent settings.Values) (saved library.SavedSettings, err error) {
+	ctx, cancel := patient(ctx)
+	defer cancel()
+	err = pgx.BeginFunc(ctx, s.desk, func(tx pgx.Tx) error {
+		var raw []byte
+		if err := tx.QueryRow(ctx, `select settings from kuis.quizzes where id = $2 and `+owned+` for update`, host, id).Scan(&raw); err != nil {
+			return err
+		}
+		var stored settings.Values
+		if err := json.Unmarshal(raw, &stored); err != nil {
+			return err
+		}
+		if saved, err = library.ChangeSettings(stored, revision, sent); err != nil {
+			return err
+		}
+		next, err := object(saved.Values)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `update kuis.quizzes set settings = $2, updated_at = now() where id = $1`, id, next)
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return library.SavedSettings{}, library.ErrNotFound
+	}
+	if err != nil {
+		return library.SavedSettings{}, err
+	}
+	return saved, nil
+}
+
 // DeleteQuiz leaves the games that were played with it; they have their own copy.
 func (s *Store) DeleteQuiz(ctx context.Context, host, id int64) error {
 	return s.changeQuiz(ctx, `delete from kuis.quizzes where id = $2 and `+owned, host, id)

@@ -92,6 +92,21 @@ func (m *Memory) SaveQuestions(_ context.Context, host, id int64, revision strin
 	return sent, nil
 }
 
+func (m *Memory) SaveSettings(_ context.Context, host, id int64, revision string, sent settings.Values) (SavedSettings, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i, err := m.find(host, id)
+	if err != nil {
+		return SavedSettings{}, err
+	}
+	saved, err := ChangeSettings(m.hosts[host][i].Settings, revision, sent)
+	if err != nil {
+		return SavedSettings{}, err
+	}
+	m.hosts[host][i].Settings = saved.Values
+	return saved, nil
+}
+
 func (m *Memory) DeleteQuiz(_ context.Context, host, id int64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

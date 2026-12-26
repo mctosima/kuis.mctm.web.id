@@ -4,6 +4,7 @@ import { hasMath, parse } from '../../rich/parse.ts';
 import { cn, Letter } from '../../shared';
 import { id as words } from '../../strings';
 import { HostButton } from '../HostButton';
+import { later } from './parts';
 import { MathNote, RichHelp } from './RichHelp';
 import { explain, isDraft, type Issue, length, offered, type Question, type Rules } from './questions.ts';
 
@@ -23,7 +24,7 @@ const field = 'block w-full resize-none rounded-xl field-sizing-content placehol
 const grows = CSS.supports('field-sizing', 'content');
 
 /** As high as its text, also in browsers that cannot do that by themselves. */
-function Area(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Area(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fit = () => {
     const area = ref.current!;
@@ -80,16 +81,18 @@ interface Props {
   /** The option that was marked correct has been removed. */
   lostCorrect: boolean;
   /** Opens the phone preview, where it does not stand beside the question. */
-  preview: ReactNode;
+  preview?: ReactNode;
   onChange: (next: Question) => void;
   onType: (type: string) => void;
   onRemoveOption: (index: number) => void;
   onRemoveSetting: (name: string) => void;
   onMove: (to: number) => void;
   onDelete: () => void;
+  /** A question that is not in a list, so it cannot be moved or deleted. */
+  alone?: boolean;
 }
 
-export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, preview, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete }: Props) {
+export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, preview, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete, alone }: Props) {
   const { limits, types } = rules;
   const issues = problems.filter((i) => !quiet || !isDraft(i));
   const find = (codes: string[], option?: number) => issues.find((i) => codes.includes(i.code) && i.option === option);
@@ -106,7 +109,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
 
   const add = () => {
     onChange({ ...q, options: [...q.options, ''] });
-    setTimeout(() => document.getElementById(`q-option-${q.options.length + 1}`)?.focus());
+    later(`q-option-${q.options.length + 1}`);
   };
 
   const input = (i: number, option: string, issue: ReturnType<typeof find>) => (
@@ -149,7 +152,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-1', alone && 'hidden')}>
         <h2 id="q-title" tabIndex={-1} className="text-lg font-semibold tabular-nums">
           {words.questionOf(index + 1, total)}
         </h2>

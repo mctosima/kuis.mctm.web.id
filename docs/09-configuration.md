@@ -7,6 +7,9 @@ or the UI. The numbers in the other documents are defaults, and this file is the
 
 - All defaults live in one versioned file, `defaults.json`, embedded in the Go server. The API serves the schema (type, range, default,
   Indonesian label, help text), and the UI builds its settings screens from it. The front end holds no copy of the defaults.
+- **A new setting of an existing type needs no change in `web/`:** only `defaults.json` and `Rules`. The types are `bool`, `int`, `enum`, `text`, `levels`, and
+  `question`. The [fields of an entry](#fields-of-an-entry) are below.
+- Built so far: 1, 4, and 5 of the next list, although 5 has no screen yet. The host's own defaults and presets come with K-017.
 - Values are resolved in this order; later ones win:
   1. Khuizzz defaults
   2. The host's own defaults
@@ -16,6 +19,21 @@ or the UI. The numbers in the other documents are defaults, and this file is the
   6. Changes made just before starting a game
 - The server validates and stores the final values with the game, so later edits never change a running game or an old report.
 - **Warn, do not block.** If a legal choice weakens the quiz, explain why and let the host continue.
+
+### Fields of an entry
+
+| Field | Meaning |
+|---|---|
+| `group`, `common` | The heading it is under. `common` puts it at the top instead of under "Lanjutan" |
+| `label`, `help`, `unit` | What the host reads. The unit follows a number |
+| `min`, `max` | Range of a number or of the points of a level. For a text, `max` is the number of characters |
+| `min_items`, `max_items`, `max_label` | How many confidence levels there can be, and how long a name |
+| `values` | The choices of an `enum`, each with a label |
+| `null_label`, `start` | The name of "no value", such as "Tanpa batas", and the first number to offer when that is the default |
+| `needs` | The setting, and its values, without which this one does nothing. The screen then says so instead of showing the control |
+| `not_above` | Another number that this one may not be above |
+| `warn` | A value that is allowed but can weaken the quiz, and the text that explains it |
+| `per_question` | Marked **Q** below |
 
 ## Feature switches
 
@@ -35,7 +53,7 @@ Hosts teach in many settings, so nobody should have to use a feature that does n
 | Key | Values | Default |
 |---|---|---|
 | `confidence.enabled` **Q** | on, off | on |
-| `confidence.levels` | 2 to 4 levels, each with label, points if correct, points if wrong (−5000 to 5000) | Ragu 400/0, Cukup yakin 700/−200, Yakin 1000/−800 |
+| `confidence.levels` | 2 to 4 levels, each with its own label of up to 24 characters, points if correct, points if wrong (−5000 to 5000) | Ragu 400/0, Cukup yakin 700/−200, Yakin 1000/−800 |
 | `confidence.on_timeout` | lowest level, discard answer | lowest level |
 | `points.correct`, `points.wrong` **Q** | −5000 to 5000; used when confidence is off | 1000, 0 |
 | `points.multiplier` **Q** | 0 (unscored), 1, 2, 3 | 1 |
@@ -160,7 +178,9 @@ A preset only fills in settings; everything stays editable. Hosts can save their
 
 ## Settings screen
 
-- Show presets and the few common settings first: confidence, revote scoring, time limit, student ID, leaderboard.
+How it looks and works is in [02-screens.md](02-screens.md#quiz-settings).
+
+- Show presets (K-017) and the few common settings first: confidence, revote scoring, time limit, student ID (K-025), leaderboard.
 - Put the rest under "Lanjutan", grouped as above, with a search box and a "Kembalikan ke bawaan" button.
 - Mark settings that differ from the default, and show a one-line summary before the game starts.
 
@@ -169,7 +189,7 @@ A preset only fills in settings; everything stays editable. Hosts can save their
 These protect the server or the players, so only the server configuration (Martin) can change them:
 
 - 100 questions per quiz, and 2000 characters for a question, 300 for an option, and 2000 for an explanation. They are in
-  `server/internal/library`, and the server sends them to the editor.
+  `server/internal/library` and `server/internal/settings`, and the server sends them to the editor. They also count for the warm-up question.
 - The 120-player total, 200 quizzes per host, the R2 cap, upload sizes, rate limits, and session length.
 - How many whole quizzes are handled at once (3), and how many bytes of quizzes may be on their way at once (about 21 MB, a quarter of it for one host):
   [memory](06-technical.md#memory). They are in `server/bounded.go`.

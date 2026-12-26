@@ -79,6 +79,7 @@ type RecapEntry struct {
 }
 
 type HostView struct {
+	Claim          int64        `json:"claim"` // the window with the highest number has the game
 	Locked         bool         `json:"locked"`
 	Players        []SeatView   `json:"players"`
 	Answered       int          `json:"answered"`
@@ -247,7 +248,7 @@ func (g *Game) recap(p *player) []RecapEntry {
 func (g *Game) hostState(now time.Time) State {
 	s := g.baseState(nil, now)
 	h := &HostView{
-		Locked: g.locked, Players: []SeatView{}, CanDiscuss: g.phase == closed && g.canDiscuss(),
+		Claim: g.claim, Locked: g.locked, Players: []SeatView{}, CanDiscuss: g.phase == closed && g.canDiscuss(),
 		SuggestDiscuss: g.phase == closed && g.suggestDiscuss(), AddTimeStep: g.rules.AddTimeStep,
 		AutoAdvance: g.rules.AutoAdvance != nil, Last: g.at == len(g.items)-1,
 	}

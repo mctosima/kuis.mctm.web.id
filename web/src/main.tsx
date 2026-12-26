@@ -8,8 +8,8 @@ const HostApp = lazy(() => import('./host/HostApp'));
 const Privacy = lazy(() => import('./Privacy'));
 const isPrivacy = location.pathname === '/privasi';
 const isHost = ['/host', '/masuk'].includes(location.pathname);
-/** The question editor is for one person at a desk or on a phone, not for the class, so it keeps the normal text size. */
-const isEditor = isHost && new URLSearchParams(location.search).has('edit');
+/** The question editor and the quiz settings are for one person at a desk or on a phone, not for the class, so they keep the normal text size. */
+const isEditor = isHost && ['edit', 'atur'].some((name) => new URLSearchParams(location.search).has(name));
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const applyTheme = () => document.documentElement.classList.toggle('dark', dark.matches);

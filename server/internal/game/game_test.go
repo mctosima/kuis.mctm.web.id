@@ -458,3 +458,19 @@ func TestQuestionOverride(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestRunningUntilFinished(t *testing.T) {
+	tb := play(t, `{}`, "Ani")
+	want := func(when string, running bool) {
+		t.Helper()
+		if tb.hub.Running(tb.code, tb.token) != running || tb.hub.Running(tb.code, "bad") || tb.host.closed != "" {
+			t.Errorf("%s: want running %v, only with the token, and the teacher still attached", when, running)
+		}
+	}
+	want("open", true)
+	tb.press("start")
+	want("started", true)
+	tb.press("end")
+	tb.phase(finished)
+	want("finished", false)
+}
