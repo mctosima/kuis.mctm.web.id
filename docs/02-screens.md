@@ -138,6 +138,9 @@ At `/host?atur=12`, for the owner of the quiz. It is linked from the start page 
 - **"Atur" beside an own preset** holds the rest: "Pakai untuk kuis baru", "Ganti isinya", "Ganti nama", and "Hapus". Replacing and deleting ask first.
 - **While the page has values that cannot be used,** saving or replacing a preset says to fix those first, and leads to them.
 - **Errors stand beside what they are about,** and nothing typed is lost, also when the dialog is closed. Saving again after a lost answer makes no second preset.
+- **A change goes on after the dialog is closed.** When it fails, the page says so below that line, and so does the dialog. No other change starts until there is an answer.
+- **"Ganti isinya" is also offered for the active preset** when the quiz has the host's own words, such as a discussion prompt, and the preset does not have the same ones.
+- **Escape while typing a new name** cancels only that.
 - When the presets cannot be loaded, the line at the top says so and the settings still work.
 
 ## Visual rules

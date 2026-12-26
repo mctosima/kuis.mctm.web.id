@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Definition, SettingProblem } from '../../types.ts';
-import { applyPreset, change, current, describe, explain, isAbout, isActive, layout, notUsed, parseNumber, same, valueOf, without } from './values.ts';
+import { applyPreset, change, current, describe, explain, isAbout, isActive, isStored, layout, notUsed, parseNumber, same, valueOf, without } from './values.ts';
 
 const here = new URL('.', import.meta.url);
 const file = JSON.parse(readFileSync(new URL('../../../../server/internal/settings/defaults.json', here), 'utf8')) as { groups: { key: string; label: string }[]; settings: Definition[]; presets: { key: string; values: Record<string, unknown> }[] };
@@ -82,6 +82,38 @@ test('a preset is active when applying it changes nothing', () => {
   assert.equal(isActive({ 'discussion.prompt': 'Ayo' }, file.settings, preset), false, 'its own words count');
   const levels = [{ label: 'a', correct: 1, wrong: 0 }, { label: 'b', correct: 2, wrong: 0 }], turned = levels.map(({ label, correct, wrong }) => ({ wrong, label, correct }));
   assert.equal(isActive({ 'confidence.levels': turned }, file.settings, { 'confidence.levels': levels }), true, 'in any order of fields');
+});
+
+test('a preset holds the same values only with the same words of the host', () => {
+  const warmup = { type: 'true_false', text: 'Siap?', options: ['Ya', 'Tidak'], correct: 1, explanation: '' };
+  const stored = (values: Record<string, unknown>, preset: Record<string, unknown>) => isStored(values, file.settings, preset);
+  for (const mine of [{ 'time_limit': 60, 'discussion.prompt': 'Ayo' }, { 'time_limit': 60, 'warmup.question': warmup }]) {
+    assert.equal(isActive(mine, file.settings, { time_limit: 60 }), true);
+    assert.equal(stored(mine, { time_limit: 60 }), false, 'active, but it can still be given these words');
+    assert.equal(stored(mine, { ...mine }), true);
+  }
+  assert.equal(stored({ time_limit: 60 }, { 'time_limit': 60, 'discussion.prompt': 'Ayo' }), false);
+});
+
+test('texts are compared as the server stores them, and stay as they were typed', () => {
+  const prompt = (text: string) => ({ 'discussion.prompt': text });
+  const equal = (a: Record<string, unknown>, b: Record<string, unknown>) => {
+    const both = [isActive(a, file.settings, b), isStored(a, file.settings, b)];
+    assert.equal(both[0], both[1]);
+    return both[0];
+  };
+  const typed = prompt(' Ayo\u00a0 bahas\u200b\ufeff ');
+  assert.equal(equal(typed, prompt('Ayo bahas')), true);
+  assert.equal(equal(prompt('Ayo bahas'), typed), true, 'on both sides');
+  assert.deepEqual(applyPreset(typed, file.settings, {}), typed, 'nothing is changed');
+  assert.equal(equal(prompt('Ayobahas'), prompt('Ayo bahas')), false);
+  assert.equal(equal(prompt('👩\u200d🏫'), prompt('👩🏫')), false, 'the joiner inside an emoji counts');
+  const levels = (label: string) => ({ 'confidence.levels': [{ label, correct: 1, wrong: 0 }, { label: 'b', correct: 2, wrong: 0 }] });
+  assert.equal(equal(levels(' Agak  ragu '), levels('Agak ragu')), true);
+  assert.equal(equal(levels('Agak ragu'), levels('Ragu')), false);
+  assert.equal(isStored(prompt(`${find('discussion.prompt').default} `), file.settings, {}), true, 'the default with a space is the default');
+  const question = (text: string) => ({ 'warmup.question': { type: 'true_false', text, options: ['Ya', 'Tidak'], correct: 1, explanation: '' } });
+  assert.equal(equal(question('`a  b`'), question('`a b`')), false, 'spaces in a question count');
 });
 
 test('numbers as people type them', () => {

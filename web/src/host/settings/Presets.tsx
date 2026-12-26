@@ -10,7 +10,7 @@ import { Note } from '../editor/QuestionForm';
 import { inTime } from '../editor/saving.ts';
 import { HostButton, HostLink } from '../HostButton';
 import { Confirm, Modal } from '../Modal';
-import { isActive, type Values } from './values.ts';
+import { isActive, isStored, type Values } from './values.ts';
 
 const t = words.settings.presets;
 const small = 'px-3! text-accent';
@@ -27,19 +27,12 @@ interface Props {
   onShow: () => void;
 }
 
-/** What is being typed, kept also while the dialog is closed. */
-interface Draft {
-  name: string;
-  forNew: boolean;
-}
-
 /** Which preset the quiz has now, and the button to choose another one. */
 export function PresetLine(props: Props) {
   const { settings, values } = props;
   const [list, setList] = useState<PresetList | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<Draft>({ name: '', forNew: false });
   /** An answer that was asked for before a change is too old. */
   const turn = useRef(0);
   const load = useCallback(async () => {
@@ -61,26 +54,27 @@ export function PresetLine(props: Props) {
     </HostButton>
   );
   return (
-    <div data-preset className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 rounded-2xl bg-tile px-4 py-1.5 md:px-5">
-      <p role="status" className="min-w-0 flex-1 basis-40 text-lg break-words">
-        {!list && failed ? t.failed : (
-          <>
-            {t.line} <strong className="font-bold">{!list ? t.loading : (active ?? t.mix)}</strong>
-          </>
-        )}
-      </p>
-      {list
-        ? button(t.choose, () => {
-            setOpen(true);
-            void load(); // perhaps changed in another window
-          })
-        : failed && button(words.host.retry, load)}
-      {open && list && (
+    <>
+      <div data-preset className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 rounded-2xl bg-tile px-4 py-1.5 md:px-5">
+        <p role="status" className="min-w-0 flex-1 basis-40 text-lg break-words">
+          {!list && failed ? t.failed : (
+            <>
+              {t.line} <strong className="font-bold">{!list ? t.loading : (active ?? t.mix)}</strong>
+            </>
+          )}
+        </p>
+        {list
+          ? button(t.choose, () => {
+              setOpen(true);
+              void load(); // perhaps changed in another window
+            })
+          : failed && button(words.host.retry, load)}
+      </div>
+      {list && (
         <PresetDialog
           {...props}
+          open={open}
           list={list}
-          draft={draft}
-          onDraft={setDraft}
           onList={(change) => {
             turn.current++;
             setList((now) => now && { ...now, own: change(now.own) });
@@ -96,14 +90,13 @@ export function PresetLine(props: Props) {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
 interface DialogProps extends Props {
+  open: boolean;
   list: PresetList;
-  draft: Draft;
-  onDraft: (draft: Draft) => void;
   onList: (change: (own: OwnPreset[]) => OwnPreset[]) => void;
   onReload: () => void;
   onClose: () => void;
@@ -114,27 +107,47 @@ interface Notice {
   at: number | 'own' | 'new';
   text: string;
   problem?: Problem['kind'];
+  /** The name of the preset, for when the dialog is closed. */
+  about?: string;
 }
 
-function PresetDialog({ settings, values, refused, address, onApply, onShow, list, draft, onDraft, onList, onReload, onClose }: DialogProps) {
+/** Also there while the dialog is closed: it keeps what was typed and the change that is on its way, and says on the page when that fails. */
+function PresetDialog({ settings, values, refused, address, onApply, onShow, open, list, onList, onReload, onClose }: DialogProps) {
+  /** The new preset that is being typed. */
+  const [draft, setDraft] = useState({ name: '', forNew: false });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<Notice['at'] | null>(null);
   /** The preset whose actions are shown. */
   const [managed, setManaged] = useState<number | null>(null);
-  /** Its new name, while that is being typed. */
-  const [name, setName] = useState<string | null>(null);
+  /** The new names that are being typed, by preset. */
+  const [names, setNames] = useState<Record<number, string>>({});
   /** The mark that is on its way, so the box answers at once. */
-  const [marking, setMarking] = useState<boolean | null>(null);
+  const [marking, setMarking] = useState<{ id: number; on: boolean } | null>(null);
   const [asking, setAsking] = useState<{ what: 'replace' | 'delete'; preset: OwnPreset } | null>(null);
   const blocked = refused.length > 0;
+  useEffect(() => {
+    // It failed while the dialog was closed: the message can be far down.
+    if (open && notice?.problem) document.getElementById(`preset-note-${notice.at}`)?.scrollIntoView({ block: 'center' });
+  }, [open]); // only on opening
 
+  /** What was said has been seen, unless the answer is still to come. */
+  const leave = () => {
+    if (busy === null) setNotice(null);
+    if (managed !== null && names[managed] === undefined) setManaged(null);
+  };
+  const close = () => {
+    leave();
+    onClose();
+  };
+  const setName = (id: number, name: string | null) =>
+    setNames(({ [id]: _, ...others }) => (name === null ? others : { ...others, [id]: name }));
   const explain = ({ kind, problems }: Problem) => {
     if (kind === 'preset_limit') return t.full(list.own_max);
     const labels = [...new Set((problems ?? []).map((p) => settings.find((def) => def.key === p.setting)?.label ?? p.setting))];
     return kind === 'preset_invalid' && labels.length ? t.invalid(labels) : (t.problems[kind] ?? offlineText);
   };
-  /** One change at a time. done: what to say when it worked. */
-  const run = async (at: Notice['at'], work: () => Promise<Notice>) => {
+  /** One change at a time. work: gives what to say when it worked. */
+  const run = async (at: Notice['at'], about: string, work: () => Promise<Notice>) => {
     if (busy !== null) return;
     setBusy(at);
     setNotice(null);
@@ -143,7 +156,7 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, lis
     } catch (p) {
       const problem = p as Problem;
       const gone = problem.kind === 'preset_not_found';
-      setNotice({ at: gone ? 'own' : at, text: explain(problem), problem: problem.kind });
+      setNotice({ at: gone ? 'own' : at, text: explain(problem), problem: problem.kind, about });
       if (gone) {
         onList((own) => own.filter((one) => one.id !== at));
         later('own-presets');
@@ -158,14 +171,14 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, lis
       return others.includes(preset) ? others : [...others, preset];
     });
   const change = (preset: OwnPreset, method: 'PUT' | 'PATCH', body: object, say: (now: OwnPreset) => string, then?: () => void) =>
-    run(preset.id, async () => {
+    run(preset.id, preset.name, async () => {
       const now = await inTime<OwnPreset>(`/api/presets/${preset.id}`, method, body);
       put(now);
       then?.();
       return { at: preset.id, text: say(now) };
     });
   const remove = (preset: OwnPreset) =>
-    run(preset.id, async () => {
+    run(preset.id, preset.name, async () => {
       await inTime(`/api/presets/${preset.id}`, 'DELETE');
       onList((own) => own.filter((one) => one.id !== preset.id));
       later('own-presets'); // its button is gone
@@ -174,43 +187,44 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, lis
   const add = (event: FormEvent) => {
     event.preventDefault();
     if (blocked) return; // Enter works without the button
-    void run('new', async () => {
+    void run('new', draft.name.trim(), async () => {
       const made = await inTime<OwnPreset>('/api/presets', 'POST', { name: draft.name, values, for_new: draft.forNew });
       put(made);
-      onDraft({ name: '', forNew: false });
+      setDraft((now) => (now.name === draft.name ? { name: '', forNew: false } : now)); // perhaps already typing the next one
       return { at: 'new', text: t.saved(made.name) };
     });
   };
   const manage = (id: number | null) => {
     setManaged(id);
-    setName(null);
     setNotice(null);
   };
 
+  const failure = ({ problem }: Notice, text: string) => (
+    <>
+      <Note blocked>{text}</Note>
+      {['login_required', 'not_host'].includes(problem ?? '') && (
+        <HostLink href={address} target="_blank" className={cn(small, 'ml-4')}>
+          {t.login}
+        </HostLink>
+      )}
+    </>
+  );
   const said = (at: Notice['at']) => (
     <div id={`preset-note-${at}`} role="status" className={cn(notice?.at === at && 'mt-1.5')}>
       {notice?.at === at &&
-        (notice.problem ? (
-          <>
-            <Note blocked>{notice.text}</Note>
-            {['login_required', 'not_host'].includes(notice.problem) && (
-              <HostLink href={address} target="_blank" className={cn(small, 'ml-4')}>
-                {t.login}
-              </HostLink>
-            )}
-          </>
-        ) : (
+        (notice.problem ? failure(notice, notice.text) : (
           <p className="flex items-start gap-2 font-medium text-pretty">
             <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
             <span className="min-w-0 break-words">{notice.text}</span>
           </p>
         ))}
+      {busy === at && typeof at === 'number' && names[at] === undefined && <p className="mt-1.5 font-medium text-mute">{t.saving}</p>}
     </div>
   );
   const fixFirst = (
     <div>
       <Note blocked>{t.fixFirst(refused.length)}</Note>
-      <HostButton onClick={() => (onClose(), onShow())} className={cn(small, 'ml-4')}>
+      <HostButton onClick={() => (close(), onShow())} className={cn(small, 'ml-4')}>
         {t.show}
       </HostButton>
     </div>
@@ -223,20 +237,26 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, lis
         <Check aria-hidden className="size-5" /> {t.active}
       </p>
     ) : (
-      <HostButton aria-label={t.applyLabel(label)} onClick={() => onApply(preset, label)} className="ml-auto shrink-0 border-2 border-accent text-accent">
+      <HostButton aria-label={t.applyLabel(label)} onClick={() => (leave(), onApply(preset, label))} className="ml-auto shrink-0 border-2 border-accent text-accent">
         {t.apply}
       </HostButton>
     );
 
   const manager = (preset: OwnPreset) => {
-    if (name !== null) {
+    const name = names[preset.id];
+    if (name !== undefined) {
       const id = `preset-name-${preset.id}`;
+      const cancel = () => {
+        setName(preset.id, null);
+        setNotice(null);
+        later(`preset-manage-${preset.id}`);
+      };
       return (
         <form
           onSubmit={(event) => {
             event.preventDefault();
             void change(preset, 'PATCH', { name }, (now) => t.renamed(now.name), () => {
-              setName(null);
+              setName(preset.id, null);
               later(`preset-manage-${preset.id}`);
             });
           }}
@@ -248,22 +268,19 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, lis
             <input
               id={id} value={name} maxLength={list.name_max} autoComplete="off" autoFocus aria-required aria-invalid={badName(preset.id)} aria-describedby={`preset-note-${preset.id}`}
               onFocus={(event) => event.target.select()}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => setName(preset.id, event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+                event.preventDefault(); // only this field, not the whole dialog
+                cancel();
+              }}
               className={cn(field, 'min-w-0 flex-1 basis-48')}
             />
             <div className="flex">
               <HostButton type="submit" aria-disabled={busy !== null} className="text-accent">
                 {busy === preset.id ? t.saving : t.saveName}
               </HostButton>
-              <HostButton
-                onClick={() => {
-                  setName(null);
-                  setNotice(null);
-                  later(`preset-manage-${preset.id}`);
-                }}
-              >
-                {words.host.cancel}
-              </HostButton>
+              <HostButton onClick={cancel}>{words.host.cancel}</HostButton>
             </div>
           </div>
         </form>
@@ -272,23 +289,23 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, lis
     return (
       <>
         <Tick
-          label={t.forNew} help={t.forNewHelp} id={`preset-new-${preset.id}`} checked={marking ?? preset.for_new}
+          label={t.forNew} help={t.forNewHelp} id={`preset-new-${preset.id}`} checked={marking?.id === preset.id ? marking.on : preset.for_new}
           onChange={(on) => {
             if (busy !== null) return;
-            setMarking(on);
+            setMarking({ id: preset.id, on });
             void change(preset, 'PATCH', { for_new: on }, (now) => (on ? t.marked(now.name) : t.unmarked)).then(() => setMarking(null));
           }}
         />
         <div className="-ml-3 flex flex-wrap">
-          {!blocked && !isActive(values, settings, preset.values) && (
-            <HostButton onClick={() => setAsking({ what: 'replace', preset })} className={small}>
+          {!blocked && !isStored(values, settings, preset.values) && (
+            <HostButton aria-disabled={busy !== null} onClick={() => busy === null && setAsking({ what: 'replace', preset })} className={small}>
               {t.replace}
             </HostButton>
           )}
-          <HostButton onClick={() => (setName(preset.name), setNotice(null))} className={small}>
+          <HostButton onClick={() => (setName(preset.id, preset.name), setNotice(null))} className={small}>
             {t.rename}
           </HostButton>
-          <HostButton onClick={() => setAsking({ what: 'delete', preset })} className="px-3! text-bad">
+          <HostButton aria-disabled={busy !== null} onClick={() => busy === null && setAsking({ what: 'delete', preset })} className="px-3! text-bad">
             {t.delete}
           </HostButton>
         </div>
@@ -298,98 +315,105 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, lis
   };
 
   return (
-    <Modal label={t.title} sheet onClose={onClose}>
-      <div className="sticky top-0 z-10 flex min-h-16 items-center justify-between gap-3 border-b border-line bg-tile px-5 md:px-7">
-        <h2 className="text-2xl font-bold">{t.title}</h2>
-        <HostButton aria-label={t.close} onClick={onClose} className="-mr-2.5 size-11 px-0!">
-          <X aria-hidden className="size-6" />
-        </HostButton>
+    <>
+      <div id="preset-failed" role="status" className={cn(!open && notice?.problem && 'mt-1.5 px-4 md:px-5')}>
+        {!open && notice?.problem && failure(notice, t.about(notice.about ?? '', notice.text))}
       </div>
-      <div className="px-5 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] md:px-7">
-        <p className="text-pretty text-mute">{t.intro}</p>
-
-        <Heading>{t.builtin}</Heading>
-        <ul className="divide-y divide-line">
-          {list.builtin.map((preset) => (
-            <li key={preset.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-              <div className="min-w-0 flex-1 basis-48">
-                <h4 className="text-lg font-semibold">{preset.label}</h4>
-                <p className="text-pretty text-mute">{preset.help}</p>
-              </div>
-              {use(preset.values, preset.label)}
-            </li>
-          ))}
-        </ul>
-
-        <Heading id="own-presets">{t.own}</Heading>
-        {said('own')}
-        {list.own.length === 0 && <p className="mt-1 text-pretty text-mute">{t.none}</p>}
-        <ul className="divide-y divide-line">
-          {list.own.map((preset) => (
-            <li key={preset.id} data-own={preset.name} className="py-3">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                <div className="min-w-0 flex-1 basis-48">
-                  <h4 className="text-lg font-semibold break-words">{preset.name}</h4>
-                  {preset.for_new && (
-                    <p className="flex items-center gap-1.5 text-mute">
-                      <FilePlus2 aria-hidden className="size-4 shrink-0" /> {t.isForNew}
-                    </p>
-                  )}
-                </div>
-                <div className="ml-auto flex items-center gap-1">
-                  <HostButton
-                    id={`preset-manage-${preset.id}`}
-                    aria-label={t.manageLabel(preset.name)}
-                    aria-expanded={managed === preset.id}
-                    aria-controls={`preset-actions-${preset.id}`}
-                    onClick={() => manage(managed === preset.id ? null : preset.id)}
-                    className={small}
-                  >
-                    {t.manage} <ChevronDown aria-hidden className={cn('size-5', managed === preset.id && 'rotate-180')} />
-                  </HostButton>
-                  {use(preset.values, preset.name)}
-                </div>
-              </div>
-              <div id={`preset-actions-${preset.id}`} hidden={managed !== preset.id} className="mt-2 rounded-xl bg-bar/50 px-3 py-2">
-                {managed === preset.id && manager(preset)}
-              </div>
-              {said(preset.id)}
-            </li>
-          ))}
-        </ul>
-
-        <Heading>{t.saveTitle}</Heading>
-        <form onSubmit={add} className="mt-1">
-          <label htmlFor="preset-name" className="block font-semibold">
-            {t.name}
-          </label>
-          <input
-            id="preset-name" value={draft.name} maxLength={list.name_max} placeholder={t.nameHint} autoComplete="off" aria-required aria-invalid={badName('new')} aria-describedby="preset-note-new"
-            onChange={(event) => onDraft({ ...draft, name: event.target.value })}
-            className={cn(field, 'mt-1.5')}
-          />
-          <Tick label={t.forNew} help={t.forNewHelp} id="preset-new" checked={draft.forNew} onChange={(forNew) => onDraft({ ...draft, forNew })} />
-          {blocked ? fixFirst : (
-            <HostButton primary type="submit" aria-disabled={busy !== null} className="mt-2">
-              {busy === 'new' ? t.saving : t.save}
+      {open && (
+        <Modal label={t.title} sheet onClose={close}>
+          <div className="sticky top-0 z-10 flex min-h-16 items-center justify-between gap-3 border-b border-line bg-tile px-5 md:px-7">
+            <h2 className="text-2xl font-bold">{t.title}</h2>
+            <HostButton aria-label={t.close} onClick={close} className="-mr-2.5 size-11 px-0!">
+              <X aria-hidden className="size-6" />
             </HostButton>
+          </div>
+          <div className="px-5 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] md:px-7">
+            <p className="text-pretty text-mute">{t.intro}</p>
+
+            <Heading>{t.builtin}</Heading>
+            <ul className="divide-y divide-line">
+              {list.builtin.map((preset) => (
+                <li key={preset.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+                  <div className="min-w-0 flex-1 basis-48">
+                    <h4 className="text-lg font-semibold">{preset.label}</h4>
+                    <p className="text-pretty text-mute">{preset.help}</p>
+                  </div>
+                  {use(preset.values, preset.label)}
+                </li>
+              ))}
+            </ul>
+
+            <Heading id="own-presets">{t.own}</Heading>
+            {said('own')}
+            {list.own.length === 0 && <p className="mt-1 text-pretty text-mute">{t.none}</p>}
+            <ul className="divide-y divide-line">
+              {list.own.map((preset) => (
+                <li key={preset.id} data-own={preset.name} className="py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                    <div className="min-w-0 flex-1 basis-48">
+                      <h4 className="text-lg font-semibold break-words">{preset.name}</h4>
+                      {preset.for_new && (
+                        <p className="flex items-center gap-1.5 text-mute">
+                          <FilePlus2 aria-hidden className="size-4 shrink-0" /> {t.isForNew}
+                        </p>
+                      )}
+                    </div>
+                    <div className="ml-auto flex items-center gap-1">
+                      <HostButton
+                        id={`preset-manage-${preset.id}`}
+                        aria-label={t.manageLabel(preset.name)}
+                        aria-expanded={managed === preset.id}
+                        aria-controls={`preset-actions-${preset.id}`}
+                        onClick={() => manage(managed === preset.id ? null : preset.id)}
+                        className={small}
+                      >
+                        {t.manage} <ChevronDown aria-hidden className={cn('size-5', managed === preset.id && 'rotate-180')} />
+                      </HostButton>
+                      {use(preset.values, preset.name)}
+                    </div>
+                  </div>
+                  <div id={`preset-actions-${preset.id}`} hidden={managed !== preset.id} className="mt-2 rounded-xl bg-bar/50 px-3 py-2">
+                    {managed === preset.id && manager(preset)}
+                  </div>
+                  {said(preset.id)}
+                </li>
+              ))}
+            </ul>
+
+            <Heading>{t.saveTitle}</Heading>
+            <form onSubmit={add} className="mt-1">
+              <label htmlFor="preset-name" className="block font-semibold">
+                {t.name}
+              </label>
+              <input
+                id="preset-name" value={draft.name} maxLength={list.name_max} placeholder={t.nameHint} autoComplete="off" aria-required aria-invalid={badName('new')} aria-describedby="preset-note-new"
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                className={cn(field, 'mt-1.5')}
+              />
+              <Tick label={t.forNew} help={t.forNewHelp} id="preset-new" checked={draft.forNew} onChange={(forNew) => setDraft({ ...draft, forNew })} />
+              {blocked ? fixFirst : (
+                <HostButton primary type="submit" aria-disabled={busy !== null} className="mt-2">
+                  {busy === 'new' ? t.saving : t.save}
+                </HostButton>
+              )}
+              {said('new')}
+            </form>
+          </div>
+          {asking && (
+            <Confirm
+              title={(asking.what === 'delete' ? t.deleteTitle : t.replaceTitle)(asking.preset.name)}
+              body={asking.what === 'replace' ? t.replaceBody : asking.preset.for_new ? t.deleteForNew : t.deleteBody}
+              action={asking.what === 'delete' ? t.delete : t.replace}
+              onClose={() => {
+                setAsking(null);
+                later(`preset-manage-${asking.preset.id}`);
+              }}
+              onConfirm={() => void (asking.what === 'delete' ? remove(asking.preset) : change(asking.preset, 'PUT', { values }, (now) => t.replaced(now.name)))}
+            />
           )}
-          {said('new')}
-        </form>
-      </div>
-      {asking && (
-        <Confirm
-          title={(asking.what === 'delete' ? t.deleteTitle : t.replaceTitle)(asking.preset.name)}
-          body={asking.what === 'replace' ? t.replaceBody : asking.preset.for_new ? t.deleteForNew : t.deleteBody}
-          action={asking.what === 'delete' ? t.delete : t.replace}
-          onClose={() => {
-            setAsking(null);
-            later(`preset-manage-${asking.preset.id}`);
-          }}
-          onConfirm={() => void (asking.what === 'delete' ? remove(asking.preset) : change(asking.preset, 'PUT', { values }, (now) => t.replaced(now.name)))}
-        />
+        </Modal>
       )}
-    </Modal>
+    </>
   );
 }
 

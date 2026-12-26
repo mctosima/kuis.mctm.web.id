@@ -4,7 +4,7 @@
 // Yang diperiksa: mengubah tiap jenis pengaturan (termasuk mematikan satu), simpan otomatis, muat ulang, nilai yang salah tidak menahan yang benar,
 // peringatan, kembalikan ke bawaan lalu urungkan, cari, pengaturan yang belum dikenal halaman, kuis diubah atau dihapus di jendela lain (juga saat yang dikirim salah), simpan sebagai
 // kuis baru (juga dari editor soal, dengan pratinjau HP yang memakai aturan kuis itu), putus koneksi, server sibuk, sesi habis, permainan yang benar-benar memakai nilai baru, halaman awal tanpa kunci jawaban,
-// kuis yang sedang berjalan tidak diambil alih (juga lewat tautan ke halaman awal), preset (pakai, urungkan, simpan, untuk kuis baru, ganti isi, ganti nama, hapus, dan yang gagal), dan ukuran tombol di HP. Galat server yang sulit dibuat sungguhan (401, 503) ditirukan di jaringan.
+// kuis yang sedang berjalan tidak diambil alih (juga lewat tautan ke halaman awal), preset (pakai, urungkan, simpan, untuk kuis baru, ganti isi, ganti nama, hapus, dan yang gagal, juga saat dialognya sudah ditutup), dan ukuran tombol di HP. Galat server yang sulit dibuat sungguhan (401, 503) ditirukan di jaringan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -660,7 +660,7 @@ if (empty) await run('Preset di laptop', async () => {
   is('asked first', [(await presets())[0].values.time_limit, await soon(t.focus, `preset-manage-${(await presets())[0].id}`)], [45, `preset-manage-${(await presets())[0].id}`]);
   await t.click('Ganti isinya');
   await t.page.locator('[role=alertdialog]').getByRole('button', { name: 'Ganti isinya' }).click();
-  await t.see(`Isi “${mine}” sekarang sama`);
+  await t.see(`Isi “${mine}” sudah diganti.`);
   is('replaced, and the quiz made with it stays', [(await presets())[0].values.time_limit, (await stored(fresh)).time_limit], [80, 45]);
 
   // Ganti nama dan tanda untuk kuis baru.
@@ -725,6 +725,107 @@ if (empty) await run('Preset di laptop', async () => {
   await t.click('Coba lagi');
   is('and they can be loaded again', await soon(line, 'Preset: campuranmu sendiri'), 'Preset: campuranmu sendiri');
   await t.page.close();
+});
+
+if (empty) await run('Preset: dialog ditutup di tengah jalan', async () => {
+  const name = `Kelas 7A ${stamp}`, preset = await send('POST', '/api/presets', { name, values: { time_limit: 60 }, for_new: false });
+  const id = await newQuiz('Tutup', { 'time_limit': 60, 'discussion.prompt': 'Kata saya' }), t = await screen(id);
+  const line = () => t.page.locator('[data-preset] > p').innerText(), dialog = t.page.locator('dialog'), onPage = t.page.locator('#preset-failed');
+  const pick = async () => { await t.click('Pilih preset'); await dialog.first().waitFor(); };
+  const shut = async () => { await t.click('Tutup'); await dialog.waitFor({ state: 'detached' }); };
+  const confirm = (what) => t.page.locator('[role=alertdialog]').getByRole('button', { name: what }).click();
+  const now = async () => (await presets()).find((p) => p.id === preset.id);
+  const off = (what) => t.button(what).getAttribute('aria-disabled');
+  /** Permintaan yang mengubah preset ditahan sampai go() dipanggil. */
+  let sent = 0, go = null, how = null;
+  await t.page.route('**/api/presets**', async (route) => {
+    if (route.request().method() === 'GET') return route.fallback();
+    sent++;
+    const answer = how;
+    await new Promise((r) => (go = r));
+    return answer ? route.fulfill({ status: answer.status, json: { error: answer.error } }) : route.fallback();
+  });
+  t.expected = true;
+
+  // Preset yang sedang dipakai belum punya tulisan pengajar.
+  is('active without the words of the host', await soon(line, `Preset: ${name}`), `Preset: ${name}`);
+  await pick();
+  await t.click(`Atur preset ${name}`);
+  is('and can still be given them', await t.button('Ganti isinya').isVisible());
+  how = { status: 503, error: 'failed' };
+  await t.click('Ganti isinya');
+  await confirm('Ganti isinya');
+  await soon(() => sent, 1);
+  await shut();
+  await pick();
+  await t.click(`Atur preset ${name}`);
+  is('still busy after reopening', [await off('Ganti isinya'), await off('Hapus'), await off('Simpan preset'), await t.has('Menyimpan…')], ['true', 'true', 'true', true]);
+  await t.page.locator(`#preset-new-${preset.id}`).click();
+  await t.page.locator('#preset-name').fill('Terburu-buru');
+  await t.page.keyboard.press('Enter');
+  await t.button('Hapus').click({ force: true });
+  await sleep(200);
+  is('no second change starts meanwhile', [sent, await t.page.locator('[role=alertdialog]').count()], [1, 0]);
+  await shut();
+  is('nothing is said before the answer', [await onPage.getAttribute('role'), await onPage.innerText()], ['status', '']);
+  go();
+  const failed = 'Belum tersimpan karena server sedang bermasalah. Coba lagi sebentar lagi.';
+  is('a failure is said on the page', await soon(() => onPage.innerText(), `Preset “${name}”: ${failed}`), `Preset “${name}”: ${failed}`);
+  await t.shot('preset-gagal');
+  await pick();
+  is('and in the dialog, with what was typed', [await t.page.locator(`#preset-note-${preset.id}`).innerText(), await onPage.innerText(), await t.page.locator('#preset-name').inputValue()], [failed, '', 'Terburu-buru']);
+  is('nothing was changed', (await now()).values, { time_limit: 60 });
+  await shut();
+  is('once seen, it is gone from the page', await onPage.innerText(), '');
+
+  // Pesan untuk preset baru ada di paling bawah: sesudah dibuka lagi harus terlihat.
+  await pick();
+  how = { status: 401, error: 'login_required' };
+  await t.click('Simpan preset');
+  await soon(() => sent, 2);
+  await shut();
+  go();
+  is('an expired login offers to log in', await soon(() => onPage.getByRole('link', { name: 'Masuk di tab baru' }).isVisible()));
+  await pick();
+  is('reopening shows the message', await soon(() => t.page.locator('#preset-note-new').evaluate((e) => { const r = e.getBoundingClientRect(), box = e.closest('dialog').getBoundingClientRect(); return r.height > 0 && r.top >= box.top && r.bottom <= box.bottom; })));
+
+  // Nama baru yang sedang diketik.
+  how = null;
+  await t.click(`Atur preset ${name}`);
+  await t.click('Ganti nama');
+  const field = t.page.locator(`#preset-name-${preset.id}`);
+  await field.fill('Nama panjang');
+  await shut();
+  await pick();
+  is('a new name being typed stays', await field.inputValue(), 'Nama panjang');
+  await field.focus();
+  await t.page.keyboard.press('Escape');
+  is('Escape there cancels only that', [await field.count(), await dialog.count(), await soon(t.focus, `preset-manage-${preset.id}`)], [0, 1, `preset-manage-${preset.id}`]);
+  await t.click('Ganti nama');
+  await field.fill(`Kelas 7B ${stamp}`);
+  await t.page.keyboard.press('Enter');
+  await soon(() => sent, 3);
+  await shut();
+  go();
+  is('a change that works is done after closing', await soon(line, `Preset: Kelas 7B ${stamp}`), `Preset: Kelas 7B ${stamp}`);
+  is('without a word on the page', await onPage.innerText(), '');
+
+  // Server merapikan spasi: preset yang baru disimpan tetap yang sedang dipakai, dan ketikannya tidak diubah.
+  await t.field('time_limit').fill('65');
+  await t.more();
+  await t.field('discussion.prompt').fill('Ayo  bahas ');
+  await t.saved();
+  await pick();
+  await t.page.locator('#preset-name').fill(`Spasi ${stamp}`);
+  await t.click('Simpan preset');
+  await soon(() => sent, 4);
+  go();
+  await t.see(`Preset “Spasi ${stamp}” sudah disimpan.`);
+  is('active after saving with extra spaces', [await line(), await t.field('discussion.prompt').inputValue()], [`Preset: Spasi ${stamp}`, 'Ayo  bahas ']);
+  await t.click(`Atur preset Spasi ${stamp}`);
+  is('with nothing to replace', await t.button('Ganti isinya').count(), 0);
+  await t.page.close();
+  for (const p of await presets()) await send('DELETE', `/api/presets/${p.id}`);
 });
 
 if (empty) await run('Preset di HP', async () => {

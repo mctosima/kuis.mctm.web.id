@@ -188,7 +188,8 @@ from the defaults). The server checks them when it starts and sends them, so `we
 
 - **Applying** resets every setting to its default and then sets the values of the preset. Settings of the types `text` and `question` are the host's own words, such as the
   warm-up question: they stay as they are in the quiz, unless the preset has its own value.
-- **A preset is active** when applying it would change nothing. When several are, the host's own come first.
+- **A preset is active** when applying it would change nothing. When several are, the host's own come first. Texts and names of levels are compared as the
+  server stores them, so an extra space makes no difference.
 - **Own presets:** a host saves the settings on the page under a name, and can apply, replace, rename, and delete it. Names are unique for each host, ignoring case.
 - **The host's own defaults** are the one preset marked "Pakai untuk kuis baru". A new, empty quiz starts with a copy of it. Copies of a quiz keep their own settings, and existing
   quizzes never change. Without the mark, new quizzes start with the Khuizzz defaults. "Kembalikan ke bawaan" always means the Khuizzz defaults.
