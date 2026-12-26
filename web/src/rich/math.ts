@@ -17,7 +17,7 @@ const ANYWHERE = new RegExp(String.raw`\\(?:(?:${DEFINES})(?![a-zA-Z@])|[a-zA-Z]
 export const definesCommand = (tex: string) =>
   tex.includes('\\verb') ? ANYWHERE.test(tex) : (tex.match(/\\(?:[a-zA-Z@]+|[^])/g) ?? []).some((command) => COMMAND.test(command));
 
-/** In characters. The longest text that a question can have stays far below it without definitions: about 600,000. */
+/** In characters. Without definitions, a text of the longest length stays below it, but not by much: a CD diagram of 1,918 characters becomes 958,453. */
 const MAX_HTML = 1_000_000;
 
 const known = new Map<string, string | null>();
