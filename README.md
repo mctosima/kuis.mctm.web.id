@@ -36,6 +36,7 @@ that you know it?*
 - **See what was misunderstood.** Each player's recap starts with the answers they were sure about but got wrong.
 - **Fits your class.** Betting, the warm-up, discussions, the leaderboard, and more can be turned off or changed for each quiz.
   The settings screen saves by itself, marks what differs from the defaults, and explains when a choice weakens the quiz.
+  Presets set everything at once, and you can save your own, also as the start of every new quiz.
 - **Write without losing anything.** The question editor works on a laptop and on a phone, saves by itself, says which questions are unfinished,
   and never overwrites what was changed in another window. A phone preview shows each question as players will see it, while you type.
 - **Math and code.** Write LaTeX between dollar signs and code between backticks, in questions, answers, and explanations. Broken LaTeX never breaks a question.
@@ -117,7 +118,7 @@ Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.j
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
 - [x] **First private release:** database, Google login for hosts, and a site for the first tests
-- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen, and math and code (done), presets, paste questions from AI, images, ID numbers, betting with a balance
+- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen with presets, and math and code (done), paste questions from AI, images, ID numbers, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access

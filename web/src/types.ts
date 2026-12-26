@@ -202,6 +202,24 @@ export interface SettingProblem {
   other?: string;
 }
 
+/** A host's own set of settings. A quiz gets a copy of it. */
+export interface OwnPreset {
+  id: number;
+  name: string;
+  /** What differs from the defaults. */
+  values: Record<string, unknown>;
+  /** New, empty quizzes start with it. */
+  for_new: boolean;
+}
+
+export interface PresetList {
+  builtin: { key: string; label: string; help: string; values: Record<string, unknown> }[];
+  /** The oldest first. */
+  own: OwnPreset[];
+  own_max: number;
+  name_max: number;
+}
+
 /** What the server says about the settings after every save. */
 export interface SettingsState {
   revision: string;

@@ -64,7 +64,7 @@ before it is meant to be public.
 | My quizzes (Kuis saya) | The teacher's start page: list, create, edit, rename, duplicate, delete, and the sample quiz, which can only be opened and duplicated. Opening one shows its rules and "Buka ruang tunggu", or what is missing in each unfinished question. Sharing by link comes with K-024 |
 | Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right: [decisions](#question-editor) |
 | Paste from AI (Tempel dari AI) | Prompt to copy, paste box, parsed questions with their errors |
-| Quiz settings (Pengaturan kuis) | Common settings first, the rest under "Lanjutan": [how it works](#quiz-settings). Presets come with K-017 |
+| Quiz settings (Pengaturan kuis) | Common settings first, the rest under "Lanjutan": [how it works](#quiz-settings). [Presets](#presets) are at the top |
 | Reports (Laporan) | Misconception map, results per question and per player, export |
 | Profile (Profil) | Name, photo, game history, delete account |
 | Admin (Admin, Martin only) | Host requests, host list, server and R2 usage |
@@ -117,6 +117,7 @@ At `/host?atur=12`, for the owner of the quiz. It is linked from the start page 
 - **Look:** the same signboard in the desert as the question editor, with the normal text size. On phones it is a sheet below the title.
 - **Four settings are always in view:** confidence, time limit, revote scoring, and leaderboard. "Lanjutan" holds the rest, and says how many of them are changed or
   need a look. The search box also finds the names of choices and groups.
+- **The line at the top names the active [preset](#presets),** or says that the settings are the host's own mix.
 - **Changed settings are marked with a word,** their default, and "Kembalikan". "Kembalikan ke bawaan" resets everything. "Urungkan" brings the old values back, but
   not over something that was changed since.
 - **Saving works as in the [question editor](#question-editor),** with the same messages when it fails. A conflict is only about settings: writing questions in another window is
@@ -127,6 +128,17 @@ At `/host?atur=12`, for the owner of the quiz. It is linked from the start page 
 - **Warnings** stand below the setting with a triangle, and never block. The ranges of the confidence levels come from the server after each save.
 - It never joins or takes over a running game, and a running game keeps the settings it started with. The link to the start page of the quiz
   does not take it over either: that page only offers "Lanjutkan kuis yang berjalan", as it does from "Kuis saya".
+
+### Presets
+
+"Pilih preset" at the top of the settings opens a dialog, on phones a sheet from the bottom edge. What a preset does is in [09-configuration.md](09-configuration.md#presets).
+
+- **Three parts:** the built-in presets with one line about each, "Preset saya", and a form that saves the settings on the page as a new preset.
+- **"Pakai" closes the dialog,** and "Urungkan" brings every changed setting back. The active preset says "Sedang dipakai" instead.
+- **"Atur" beside an own preset** holds the rest: "Pakai untuk kuis baru", "Ganti isinya", "Ganti nama", and "Hapus". Replacing and deleting ask first.
+- **While the page has values that cannot be used,** saving or replacing a preset says to fix those first, and leads to them.
+- **Errors stand beside what they are about,** and nothing typed is lost, also when the dialog is closed. Saving again after a lost answer makes no second preset.
+- When the presets cannot be loaded, the line at the top says so and the settings still work.
 
 ## Visual rules
 
@@ -153,4 +165,5 @@ At `/host?atur=12`, for the owner of the quiz. It is linked from the start page 
 | Server full | Server sedang penuh |
 | Request to host | Ajukan jadi host |
 | Quiz settings / Advanced / Restore defaults / Undo that | Pengaturan kuis / Lanjutan / Kembalikan ke bawaan / Urungkan |
+| Preset / Use / Manage / Use for new quizzes | Preset / Pakai / Atur / Pakai untuk kuis baru |
 | Lock lobby | Kunci ruang |

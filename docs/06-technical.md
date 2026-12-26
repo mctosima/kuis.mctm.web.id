@@ -185,7 +185,7 @@ the correct answers.
 - `GET /api/quizzes/{id}` has `changed`, the settings that differ from the defaults in a few words. It never has the text of the warm-up question, because the start page may
   be on the projector.
 - `POST /api/quizzes` makes an empty quiz from a `title`, or a copy of the quiz in `from`. `settings` replace those of the copy. `settings_from` copies only the settings of a quiz, and then
-  `settings` are used when that quiz is gone. Quiz and settings are stored in one statement.
+  `settings` are used when that quiz is gone. With none of the three, the quiz starts with the [preset](#presets) that is marked for new quizzes. Quiz and settings are stored in one statement.
 - `POST /api/games/check` with the `code` and `token` of a game answers `{"running": true}` while that game can go on. It does not attach to the game. A wrong token, an
   unknown code, and a finished game all get `false`, so it tells nothing to anyone without the token. It is a POST to keep the token out of addresses and logs.
 - Issues are found when they are asked for, not stored. The list therefore reads all questions of the host in one query, and checks one quiz at a time.
@@ -242,7 +242,8 @@ Whoever has to wait does so for at most the 10 seconds of a request, and then ge
 waiting ends. Only a save (`PUT`) that has fully arrived is still made within that time, so a teacher who closes the editor does not lose the last
 edits. A copy or a new game is not, because nobody would be there to use it.
 A new request that handles whole quizzes must use `bounded` too. So does a save of the [settings](#changing-settings), although it is small (at most 64 KB): it
-must not get lost either when the teacher closes the page, and one that arrives too slowly must be tried again instead of being called wrong.
+must not get lost either when the teacher closes the page, and one that arrives too slowly must be tried again instead of being called wrong. The [presets](#presets) use it too,
+except for deleting one, because 20 of them can be 1.3 MB together.
 
 Measured on 2026-12-25 with 20 full-size saves at the same moment, a real Postgres, and 0.1 second per query: 204 to 218 MB before, and 68 to 70 MB after.
 With the limit per host lifted, as if they were different hosts, it is 89 to 97 MB, and 128 MB when the database answers at once.
@@ -270,6 +271,25 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
 - `advice` holds warnings about allowed values: `warn` (the text is in the schema), `never_best` for a level, and `guess_pays` with the number of options for which a blind guess does
   best at the highest level.
 - The errors are those of the questions: `quiz_changed`, `quiz_too_large`, `bad_request`, and `failed`, after which the page tries again by itself.
+
+## Presets
+
+Only for the host who owns them, because a warm-up question in a preset contains its answer. For another host a preset does not exist. What a preset does is in
+[09-configuration.md](09-configuration.md#presets).
+
+| Request | Sends | Answer |
+|---|---|---|
+| `GET /api/presets` | | `builtin` (`key`, `label`, `help`, `values`), `own` (`id`, `name`, `values`, `for_new`; the oldest first), `own_max`, and `name_max` |
+| `POST /api/presets` | `name`, `values`, and `for_new` | The preset (201). The same name with the same values is not an error, so a save can be repeated; it can set the mark but not remove it |
+| `PUT /api/presets/{id}` | `values` | The preset |
+| `PATCH /api/presets/{id}` | `name`, `for_new`, or both | The preset. A mark takes away that of any other preset |
+| `DELETE /api/presets/{id}` | | `ok` |
+
+- **The page applies a preset itself** and saves the quiz as after any other change. Only a new quiz gets its values on the server.
+- **A save with a value that cannot be used stores nothing:** `preset_invalid` (422) with `problems`, as for the settings.
+- **Reading leaves out stored values that this version does not know or cannot use,** also for a new quiz. They stay stored.
+- The other errors are `preset_name_taken` and `preset_limit` (409), `preset_name_invalid` (400), and `preset_not_found` (404).
+- Saves of one host wait for each other (an advisory lock in the database), so the limit and the single mark also hold when two arrive together.
 
 ## Configuration
 
@@ -325,7 +345,7 @@ Mac and from a Claude project, which needs no database password.
 | `host_requests` | Requester, institution, status |
 | `sessions` | Login sessions (only a hash of the token is stored) and when they end |
 | `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation; backup distractors come with K-031. A quiz belongs to one host (`host_id`); without login, to the computer that runs the server. The sample quiz file is copied here each time it is opened, and belongs to nobody |
-| `presets` | A host's own defaults and saved presets |
+| `presets` | A host's saved presets: name, settings, and whether new quizzes start with it (`for_new`, one per host). Quizzes do not refer to them |
 | `images` | R2 key, size, owner |
 | `games` | Code, state, progress, snapshot of questions and settings at play time, and the host when login is on |
 | `players` | Nickname and final score; student ID and account come later. Reconnect tokens are stored only as a hash |
@@ -341,8 +361,8 @@ before the phone is told it was saved.
 
 - In a live game, the correct answer is never sent to phones or the laptop before the reveal, so it cannot be read from the browser. The
   [question editor](#editing-questions) is separate from the game, and sends it only to the logged-in owner of the quiz.
-- Only the owning host can control a game, and see, change, open, or delete a quiz. For another host that quiz does not exist.
-- A host can have 200 quizzes, and the size of a quiz is limited, to protect the free database. This is server configuration, not a host setting.
+- Only the owning host can control a game, and see, change, open, or delete a quiz or a preset. For another host it does not exist.
+- A host can have 200 quizzes and 20 presets, and the size of a quiz is limited, to protect the free database. This is server configuration, not a host setting.
 - The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Connections, wrong codes, and login requests are [limited per address](#limits-per-address), but loosely, because a whole class usually shares one Wi-Fi address.
 - Google's keys are fetched at most once a minute (5 seconds after a failure or an answer without a usable key), however many tokens with a made-up key arrive. In between, the known keys keep working.

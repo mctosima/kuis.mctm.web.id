@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Definition, SettingProblem } from '../../types.ts';
-import { change, current, describe, explain, isAbout, layout, notUsed, parseNumber, same, valueOf, without } from './values.ts';
+import { applyPreset, change, current, describe, explain, isAbout, isActive, layout, notUsed, parseNumber, same, valueOf, without } from './values.ts';
 
 const here = new URL('.', import.meta.url);
-const file = JSON.parse(readFileSync(new URL('../../../../server/internal/settings/defaults.json', here), 'utf8')) as { groups: { key: string; label: string }[]; settings: Definition[] };
+const file = JSON.parse(readFileSync(new URL('../../../../server/internal/settings/defaults.json', here), 'utf8')) as { groups: { key: string; label: string }[]; settings: Definition[]; presets: { key: string; values: Record<string, unknown> }[] };
 const find = (key: string) => file.settings.find((d) => d.key === key)!;
 
 test('a setting that nobody here has heard of is shown, found, described and explained', () => {
@@ -55,6 +55,33 @@ test('a value that is the default again is no change', () => {
   assert.equal(valueOf(def, {}), def.default);
   assert.equal(valueOf(find('time_limit'), { time_limit: null }), null);
   assert.deepEqual(without({ a: 1, b: 2 }, 'a', 'c'), { b: 2 });
+});
+
+test('a preset resets the rest, but keeps what the host wrote', () => {
+  const warmup = { type: 'true_false', text: 'Siap?', options: ['Ya', 'Tidak'], correct: 1, explanation: '' };
+  const mine = { 'time_limit': 60, 'podium.enabled': false, 'discussion.prompt': 'Ayo', 'warmup.question': warmup };
+  const own = { 'discussion.prompt': 'Ayo', 'warmup.question': warmup };
+  assert.deepEqual(applyPreset(mine, file.settings, {}), own, 'the defaults');
+  assert.deepEqual(applyPreset(mine, file.settings, { 'time_limit': null, 'discussion.prompt': 'Bahas' }), { 'time_limit': null, 'discussion.prompt': 'Bahas', 'warmup.question': warmup }, 'its own words win');
+  assert.deepEqual(applyPreset({}, file.settings, { 'baru.sekali': 1, 'time_limit': 9 }), { time_limit: 9 }, 'what this page does not know is left out');
+  const strange: Definition[] = [{ key: 'neu.text', group: 'time', type: 'text', label: 'x', default: 'a' }, { key: 'neu.zahl', group: 'time', type: 'int', label: 'y', default: 1 }];
+  assert.deepEqual(applyPreset({ 'neu.text': 'b', 'neu.zahl': 2 }, strange, {}), { 'neu.text': 'b' }, 'by type, not by key');
+});
+
+test('a preset is active when applying it changes nothing', () => {
+  const active = (values: Record<string, unknown>) => file.presets.filter((p) => isActive(values, file.settings, p.values)).map((p) => p.key);
+  assert.deepEqual(active({}), ['classroom']);
+  assert.deepEqual(active({ 'discussion.prompt': 'Ayo' }), ['classroom'], 'with words of the host');
+  assert.deepEqual(active({ time_limit: 45 }), []);
+  for (const { key, values } of file.presets) {
+    const after = applyPreset({ 'time_limit': 45, 'discussion.prompt': 'Ayo' }, file.settings, values);
+    assert.deepEqual(active(after), [key]);
+    assert.deepEqual(applyPreset(after, file.settings, values), after, 'twice is the same as once');
+  }
+  const preset = { 'discussion.prompt': 'Bahas' };
+  assert.equal(isActive({ 'discussion.prompt': 'Ayo' }, file.settings, preset), false, 'its own words count');
+  const levels = [{ label: 'a', correct: 1, wrong: 0 }, { label: 'b', correct: 2, wrong: 0 }], turned = levels.map(({ label, correct, wrong }) => ({ wrong, label, correct }));
+  assert.equal(isActive({ 'confidence.levels': turned }, file.settings, { 'confidence.levels': levels }), true, 'in any order of fields');
 });
 
 test('numbers as people type them', () => {

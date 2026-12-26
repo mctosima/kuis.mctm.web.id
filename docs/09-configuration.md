@@ -9,14 +9,13 @@ or the UI. The numbers in the other documents are defaults, and this file is the
   Indonesian label, help text), and the UI builds its settings screens from it. The front end holds no copy of the defaults.
 - **A new setting of an existing type needs no change in `web/`:** only `defaults.json` and `Rules`. The types are `bool`, `int`, `enum`, `text`, `levels`, and
   `question`. The [fields of an entry](#fields-of-an-entry) are below.
-- Built so far: 1, 4, and 5 of the next list, although 5 has no screen yet. The host's own defaults and presets come with K-017.
 - Values are resolved in this order; later ones win:
   1. Khuizzz defaults
-  2. The host's own defaults
-  3. A preset, if the host picks one
-  4. Quiz settings
-  5. Question overrides (marked **Q** below)
-  6. Changes made just before starting a game
+  2. Quiz settings
+  3. Question overrides (marked **Q** below), which have no screen yet
+  4. Changes made just before starting a game (not built)
+- **[Presets](#presets) and a host's own defaults are no layer of their own.** Their values are copied into the settings of a quiz, when the host picks a preset or makes a
+  new quiz. Changing or deleting a preset later never changes a quiz.
 - The server validates and stores the final values with the game, so later edits never change a running game or an old report.
 - **Warn, do not block.** If a legal choice weakens the quiz, explain why and let the host continue.
 
@@ -166,21 +165,39 @@ With a different option order per player, the projector shows the options withou
 
 ## Presets
 
-A preset only fills in settings; everything stays editable. Hosts can save their own.
+A preset only fills in settings; everything stays editable. The built-in ones are in `defaults.json` under `presets` (`key`, `label`, `help`, and `values`, only what differs
+from the defaults). The server checks them when it starts and sends them, so `web/` has no copy.
 
 | Preset (UI label) | Differences from the defaults |
 |---|---|
 | Classroom (Kelas) | None |
-| Quick test (Ujian singkat) | Confidence, warm-up, discussion, leaderboard, podium, and sound off; options shuffled per player; student ID required; answers revealed at the end |
-| Relaxed (Santai) | No negative points; generated nicknames |
-| Race (Balapan) | Confidence and discussion off; speed bonus 500; leaderboard after each question |
+| Quick test (Ujian singkat) | Confidence, warm-up, discussion, leaderboard, and podium off; options shuffled per player; answers revealed at the end |
+| Relaxed (Santai) | Confidence off, so a wrong answer costs nothing (points 1000/0) |
+| Race (Balapan) | Confidence and discussion off; speed bonus 500 |
 | Strict confidence (Keyakinan ketat) | Levels 300/0, 600/−600, 900/−1800, the ratio used by certainty-based marking |
+
+"Santai" has no confidence levels without a minus, because then the highest level would always be the best choice.
+
+**Settings that do not exist yet** are added to a preset in the PR that builds them:
+
+| Preset | Add | With |
+|---|---|---|
+| Ujian singkat | `join.student_id`: required | K-025 |
+| Ujian singkat | `sound.enabled`: off | K-023 |
+| Santai | `join.identity`: generated nickname | K-021 |
+
+- **Applying** resets every setting to its default and then sets the values of the preset. Settings of the types `text` and `question` are the host's own words, such as the
+  warm-up question: they stay as they are in the quiz, unless the preset has its own value.
+- **A preset is active** when applying it would change nothing. When several are, the host's own come first.
+- **Own presets:** a host saves the settings on the page under a name, and can apply, replace, rename, and delete it. Names are unique for each host, ignoring case.
+- **The host's own defaults** are the one preset marked "Pakai untuk kuis baru". A new, empty quiz starts with a copy of it. Copies of a quiz keep their own settings, and existing
+  quizzes never change. Without the mark, new quizzes start with the Khuizzz defaults. "Kembalikan ke bawaan" always means the Khuizzz defaults.
 
 ## Settings screen
 
 How it looks and works is in [02-screens.md](02-screens.md#quiz-settings).
 
-- Show presets (K-017) and the few common settings first: confidence, revote scoring, time limit, student ID (K-025), leaderboard.
+- Show the active preset and the few common settings first: confidence, revote scoring, time limit, student ID (K-025), leaderboard.
 - Put the rest under "Lanjutan", grouped as above, with a search box and a "Kembalikan ke bawaan" button.
 - Mark settings that differ from the default, and show a one-line summary before the game starts.
 
@@ -193,6 +210,7 @@ These protect the server or the players, so only the server configuration (Marti
 - 30,000 characters for all question texts together in the recap on phones, so it arrives in time. Up to that, every question
   is complete. Above it, questions longer than 300 characters are shortened to 300. Both numbers are constants in
   `server/internal/game/shorten.go`. Options are not shortened, because two long ones could then look the same.
+- 20 own presets per host, with names of up to 40 characters (`server/internal/library`).
 - The 120-player total, 200 quizzes per host, the R2 cap, upload sizes, [limits per address](06-technical.md#limits-per-address), and session length.
 - How many whole quizzes are handled at once (3), and how many bytes of quizzes may be on their way at once (about 21 MB, a quarter of it for one host):
   [memory](06-technical.md#memory). They are in `server/bounded.go`.

@@ -21,6 +21,23 @@ export function without(values: Values, ...keys: string[]): Values {
 export const change = (values: Values, def: Definition, value: unknown): Values =>
   same(value, def.default) ? without(values, def.key) : { ...values, [def.key]: value };
 
+/** The host's own words. A preset changes them only when it has its own. */
+const words = ['text', 'question'];
+
+/** The values of a quiz after applying a preset: every other setting is what the preset says, or else the default. */
+export function applyPreset(values: Values, settings: Definition[], preset: Values): Values {
+  const from = ({ key, type }: Definition) => (key in preset ? preset : words.includes(type) && key in values ? values : null);
+  return Object.fromEntries(
+    settings.flatMap((def) => {
+      const source = from(def);
+      return source ? [[def.key, source[def.key]]] : [];
+    }),
+  );
+}
+
+/** Whether applying it would change nothing. */
+export const isActive = (values: Values, settings: Definition[], preset: Values) => same(applyPreset(values, settings, preset), values);
+
 /** What was typed as a whole number, or the text itself when it is none. The server says what is wrong with that. */
 export function parseNumber(text: string): number | string {
   const plain = text.trim().replace(/^[−–]/, '-').replace(/^\+/, '');

@@ -1,5 +1,5 @@
 import { id } from './strings';
-import type { Issue } from './types';
+import type { Issue, SettingProblem } from './types';
 
 /** Where the Go server is. In a release it has its own address; otherwise it also serves this page. */
 export const apiOrigin: string = import.meta.env.VITE_API_ORIGIN || location.origin;
@@ -9,10 +9,13 @@ export type Problem = {
     | 'not_teacher' | 'quiz_invalid' | 'failed' | 'offline'
     | 'quiz_not_found' | 'quiz_limit' | 'title_invalid' | 'quiz_unfinished'
     | 'quiz_changed' | 'questions_invalid' | 'question_limit' | 'quiz_too_large' | 'bad_request'
+    | 'preset_not_found' | 'preset_limit' | 'preset_name_invalid' | 'preset_name_taken' | 'preset_invalid'
     | 'login_required' | 'not_host' | 'login_failed' | 'login_expired' | 'email_unverified' | 'wrong_address';
   detail?: string;
   /** What is wrong in which question, with quiz_unfinished and questions_invalid. */
   issues?: Issue[];
+  /** Which settings cannot be used, with preset_invalid. */
+  problems?: SettingProblem[];
 };
 
 /** In a release the server is on the internet; otherwise it runs in a Terminal window on the teacher's laptop. */
@@ -33,6 +36,6 @@ export async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PA
     throw { kind: 'offline' } satisfies Problem;
   }
   const answer = await res.json().catch(() => ({ error: 'offline' })); // cut off on the way, or not from the server
-  if (!res.ok || answer.error) throw { kind: answer.error, detail: answer.detail, issues: answer.issues } as Problem;
+  if (!res.ok || answer.error) throw { kind: answer.error, detail: answer.detail, issues: answer.issues, problems: answer.problems } as Problem;
   return answer;
 }
