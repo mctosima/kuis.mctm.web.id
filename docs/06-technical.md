@@ -175,7 +175,11 @@ development, only the computer that runs the server can open the teacher page.
   The same teacher's other devices, and all players, go on. It works in two ways: the server cuts off the connections of the session that ended, and the page leaves a
   mark in the browser's storage (`kuis:login`) that makes every window with a game load again. The second also reaches a final screen whose game the server
   has already closed, and a window that was still connected after its login had expired. The server then decides what the window may show.
+  - From the moment of the logout, the server ignores what the old window still sends, also while its connection is slow to close.
+  - The page leaves the mark after a success, and when no answer came, because it may have worked. A login or logout that the server refuses changes nothing.
+  - Before a window loads again, it waits until the server can be reached. So "Keluar" without internet does not turn the projector into an error page.
 - An expired session does not stop a class: a window that is connected stays connected. After a lost connection or a reload, the teacher must log in again.
+  When a lost connection takes a final screen away like this, logging in again in the same window brings it back, but only for the teacher of that game.
 - A game that was opened while login was off cannot be continued after turning it on, and the other way around.
 - The server keeps a copy of all open sessions in memory. Anyone can send a made-up session, so checking one never reaches the database. A row changed
   by hand in `users` or `sessions` therefore counts after the next login or restart.

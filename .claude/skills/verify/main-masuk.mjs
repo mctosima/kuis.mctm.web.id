@@ -4,7 +4,8 @@
 //   PW=<folder playwright-core> node main-masuk.mjs [--out DIR]   (PORT=3119 untuk port lain)
 // Yang diperiksa: keluar di satu jendela menutup kuis di jendela lain, juga layar akhirnya; muat ulang, tombol kembali, dan /host?lanjut tidak membukanya
 // lagi; pengajar berikutnya tidak ditawari dan ditolak; pengajar pertama bisa melanjutkan sesudah masuk lagi, juga bila pengajar berikutnya membuka ruang
-// sendiri; layar akhir yang sudah ditutup server dan jendela yang masuknya sudah kedaluwarsa juga tertutup.
+// sendiri; layar akhir yang sudah ditutup server dan jendela yang masuknya sudah kedaluwarsa juga tertutup;
+// masuk yang ditolak dan keluar tanpa internet tidak mengganggu kuis; layar akhir kembali sesudah masuk lagi.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -180,6 +181,58 @@ ok(await button(two, 'Tutup ruang').isVisible(), 'an expired login does not clos
 two.refused = null;
 await logIn(one, B);
 ok((await seen(button(two, 'Buka ruang tunggu'))) && (await game(two).count()) === 0 && two.refused === 'not_yours', 'but the login of the next teacher does');
+
+// Masuk yang gagal bukan pergantian pengajar: jendela kuis tidak dimuat ulang (jawaban palsu dari Google ditolak server).
+await openRoom(two);
+await laptop.clearCookies();
+await one.goto(`${base}/host?daftar`);
+await enter(one).waitFor();
+const same = (p) => p.evaluate(() => { window.same = true; });
+const stays = async (p) => { await p.waitForTimeout(1500); return (await p.evaluate(() => window.same === true).catch(() => false)) && (await game(p).isVisible()); };
+/** Menjalankan sesuatu yang memang menimbulkan galat jaringan, lalu membuang galat itu dari daftar masalah. */
+const expecting = async (text, go) => { const from = problems.length; await go(); for (let i = problems.length; i-- > from;) if (problems[i].includes(text)) problems.splice(i, 1); };
+await same(two);
+await expecting('400 (Bad Request)', async () => {
+  await one.goto(`${base}/masuk#id_token=palsu&state=palsu`);
+  await one.getByRole('alert').waitFor();
+  ok(await stays(two), 'a refused login leaves the game in the other window alone');
+});
+
+// "Keluar" tanpa internet: jendela kuis menunggu sampai server terjangkau, bukan menjadi halaman galat browser.
+await logIn(one, B);
+await button(two, 'Tutup ruang').waitFor();
+await one.goto(`${base}/host?daftar`);
+await button(one, 'Keluar').waitFor();
+await same(two);
+await expecting('ERR_INTERNET_DISCONNECTED', async () => {
+  await laptop.setOffline(true);
+  await button(one, 'Keluar').click();
+  await one.getByRole('alert').waitFor();
+  ok(await stays(two), 'logging out without internet leaves the game on the screen');
+  await laptop.setOffline(false);
+  await two.waitForFunction(() => window.same !== true, null, { timeout: 15_000 }).catch(() => {});
+  ok(await seen(button(two, 'Tutup ruang')), 'and the game is there when the internet is back');
+});
+
+// Masuk kedaluwarsa di layar akhir, lalu koneksinya putus sebentar: sesudah masuk lagi, hasilnya kembali. Pengajar lain tidak mendapatkannya.
+const expireAtEnd = async () => {
+  await laptop.clearCookies();
+  await two.evaluate(() => sockets.at(-1).close());
+  await enter(two).waitFor();
+};
+for (const [who, m] of [[B, 'the final screen comes back after logging in again'], [A, 'but not for another teacher']]) {
+  await two.goto(`${base}/host`);
+  if (await enter(two).isVisible().catch(() => false)) await logIn(two, B);
+  await openRoom(two);
+  await playToEnd(two, await device(mobile));
+  await expireAtEnd();
+  email = who; two.refused = null; two.states = 0;
+  await enter(two).click();
+  if (who === B) ok(await seen(final(two)), m);
+  else ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).count()) === 0 && two.states === 0 && two.refused === 'not_yours', `${m} (${two.refused})`);
+}
+await logOut(two);
+await logIn(two, B);
 
 // Pengajar yang sama masuk lagi: kuisnya menyambung sendiri.
 await openRoom(two);

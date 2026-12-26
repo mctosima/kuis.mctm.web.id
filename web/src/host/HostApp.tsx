@@ -1,5 +1,5 @@
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { call } from '../api';
+import { call, type Problem } from '../api';
 import { cn, LostBanner } from '../shared';
 import { id } from '../strings';
 import { saved, savedHere, useGame } from '../useGame';
@@ -7,7 +7,7 @@ import { ControlBar } from './ControlBar';
 import { Finish } from './Finish';
 import { HostButton, HostLink, listAddress, resumeAddress } from './HostButton';
 import { Lobby } from './Lobby';
-import { Login, loginChange } from './Login';
+import { backFromGoogle, Login, loginChange } from './Login';
 import { Paused } from './Paused';
 import { QuizList } from './QuizList';
 import { chooseRoom, findRoom, keepRoom, readRooms, type Room, without } from './rooms';
@@ -68,6 +68,25 @@ const forget = (room: Room) => {
   ofWindow.set(null);
 };
 
+/** The game whose final screen this window lost because nobody was logged in any more. The start page does not offer a finished game. */
+const AFTER_LOGIN = `${KEY}:after-login`;
+const takeAfterLogin = () => {
+  if (!backFromGoogle) return null;
+  const [room] = readRooms(savedHere.get(AFTER_LOGIN));
+  savedHere.set(AFTER_LOGIN, null);
+  return room && mine(room) ? room : null;
+};
+
+/** Resolves once the server answers, whatever it says. */
+async function reachable(signal: AbortSignal) {
+  while (!signal.aborted) {
+    const timeout = AbortSignal.any([signal, AbortSignal.timeout(4_000)]);
+    const offline = await call('/api/me', 'GET', undefined, { signal: timeout }).then(() => false, (p: Problem) => p.kind === 'offline');
+    if (!offline) return;
+    await new Promise((r) => setTimeout(r, 2_000));
+  }
+}
+
 // The teacher chose to go on with the game that was offered, which is the first one.
 if (location.pathname + location.search === resumeAddress) take(rooms()[0] ?? null, '/host');
 
@@ -104,16 +123,29 @@ function Host() {
     if (gone) forget(room!);
   }, [gone, room]);
 
+  const lostFinal = refused && stopped.reason === 'login_required' && state?.phase === 'finished';
+  useEffect(() => {
+    if (lostFinal) savedHere.set(AFTER_LOGIN, room);
+  }, [lostFinal, room]);
+
   const shown = room !== null && !gone && !refused;
   useEffect(() => {
     if (!shown) return;
     // After a login or logout in another window, the server decides again whether this one may show the game. The connection cannot tell:
     // it is gone once a final screen is old, and it outlives a login that expired.
     const before = loginChange();
-    const check = () => loginChange() !== before && location.reload();
+    const unmounted = new AbortController();
+    let waiting = false;
+    const check = async () => {
+      if (waiting || loginChange() === before) return;
+      waiting = true;
+      await reachable(unmounted.signal); // without the server, loading again would only show the browser's error page
+      if (!unmounted.signal.aborted) location.reload();
+    };
     window.addEventListener('storage', check);
     window.addEventListener('pageshow', check);
     return () => {
+      unmounted.abort();
       window.removeEventListener('storage', check);
       window.removeEventListener('pageshow', check);
     };
@@ -148,7 +180,7 @@ function Host() {
   if (!room || gone || refused) {
     return (
       <Login>
-        <Start onOpen={enter} />
+        <Start onOpen={enter} onReturn={setRoom} />
       </Login>
     );
   }
@@ -180,7 +212,12 @@ function Host() {
   );
 }
 
-function Start({ onOpen }: { onOpen: (room: Room) => void }) {
+function Start({ onOpen, onReturn }: { onOpen: (room: Room) => void; onReturn: (room: Room) => void }) {
+  useEffect(() => {
+    // Somebody is logged in now. The server decides whether it is the teacher of this game.
+    const room = takeAfterLogin();
+    if (room) onReturn(room);
+  }, [onReturn]);
   /** Whether this browser has a game that can go on; null until the server has answered. */
   const [running, setRunning] = useState<boolean | null>(null);
   const check = useCallback(async () => {

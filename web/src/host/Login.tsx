@@ -15,9 +15,15 @@ const describe = ({ kind, detail }: Problem) =>
   kind === 'wrong_address' && detail ? t.wrongAddress(detail) : (t.problems[kind] ?? offlineText);
 
 const CHANGE = 'kuis:login';
-/** Another value after every login and logout in this browser, also one that failed. */
+/** Another value after every login and logout in this browser, also one whose answer was lost, because it may have worked. */
 export const loginChange = () => saved.get<string>(CHANGE);
 const changed = () => saved.set(CHANGE, `${Date.now()}-${Math.random()}`);
+/** A login or logout. When the server refuses it, nothing has changed for the other windows. */
+const change = (path: string, body?: object) =>
+  call(path, 'POST', body).then(changed, (p: Problem) => {
+    if (p.kind === 'offline') changed();
+    throw p;
+  });
 
 interface Account {
   login: boolean;
@@ -28,6 +34,8 @@ interface Account {
 // Google puts its answer after "#". Read it once and take it out of the address bar and the history.
 const fromGoogle = location.pathname === '/masuk' ? new URLSearchParams(location.hash.slice(1)) : null;
 if (fromGoogle) history.replaceState(null, '', listAddress);
+/** Whether this page was opened by coming back from Google. */
+export const backFromGoogle = fromGoogle !== null;
 
 /** One attempt per page load, also when React mounts twice. */
 let returned: Promise<unknown> | null = null;
@@ -36,7 +44,7 @@ function finishLogin() {
   const id_token = fromGoogle.get('id_token');
   if (!id_token && !fromGoogle.has('error')) return Promise.resolve(); // the address was opened by hand
   if (!id_token) return Promise.reject({ kind: 'login_failed' } satisfies Problem);
-  return call('/api/login', 'POST', { id_token, state: fromGoogle.get('state') ?? '' }).finally(changed); // also when only the answer was lost
+  return change('/api/login', { id_token, state: fromGoogle.get('state') ?? '' });
 }
 
 /** Why the page is hidden after the browser's back button, or null when it is not. */
@@ -122,7 +130,7 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
     });
   };
   const start = () => !busy && run(call<{ url: string }>('/api/login/start', 'POST').then(({ url }) => location.assign(url)));
-  const leave = () => !busy && run(call('/api/logout', 'POST').finally(changed).then(() => location.replace(listAddress)));
+  const leave = () => !busy && run(change('/api/logout').then(() => location.replace(listAddress)));
 
   const alert = problem && (
     <p role="alert" className="mt-6 max-w-[40ch] text-xl font-semibold text-bad">

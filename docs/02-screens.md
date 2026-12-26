@@ -109,7 +109,7 @@ How it works, at `/host?edit=12`:
   offers the game anyway, so a bad connection never keeps a teacher out of a class. Until then the start page is shown without its buttons, and keeps their place.
 - **A running game is only for the teacher who opened it.** After "Keluar", every window of that login with a game shows the login page, also after a reload or the back
   button. The next teacher on the same laptop is not offered the game. The first one is, after logging in again, also when
-  the next teacher opened a game in the meantime: [login](06-technical.md#login).
+  the next teacher opened a game in the meantime: [login](06-technical.md#login). A login that is refused, or "Keluar" without internet, leaves the game on the screen.
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
   "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
 
