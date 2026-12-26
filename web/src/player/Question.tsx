@@ -25,7 +25,7 @@ export function QuestionBody({ text, options, lettersOnly, onPick }: { text: Rea
   return (
     <section className="flex flex-1 flex-col">
       <h1 className="my-6 text-2xl font-bold break-words text-balance">{lettersOnly ? id.player.pickLetter : text}</h1>
-      <ul className={cn('mt-auto grid gap-3', lettersOnly && 'grid-cols-2')}>
+      <ul className={cn('mt-auto grid gap-3', lettersOnly ? 'grid-cols-2' : 'grid-cols-1')}>
         {options.map((option, i) => (
           <li key={i}>
             <button
@@ -37,7 +37,7 @@ export function QuestionBody({ text, options, lettersOnly, onPick }: { text: Rea
               )}
             >
               <Letter option={i} />
-              {!lettersOnly && <span className="min-w-0 break-words">{option}</span>}
+              {!lettersOnly && <span className="min-w-0 flex-1 break-words">{option}</span>}
             </button>
           </li>
         ))}

@@ -12,7 +12,7 @@ phone / laptop --> kuis.mctm.web.id         Cloudflare, static files (React)
 | Part | Choice |
 |---|---|
 | Front end | React 19, Vite, TypeScript, Tailwind 4, Konsta UI |
-| Math and code | KaTeX and Shiki, loaded only when a question needs them |
+| Math and code | KaTeX and Shiki, loaded only when a question needs them: [details](#math-and-code) |
 | Hosting | Cloudflare Workers Static Assets, with no Worker script |
 | Back end | Go, one Kiri container, on a free local port chosen at release |
 | Live game | WebSocket (`coder/websocket`) |
@@ -97,6 +97,26 @@ version that was approved last. The script does not update itself: when `deploy/
 | `KUIS_DB_URL`, `KUIS_DB_PASSWORD`, for the limited role `kuis_server` | Settings file on the VM, readable only by root | K-040 |
 
 Never put any of these in the repo, in a Claude project, or in a cloud environment's variables. Development and tests must work without them.
+
+## Math and code
+
+`web/src/rich`: `parse.ts` finds math and code in a text (plain functions, also for the import in K-018), and `RichText.tsx` shows it on every screen.
+
+- **Loaded only when used.** KaTeX with its style is one file, Shiki another, and each language its own. A quiz without them downloads none.
+- **Loaded before the clock runs.** Every `state` message has `uses` (`math`, `code`) for the whole quiz, so phones load the files and the usual fonts in the waiting room.
+  It never says which question needs them. The server's check (`server/internal/game/uses.go`) may say yes too often, never no;
+  both sides are tested with `web/src/rich/cases.json`. The colors of one language load with its first question.
+- **A question never waits for them.** Until a file is there, or when it cannot be loaded, the source is shown and can be answered; loading is tried again.
+  When formulas appear late, taps are ignored for 0.6 seconds, because the answers move.
+- **The server reads the same marks** when it shortens questions for the recap (`rich.go` and `shorten.go` in `server/internal/game`), so a cut never goes through
+  a formula and never makes one out of money or code. A change to the rules in `parse.ts` is also made in `rich.go`, and gets a case in `cases.json`, which tests both.
+- **Never wider than the screen.** A long formula or line of code becomes a little smaller, then scrolls in its own box; a tap on it still chooses the answer.
+  It is measured again when its place or the text size around it changes, which on the projector also depends on the height of the window.
+- **The text comes from another person.** KaTeX runs without `trust` and with a limit on sizes, and links or HTML in a formula count as broken.
+  So do formulas that define commands (`\def`, `\let`, `\newcommand`, or any name with an `@`): KaTeX limits how often a command is used, not how long the result
+  gets, so a short one could freeze every screen. A formula that becomes more than 1,000,000 characters of HTML is refused too. Shiki's colors
+  become React elements, not HTML. It uses the browser's regular expressions, because the security policy blocks WebAssembly. Fonts stay separate files, because the policy
+  refuses fonts inside a style sheet (`vite.config.ts`).
 
 ## Game states
 
@@ -336,7 +356,7 @@ before the phone is told it was saved.
 - The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Connections, wrong codes, and login requests are [limited per address](#limits-per-address), but loosely, because a whole class usually shares one Wi-Fi address.
 - Google's keys are fetched at most once a minute (5 seconds after a failure or an answer without a usable key), however many tokens with a made-up key arrive. In between, the known keys keep working.
-- The server checks image type and size. User text is always rendered as text, never as HTML or code.
+- The server checks image type and size. User text is always rendered as text, never as HTML or code. The one exception is the HTML that KaTeX makes from a [formula](#math-and-code).
 - WebSocket and API requests are accepted only from the Khuizzz origin. The site and the server have different addresses, so the server allows
   exactly that site (CORS) to send the session cookie.
 - The container runs without extra privileges and with a memory limit, per the VM rules.

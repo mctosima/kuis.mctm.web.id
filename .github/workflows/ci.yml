@@ -95,10 +95,10 @@ jobs:
           psql "$DB_URL" -c "alter role kuis_server password 'test'"
           TEST_DB_ADMIN_URL="$DB_URL" TEST_DB_URL="${DB_URL/postgres@/kuis_server@}" go test -race -count=1 ./internal/store
 
-  # Plays one full quiz, writes one, and changes its settings in real browsers, so every PR is checked the same way from any device.
+  # Plays one full quiz, writes one, changes its settings, and plays one with math and code in real browsers, so every PR is checked the same way from any device.
   game:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -124,6 +124,8 @@ jobs:
         run: PW="$RUNNER_TEMP/pw" timeout 480 node .claude/skills/verify/main-editor.mjs --out screenshots/editor
       - name: Change the settings of a quiz
         run: PW="$RUNNER_TEMP/pw" timeout 420 node .claude/skills/verify/main-pengaturan.mjs --out screenshots/settings
+      - name: Play a quiz with math and code
+        run: PW="$RUNNER_TEMP/pw" timeout 240 node .claude/skills/verify/main-rumus.mjs --out screenshots/math
       - name: Share a laptop between two teachers, with login on
         run: PW="$RUNNER_TEMP/pw" timeout 300 node .claude/skills/verify/main-masuk.mjs --out screenshots/login
       - name: Check the start pages on phone and laptop sizes

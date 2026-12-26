@@ -85,7 +85,8 @@ type Game struct {
 	title         string
 	rules         settings.Rules
 	items         []*item
-	at            int // index into items
+	uses          []string // what the texts need: see uses.go
+	at            int      // index into items
 	players       []*player
 	locked        bool
 
@@ -135,6 +136,7 @@ func newGame(quiz Quiz, owner int64, code, token string, now time.Time) (*Game, 
 			it.order = shuffled(it)
 		}
 	}
+	g.uses = usesOf(g.items)
 	return g, nil
 }
 

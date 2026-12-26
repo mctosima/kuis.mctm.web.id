@@ -38,6 +38,7 @@ that you know it?*
   The settings screen saves by itself, marks what differs from the defaults, and explains when a choice weakens the quiz.
 - **Write without losing anything.** The question editor works on a laptop and on a phone, saves by itself, says which questions are unfinished,
   and never overwrites what was changed in another window. A phone preview shows each question as players will see it, while you type.
+- **Math and code.** Write LaTeX between dollar signs and code between backticks, in questions, answers, and explanations. Broken LaTeX never breaks a question.
 - **Speed earns nothing by default.** Time only breaks ties, unless the quiz turns on a speed bonus.
 
 ## How a round works
@@ -105,7 +106,7 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 | Folder | What is inside |
 |---|---|
 | [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket, Google login, saving to Postgres |
-| [`web/`](web) | React front end: `src/player` for phones, `src/host` for the teacher and the projector, `src/host/editor` for writing questions, `src/host/settings` for the quiz settings |
+| [`web/`](web) | React front end: `src/player` for phones, `src/host` for the teacher and the projector, `src/host/editor` for writing questions, `src/host/settings` for the quiz settings, `src/rich` for math (KaTeX) and code (Shiki) |
 | [`supabase/`](supabase) | Database migrations |
 | [`deploy/`](deploy) | Automatic releases after approval: [how they work](docs/06-technical.md#deployment) |
 | [`docs/`](docs/README.md) | Design documents, from gameplay to every setting |
@@ -116,7 +117,7 @@ Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.j
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
 - [x] **First private release:** database, Google login for hosts, and a site for the first tests
-- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, and settings screen (done), presets, paste questions from AI, images, math and code, ID numbers, betting with a balance
+- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen, and math and code (done), presets, paste questions from AI, images, ID numbers, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access
