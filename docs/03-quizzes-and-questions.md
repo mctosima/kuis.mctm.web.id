@@ -25,7 +25,8 @@ In question text, options, and explanations:
 - Everything else stays plain text, also a mark that is never closed. Broken LaTeX shows its source and a warning in the editor instead of breaking the
   question; the question can still be saved and played.
 - When a very long quiz has [shortened questions in the recap](09-configuration.md#not-host-settings), a formula or code that does not fit is left out as a
-  whole. Only when that would leave almost nothing, the start of it is shown: code as shorter code, and a formula as its source, never as half a formula.
+  whole. Only when that would leave less than half of the allowed length, the start of it is shown: code as shorter code, and a formula as its source,
+  never as half a formula.
 - There is no setting for this, because it only happens when the teacher types these marks.
 - In pasted JSON (planned, K-018), every LaTeX backslash must be doubled (`\\frac`). The AI prompt says so, and the import marks questions where it went wrong.
 

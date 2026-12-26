@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"kuis/internal/settings"
@@ -147,6 +148,38 @@ func TestShortenNeverMakesOrCutsMath(t *testing.T) {
 				t.Errorf("%q at %d: %q has %q", text, limit, got, math)
 			}
 		}
+	}
+}
+
+// Backticks in a formula that open no code are read as one mark, here as on the phones.
+func TestShortenBackticksInMath(t *testing.T) {
+	text := "$x``$ " + strings.Repeat("kata ", 300) + "`"
+	if got, want := shorten(text, 300), "$x``$ "+strings.TrimSpace(strings.Repeat("kata ", 58))+"…"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+
+	for text, limit := range map[string]int{
+		"$K````$−\nmodulé\nlog:```-$”}`":            14,
+		"$```$”kata `-55$$":                         10,
+		"$modulé``$$\n````kata K`log:````moduléx-−": 26,
+	} {
+		full, _ := spans(text)
+		got := shorten(text, limit)
+		if math, _ := spans(got); len(math) > len(full) || !slices.Equal(math, full[:len(math)]) {
+			t.Errorf("%q has the formulas %q, but the full text %q", got, math, full)
+		}
+	}
+}
+
+// A long row of backticks once took quadratic time, while every game waited. Here that
+// takes many seconds, and reading the row once takes milliseconds.
+func TestShortenReadsBackticksOnce(t *testing.T) {
+	const n = 50_000
+	text := "$$$" + strings.Repeat("`", n) + strings.Repeat(" ", n) + "a"
+	start := time.Now()
+	shorten(text, 300)
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("took %v", d)
 	}
 }
 

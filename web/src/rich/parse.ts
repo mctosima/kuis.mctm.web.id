@@ -90,8 +90,10 @@ function mathAt(text: string, at: number): { part: Part; end: number } | null {
   if (!display && at > 0 && ALONE.test(text.slice(at - 1, from + 2))) return null;
   for (let i = from; i < text.length; i++) {
     if (text[i] === '\\') i++;
-    else if (text[i] === '`' && codeAt(text, i)) return null; // dollars inside code are code
-    else if (!display && text[i] === '\n' && /^\n[ \t]*\n/.test(text.slice(i))) return null;
+    else if (text[i] === '`') {
+      if (codeAt(text, i)) return null; // dollars inside code are code
+      while (text[i + 1] === '`') i++; // the whole run is text, not a shorter mark in it
+    } else if (!display && text[i] === '\n' && /^\n[ \t]*\n/.test(text.slice(i))) return null;
     else if (text[i] === '$') {
       if (display && text[i + 1] !== '$') continue;
       const tex = text.slice(from, i);

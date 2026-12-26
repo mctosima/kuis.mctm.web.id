@@ -125,6 +125,7 @@ func mathAt(text []rune, at int) (length, mark int) {
 			if n, _ := codeAt(text, i); n > 0 {
 				return 0, mark // dollars inside code are code
 			}
+			i += run(text[i:], '`') - 1 // the whole run is text, not a shorter mark in it
 		case '\n':
 			if mark == 1 && blankLine(text[i+1:]) {
 				return 0, mark

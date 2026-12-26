@@ -128,5 +128,6 @@
   {"text": "$5-a$", "math": [{"tex": "5-a", "display": false}], "blocks": []},
   {"text": "Harga $5 untuk satu buku ($x + 1$)", "math": [{"tex": "x + 1", "display": false}], "blocks": []},
   {"text": "Harga (10$) atau ($x + 1$)", "math": [{"tex": "x + 1", "display": false}], "blocks": []},
-  {"text": "```php\n$total=$harga;\n````", "math": [], "blocks": ["php"]}
+  {"text": "```php\n$total=$harga;\n````", "math": [], "blocks": ["php"]},
+  {"text": "Nilai $x``$ dan tanda ` saja", "math": [{"tex": "x``", "display": false}], "blocks": []}
 ]
