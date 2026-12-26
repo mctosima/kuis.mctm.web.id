@@ -8,9 +8,7 @@ export interface Item extends Found {
   /** The teacher wants it. */
   use: boolean;
   /** The question as it was read, to recognize it when it is read again. */
-  origin?: string;
-  /** It is in the text that was read last. */
-  last?: boolean;
+  origin: Question;
   /** What looks like a lost backslash is right after all. */
   fine?: boolean;
   /** The options of the other type, as in the editor. */
@@ -77,59 +75,66 @@ export function sort(items: Item[], rules: Rules, room: number) {
   return { ready, waiting: wanted.filter((item) => !ready.includes(item)), left: items.length - wanted.length, over: Math.max(0, ready.length - room) };
 }
 
-/** Whether this is the text that was read before, corrected or with more behind it: at least half of the old one still stands at its start and end. */
-export function isSameText(old: string, text: string): boolean {
-  const most = Math.min(old.length, text.length);
-  let start = 0;
-  while (start < most && old[start] === text[start]) start++;
-  let end = 0;
-  while (end < most - start && old[old.length - 1 - end] === text[text.length - 1 - end]) end++;
-  return old.length > 0 && start + end >= old.length / 2;
-}
+const same = (a: Question, b: Question) => JSON.stringify(a) === JSON.stringify(b);
 
-/** How much of a question is the same. "Benar" and "Salah" are in every question of that type, so they say nothing. */
-const likeness = (a: Question, b: Question) =>
-  [
-    a.text.trim() !== '' && a.text === b.text,
-    a.type !== 'true_false' && a.options.length > 0 && JSON.stringify(a.options) === JSON.stringify(b.options),
-    a.explanation.trim() !== '' && a.explanation === b.explanation,
-  ].filter(Boolean).length;
+/** What a question is recognized by: not by lost backslashes or spaces. */
+function face(question: Question) {
+  const q = repair(question);
+  const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
+  return { type: q.type, text: plain(q.text), options: q.options.map(plain) };
+}
+type Face = ReturnType<typeof face>;
+
+/** How much of the options is the same, from 0 to 1, or -1 for another question. Questions such as "Manakah yang benar?" differ only in their options. */
+function likeness(a: Face, b: Face): number {
+  if (!a.text || a.type !== b.type || a.text !== b.text) return -1;
+  const most = Math.max(a.options.length, b.options.length);
+  if (a.type === 'true_false' || most === 0) return 1;
+  const left = [...b.options];
+  const shared = a.options.filter((option) => left.includes(option) && left.splice(left.indexOf(option), 1)).length;
+  return shared / most >= 0.5 ? shared / most : -1;
+}
 
 /**
  * The questions of the next answer, behind those that are there. Nothing that is there goes away, and what the teacher changed stays as it is.
- * A question that is there already is not repeated. again: the text is a corrected one, so a question that differs only partly takes the place of its old version.
+ * A question that is there already, as it was read, is not repeated. Another version of it takes its place, unless the teacher changed it: kept counts those.
  */
-export function join(items: Item[], read: { questions: Found[]; lost: Lost[] }, before: Lost[], again: boolean) {
-  const all = items.map((item): Item => ({ ...item, last: again && item.last }));
+export function join(items: Item[], read: { questions: Found[]; lost: Lost[] }, before: Lost[]) {
+  const all = items.map((item): Item => ({ ...item }));
   const free = new Set(all);
   const met = new Map<Found, Item>();
-  const meet = (one: Found, item: Item | undefined) => {
-    if (!item) return;
+  const meet = (one: Found, item: Item) => {
     free.delete(item);
     met.set(one, item);
-    item.last = true;
   };
   for (const one of read.questions) {
-    const origin = JSON.stringify(one.q);
-    meet(one, [...free].find((item) => item.origin === origin));
+    const item = [...free].find(({ origin }) => same(origin, one.q));
+    if (!item) continue;
+    meet(one, item);
+    if (!one.guessed) item.guessed = undefined; // now it was read without guessing
   }
+  const old = [...free].map((item) => ({ item, face: face(item.origin) }));
+  const pairs = read.questions
+    .filter((one) => !met.has(one))
+    .flatMap((one) => {
+      const own = face(one.q);
+      return old.map(({ item, face }) => ({ one, item, alike: likeness(face, own) }));
+    })
+    .filter(({ alike }) => alike >= 0)
+    .sort((a, b) => b.alike - a.alike);
   let replaced = 0;
-  for (const one of again ? read.questions : []) {
-    if (met.has(one)) continue;
-    let best: Item | undefined;
-    let most = 0;
-    for (const item of free) {
-      const alike = item.last && item.origin ? likeness(JSON.parse(item.origin), one.q) : 0;
-      if (alike > most) [best, most] = [item, alike];
-    }
-    meet(one, best);
-    if (!best || JSON.stringify(best.q) !== best.origin) continue;
-    Object.assign(best, { cut: undefined, guessed: undefined, fine: undefined, other: undefined, lostCorrect: undefined }, one, { number: best.number, origin: JSON.stringify(one.q) });
-    replaced++;
+  let kept = 0;
+  for (const { one, item } of pairs) {
+    if (met.has(one) || !free.has(item)) continue;
+    meet(one, item);
+    if (same(item.q, item.origin) || same(item.q, repair(item.origin))) {
+      Object.assign(item, { cut: undefined, guessed: undefined, fine: undefined, other: undefined, lostCorrect: undefined }, one, { number: item.number, origin: one.q });
+      replaced++;
+    } else if (!same(item.q, one.q)) kept++;
   }
 
   let number = Math.max(0, ...items.map((item) => item.number), before.at(-1)?.number ?? 0);
-  const known = new Map(again ? before.map((one) => [one.source, one.number]) : []);
+  const known = new Map(before.map((one) => [one.source, one.number]));
   const lost: Lost[] = [];
   let next = 0;
   const loseUntil = (end: number) => {
@@ -141,9 +146,9 @@ export function join(items: Item[], read: { questions: Found[]; lost: Lost[] }, 
   };
   for (const one of read.questions) {
     loseUntil(one.number);
-    if (!met.has(one)) all.push({ ...one, number: ++number, use: true, origin: JSON.stringify(one.q), last: true });
+    if (!met.has(one)) all.push({ ...one, number: ++number, use: true, origin: one.q });
   }
   loseUntil(Infinity);
   lost.sort((a, b) => a.number - b.number);
-  return { items: all, lost, known: met.size - replaced, replaced };
+  return { items: all, lost, known: met.size - replaced - kept, replaced, kept };
 }

@@ -1,7 +1,7 @@
 // Reads the questions out of what an AI answered: docs/03-quizzes-and-questions.md#paste-from-ai. Pure, and nothing in the text is trusted.
 // Not JSON.parse: that says only that something is wrong, and one bad question would cost all others.
 import { id } from '../../strings.ts';
-import { isCommand } from './latex.ts';
+import { isCommand, isWhole } from './latex.ts';
 import { offered, type Question, type Rules } from './questions.ts';
 
 export interface Found {
@@ -64,21 +64,61 @@ const ESCAPE_OR_DOLLAR = /\$\$?|\\(u[0-9a-fA-F]{4}|[^])/g;
 /**
  * The text between two quotes. An escape that JSON does not have, such as \s in \sin, is a backslash that was not doubled, so it stays one.
  * In a text with an undoubled command and without any doubled one, nothing was doubled, so "\\" is the line break of LaTeX and not half of it.
+ * "\\x" can be a doubled command or a line break in front of x. Next to a command that is surely undoubled it is only the first when that command exists.
  * \n, \r, and \t mean a command only between dollar signs, and only in front of the rest of one.
  */
 export function unescape(raw: string): string {
   if (!raw.includes('\\')) return raw;
   let single = false;
+  /** Valid JSON never has it. */
+  let sure = false;
   let doubled = false;
+  let known = false;
   let math = false;
   for (const { 1: c, index } of raw.matchAll(ESCAPE_OR_DOLLAR)) {
     if (c === undefined) math = !math;
-    else if (c === '\\') doubled ||= /^(?:[a-zA-Z]|\\\\)/.test(raw.slice(index + 2, index + 4));
-    else if (c.length === 1 && /[a-zA-Z]/.test(c)) single ||= !(c in ESCAPES) || ((math || c === 'b' || c === 'f') && isCommand(c, raw.slice(index + 2, index + 40)));
+    else if (c === '\\') {
+      const next = raw.slice(index + 2, index + 40);
+      const four = next.startsWith('\\\\');
+      doubled ||= four || /^[a-zA-Z]/.test(next);
+      known ||= four || isWhole(next);
+    } else if (c.length === 1 && /[a-zA-Z]/.test(c)) {
+      const command = isCommand(c, raw.slice(index + 2, index + 40));
+      sure ||= !(c in ESCAPES) || ((c === 'b' || c === 'f') && command);
+      single ||= sure || (math && command);
+    }
   }
+  const keep = single && !(sure ? known : doubled);
   return raw.replace(ESCAPE, (found, c: string) =>
-    c === '\\' ? (single && !doubled ? found : '\\') : c.length > 1 ? String.fromCharCode(parseInt(c.slice(1), 16)) : (ESCAPES[c] ?? found),
+    c === '\\' ? (keep ? found : '\\') : c.length > 1 ? String.fromCharCode(parseInt(c.slice(1), 16)) : (ESCAPES[c] ?? found),
   );
+}
+
+/** Brackets that are not closed or not opened in this text, in order. */
+function loose(text: string): string {
+  const left: string[] = [];
+  for (const [c] of text.matchAll(/[()[\]{}]/g)) {
+    if (['()', '[]', '{}'].includes(left.at(-1) + c)) left.pop();
+    else left.push(c);
+  }
+  return left.join('');
+}
+
+/**
+ * Whether two values of a list are probably one text with an unescaped "," in it: s.split(",") looks like the end of a value and the start of the next one.
+ * gaps: the spaces in front of each value, also around the comma. Valid JSON has the same ones in the whole list, or breaks its lines.
+ */
+function isSplit(list: unknown[], gaps: string[]): boolean {
+  const between = gaps.slice(1);
+  if (between.includes('') && between.some((gap) => gap !== '' && (!gap.includes('\n') || gaps[0].includes('\n')))) return true;
+  return list.some((right, i) => {
+    const left = list[i - 1];
+    if (typeof left !== 'string' || typeof right !== 'string') return false;
+    if (/\S\s+$/.test(left.slice(-9)) && /^(?:\s+\S|,)/.test(right)) return true;
+    // Not ":(" beside ":)", and not the intervals "[0, 1[" and "]0, 1]".
+    if (!/^[^()[\]{}]*[\p{L}\p{N}_]/u.test(left) || /^[\p{L}\p{N}_:;=([{]/u.test(right)) return false;
+    return ['()', '[]', '{}'].includes((loose(left).at(-1) ?? '') + (loose(right)[0] ?? ''));
+  });
 }
 
 type Fields = Map<string, unknown>;
@@ -92,7 +132,7 @@ class Reader {
   cutOff = false;
   /** A list stopped without its end, and no question came after it. */
   unclosed = false;
-  /** A quote in the current question was not escaped. */
+  /** A quote in the current question was not escaped, or probably not. */
   guessing = false;
   count = 0;
   /** Characters that may still be read, some of them many times. A text of only brackets must not take forever. */
@@ -119,12 +159,15 @@ class Reader {
     if (c === '{') return this.object(depth);
     if (c === '[') {
       const list: unknown[] = [];
-      this.at++;
-      while (this.peek() !== ']') {
+      const gaps: string[] = [];
+      for (let from = ++this.at; this.peek() !== ']'; ) {
+        gaps.push(this.text.slice(from, this.at).replace(',', ''));
         list.push(this.value(depth + 1));
+        from = this.at;
         this.comma(']');
       }
       this.at++;
+      this.guessing ||= isSplit(list, gaps);
       return list;
     }
     PLAIN.lastIndex = this.at;

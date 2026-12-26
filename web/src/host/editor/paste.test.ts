@@ -62,6 +62,13 @@ test('commands that JSON has as an escape also show that nothing was doubled', (
   for (const text of ['Folder C:\\\nu = 3', '$x$\nu = 3, C:\\ dan D:\\', '$$1 \\\\ 2\nu$$', '$1 \\\\\\\\ 2 \nu$', 'a\tan\\ b', '$x\n= \\ 2$'])
     assert.equal(unescape(JSON.stringify(text).slice(1, -1)), text, JSON.stringify(text));
 });
+test('a LaTeX line break in front of a letter survives beside a command that JSON does not have', () => {
+  const cases = String.raw`$$\begin{cases}x+y=1\\x-y=2\end{cases}$$`;
+  assert.equal(unescape(cases), cases.replace('\\b', '\b'));
+  assert.equal(unescape(String.raw`$$\begin{cases}x+y=1\\\\x-y=2\\end{cases}$$`.replace('\\b', '\\\\b')), cases, 'all doubled');
+  assert.equal(unescape(String.raw`$\sin x$ dan $\\frac{1}{2} \\times 3$`), String.raw`$\sin x$ dan $\frac{1}{2} \times 3$`, 'some doubled');
+  assert.equal(unescape(String.raw`$\\alpha$, C:\\x`), String.raw`$\alpha$, C:\x`);
+});
 test('quotes that were not escaped, real line breaks, commas too many, and round quotes', () => {
   assert.deepEqual(texts('{"questions": [{"text": "Arti kata "graf", menurutmu", "options": ["si "a"", "b",], "correct": 1,},]}'), ['Arti kata "graf", menurutmu']);
   assert.deepEqual(texts('{"questions": [{"text": "Baris\nkedua", "options": ["a", "b"], "correct": 1}]}'), ['Baris\nkedua']);
@@ -123,6 +130,19 @@ test('a question with quotes that were not escaped is only a guess', () => {
   ]) assert.equal(guess(fields).guessed, true, fields);
   assert.equal(guess(JSON.stringify(one('kata "graf" dan {"a": "b"}')).slice(1, -1)).guessed, undefined);
   assert.equal(read('{"text": "x", "options": ["a", "b"], "correct": 1, "explanation": "pakai {"a": "b"} saja"}').questions[0].guessed, true, 'also outside a list');
+});
+test('an option that a quoted comma split in two is a guess, and valid JSON is not', () => {
+  const guessed = (options: string) => read(`{"questions": [{"text": "x", "options": ${options}, "correct": 2}, ${JSON.stringify(one('Dua'))}]}`).questions.map((found) => found.guessed);
+  for (const options of [
+    '["s.split(",")", "s.split()", "s.join()"]', '["s.split(",")","s.split()"]', '["s.split(", ")", "s.split()"]', '["a", "s.split(",").pop()"]', '["f(x[",", 1])","b"]', '["print(a, sep=",")", "print(a)"]',
+    '["Tanda ",", yaitu koma", "titik"]', '["Tanda ",", yaitu koma","titik"]', '["Tanda ", " di tengah", "titik"]', '[\n  "Tanda ",", yaitu koma",\n  "titik"\n]',
+  ]) assert.deepEqual(guessed(options), [true, undefined], options);
+  for (const options of [
+    ['[0, 1)', '(0, 1]'], ['[0, 1[', ']0, 1]'], [']0, 1[', ']0, 1]', '[0, 1['], [':)', ':('], [':(', ':)'], ['Sedih :(', 'Senang :)', ';)'], ['(', ')', '[', ']'], ['.', ',', ';'], ['s.split(",")', 's.split(", ")', 's.split()'],
+    ['f(x', 'f(x)', 'f x)'], ['a) satu', 'b) dua'], ['$[0, 1)$', '$(0, 1]$'], ['', ' ', 'a '], ['-1', '(2)', '"'],
+  ]) for (const text of [JSON.stringify(options), JSON.stringify(options, null, 2), `[${options.map((o) => JSON.stringify(o)).join(', ')}]`, `[${options.map((o) => JSON.stringify(o)).join(',\n')}]`, `[ ${options.map((o) => JSON.stringify(o)).join(' , ')} ]`])
+    assert.deepEqual(guessed(text), [undefined, undefined], text);
+  assert.deepEqual(guessed('["a","b",\n"c","d"]'), [undefined, undefined], 'broken over two lines');
 });
 test('an answer that was cut off keeps every whole question, wherever it stops', () => {
   const whole = list(one('Satu', { explanation: 'Karena "x", ya' }), one('Dua'));

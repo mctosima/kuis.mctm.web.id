@@ -502,7 +502,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       />
       {asking && <Confirm title={t.newestTitle} body={t.newestBody} action={t.newestAction} onClose={() => setAsking(false)} onConfirm={openNewest} />}
       {leaving && trouble && <LeaveDialog onStay={stay} onLeave={leaveNow} />}
-      {leaving && !dirty && held.questions > 0 && <LeaveDialog title={t.paste.leaveTitle} body={t.paste.leaveBody(held.questions)} onStay={stay} onLeave={leaveNow} />}
+      {leaving && !dirty && held.questions > 0 && <LeaveDialog title={t.paste.leaveTitle} body={t.paste.leaveBody(held.questions)} action={t.paste.leave} onStay={stay} onLeave={leaveNow} />}
     </div>
   );
 }

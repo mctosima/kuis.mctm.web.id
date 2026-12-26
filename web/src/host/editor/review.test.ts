@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Found, readAnswer } from './paste.ts';
 import type { Question, Rules } from './questions.ts';
-import { damage, isReady, isSameText, type Item, join, repair, sort } from './review.ts';
+import { damage, isReady, type Item, join, repair, sort } from './review.ts';
 
 const rules: Rules = {
   limits: { questions: 100, text: 2000, option: 300, explanation: 2000 },
   types: { multiple_choice: { min: 2, max: 6 }, true_false: { min: 2, max: 2 } },
 };
 const q = (text: string, more: Partial<Question> = {}): Question => ({ type: 'multiple_choice', text, options: ['a', 'b'], correct: 1, explanation: '', ...more });
-const item = (number: number, question: Question, more: Partial<Item> = {}): Item => ({ number, q: question, use: true, ...more });
+const item = (number: number, question: Question, more: Partial<Item> = {}): Item => ({ number, q: question, use: true, origin: question, ...more });
 /** As an AI writes it when it forgets to double. */
 const undoubled = (text: string) => {
   const answer = readAnswer(`[{"text": "${text}", "options": ["a", "b"], "correct": 1}]`, rules);
@@ -49,39 +49,93 @@ test('a guessed question waits until the teacher has checked it', () => {
 const answer = (...texts: string[]) => ({ questions: texts.map((text, i): Found => ({ number: i + 1, q: q(text, { options: [`${text} a`, 'b'] }) })), lost: [] });
 const shown = (items: Item[]) => items.map((one) => [one.number, one.q.text]);
 test('the next answer comes behind what is there, with all changes', () => {
-  const { items } = join([], answer('1', '2'), [], false);
+  const { items } = join([], answer('1', '2'), []);
   items[0] = { ...items[0], q: q('1 diubah') };
-  const next = join(items, answer('3', '4'), [], false);
+  const next = join(items, answer('3', '4'), []);
   assert.deepEqual([shown(next.items), next.known, next.replaced], [[[1, '1 diubah'], [2, '2'], [3, '3'], [4, '4']], 0, 0]);
-  const third = join(next.items, { ...answer('5'), lost: [{ number: 2, source: 'x' }] }, [], false);
+  const third = join(next.items, { ...answer('5'), lost: [{ number: 2, source: 'x' }] }, []);
   assert.deepEqual([shown(third.items).length, third.lost], [5, [{ number: 6, source: 'x' }]]);
-  assert.deepEqual(shown(join(third.items, answer('7'), third.lost, false).items).at(-1), [7, '7'], 'the number of the lost one is not used again');
+  assert.deepEqual(shown(join(third.items, answer('7'), third.lost).items).at(-1), [7, '7'], 'the number of the lost one is not used again');
+  assert.deepEqual(join([], { questions: [], lost: [{ number: 1, source: 'x' }] }, [{ number: 2, source: 'x' }]).lost, [{ number: 2, source: 'x' }], 'one that is still broken keeps its number');
 });
-test('the same question is not repeated: longer text, an earlier answer, and a changed question', () => {
-  const { items } = join([], answer('1', '2'), [], false);
+test('the same question is not repeated, also when the teacher changed it', () => {
+  const { items } = join([], answer('1', '2'), []);
   items[0] = { ...items[0], q: q('1 diubah'), use: false };
-  for (const again of [true, false]) {
-    const next = join(items, answer('1', '2', '3'), [], again);
-    assert.deepEqual([shown(next.items), next.items[0].use, next.known, next.replaced], [[[1, '1 diubah'], [2, '2'], [3, '3']], false, 2, 0]);
+  const next = join(items, answer('1', '2', '3'), []);
+  assert.deepEqual([shown(next.items), next.items[0].use, next.known, next.replaced, next.kept], [[[1, '1 diubah'], [2, '2'], [3, '3']], false, 2, 0, 0]);
+  assert.deepEqual(shown(join([], answer('1', '1'), []).items), [[1, '1'], [2, '1']], 'twice in one answer is twice');
+});
+
+/** What the window shows after these answers, one after the other. */
+const after = (...answers: string[]) => {
+  let result = { ...join([], { questions: [], lost: [] }, []), fromZero: false };
+  for (const text of answers) {
+    const found = readAnswer(text, rules);
+    assert.ok(found.ok);
+    result = { ...join(result.items, found, []), fromZero: found.fromZero };
   }
-  assert.deepEqual(shown(join([], answer('1', '1'), [], false).items), [[1, '1'], [2, '1']], 'twice in one answer is twice');
+  return result;
+};
+const five = [0, 1, 2, 3, 0].map((correct, i) => q(`Soal ${i}`, { options: ['a', 'b', 'c', 'd'].map((o) => `${o}${i}`), correct, explanation: `Karena ${i}` }));
+test('an answer that counted from 0, then the corrected one: five stay five', () => {
+  const fixed = five.map((one) => ({ ...one, correct: one.correct + 1 }));
+  const { items, known, replaced, kept, fromZero } = after(JSON.stringify(five), JSON.stringify(fixed));
+  assert.deepEqual([items.map((item) => item.q), items.map((item) => item.number), known, replaced, kept, fromZero], [fixed, [1, 2, 3, 4, 5], 0, 5, 0, false]);
 });
-test('a corrected text replaces only questions of that text that the teacher left alone', () => {
-  const old = join([item(1, q('Mana yang benar?'), { origin: JSON.stringify(q('Mana yang benar?')) })], answer('A', 'B'), [], false).items;
-  const fixed = { questions: ['A', 'B'].map((text, i): Found => ({ number: i + 1, q: q(`${text} baru`, { options: [`${text} a`, 'b'] }) })), lost: [] };
-  old[1] = { ...old[1], q: q('A diubah') };
-  const next = join(old, fixed, [], true);
-  assert.deepEqual([shown(next.items), next.known, next.replaced], [[[1, 'Mana yang benar?'], [2, 'A diubah'], [3, 'B baru']], 1, 1]);
-  assert.equal(shown(join(old, fixed, [], false).items).length, 5, 'in another answer they are other questions');
-  const other = { questions: [{ number: 1, q: q('Mana yang benar?', { options: ['x', 'y'] }) }], lost: [] };
-  assert.equal(shown(join(old, other, [], true).items).length, 4, 'nor does it take the place of a question from an earlier answer');
-  const lost = [{ number: 2, source: 'x' }];
-  assert.deepEqual(join([], { questions: [], lost: [{ number: 1, source: 'x' }] }, lost, true).lost, lost, 'a question that is still broken keeps its number');
+test('an answer without doubled backslashes, then the corrected one', () => {
+  const right = [
+    q('Berapa $\\frac{1}{2} + \\theta$?', { options: ['$\\frac{1}{4}$', '$\\sin x$', '$\\neq$'] }), q('Hitung:\n$$\\begin{cases}x+y=1\\\\x-y=2\\end{cases}$$', { options: ['$\\beta$', '1'] }), q('$\\sin x \\to 0$'),
+  ];
+  const doubled = JSON.stringify(right);
+  const bare = doubled.replaceAll('\\\\', '\\');
+  const { items, replaced } = after(bare, doubled);
+  assert.deepEqual([items.map((item) => item.q), items.flatMap((item) => damage(item.q)), replaced > 0], [right, [], true]);
+  // The button that repairs formulas is not a change by the teacher.
+  const old = after(bare).items.map((item) => ({ ...item, q: repair(item.q) }));
+  const found = readAnswer(JSON.stringify(right.map((one) => ({ ...one, correct: 2 }))), rules);
+  assert.ok(found.ok);
+  const next = join(old, found, []);
+  assert.deepEqual([next.items.map((item) => item.q.correct), next.kept], [[2, 2, 2], 0]);
 });
-test('which text is a corrected one', () => {
-  const text = JSON.stringify(answer('Satu', 'Dua'));
-  assert.deepEqual([text, `${text}\n${JSON.stringify(answer('Tiga'))}`, text.replace('Dua', 'Dua belas'), text.slice(0, -20)].map((one) => isSameText(text, one)), [true, true, true, true]);
-  assert.deepEqual([isSameText(text, JSON.stringify(answer('Tiga'))), isSameText('', text), isSameText(text, 'x')], [false, false, false]);
+test('other questions stay beside each other, whatever else is the same', () => {
+  const options = ['O(1)', 'O(n)', 'O(log n)', 'O(n^2)'];
+  const base = q('Berapa kompleksitas pencarian biner?', { options, explanation: 'Lihat catatan.' });
+  for (const [name, other] of Object.entries({
+    'other text': { ...base, text: 'Berapa kompleksitas pencarian linear?' },
+    'other options': { ...base, options: ['1', '2', '3', 'O(1)'] },
+    'other type': { ...base, type: 'true_false', options: ['Benar', 'Salah'] },
+    'no text': { ...base, text: '' },
+  })) for (const [first, second] of [[base, other], [other, base]]) {
+    const { items, known, replaced, kept } = after(JSON.stringify([first]), JSON.stringify([second]));
+    assert.deepEqual([items.map((item) => item.q), known, replaced, kept], [[first, second], 0, 0, 0], name);
+  }
+  const empty = q('', { options: ['a', 'b'] });
+  assert.equal(after(JSON.stringify([empty]), JSON.stringify([{ ...empty, correct: 2 }])).items.length, 2, 'nothing to recognize it by');
+});
+test('each question gets its own new version: the most equal options first', () => {
+  const which = (...options: string[]) => q('Manakah yang benar?', { options });
+  const old = [which('a', 'b', 'c', 'd'), which('a', 'b', 'x', 'y')];
+  const { items } = after(JSON.stringify(old), JSON.stringify([which('a', 'b', 'x', 'z'), which('a', 'b', 'c', 'e'), which('a', 'b', 'x', 'w')]));
+  assert.deepEqual(items.map((item) => item.q.options.join('')), ['abce', 'abxz', 'abxw']);
+  assert.deepEqual(after(JSON.stringify(old), JSON.stringify([which('a', 'b', 'c', 'x'), old[0]])).items.map((item) => item.q.options.join('')), ['abcd', 'abcx'], 'an equal one goes before all');
+  assert.deepEqual(after(JSON.stringify([which('a', ' b ')]), JSON.stringify([q('Manakah  yang\nbenar?')])).replaced, 1, 'spaces do not matter');
+});
+test('a new version keeps what the teacher changed or left out', () => {
+  const { items } = join([], { questions: five.map((one, i) => ({ number: i + 1, q: one })), lost: [] }, []);
+  items[0] = { ...items[0], q: { ...items[0].q, text: 'Diubah', correct: 3 } };
+  items[1] = { ...items[1], use: false };
+  items[2] = { ...items[2], q: { ...items[2].q, correct: 3 } }; // already what the new version says
+  const fixed = { questions: five.map((one, i): Found => ({ number: i + 1, q: { ...one, correct: one.correct + 1 } })), lost: [] };
+  const next = join(items, fixed, []);
+  assert.deepEqual([next.items.map((item) => [item.q.text, item.q.correct, item.use]), next.known, next.replaced, next.kept],
+    [[['Diubah', 3, true], ['Soal 1', 2, false], ['Soal 2', 3, true], ['Soal 3', 4, true], ['Soal 4', 1, true]], 1, 3, 1]);
+});
+test('a question that is read again without guessing is no longer marked', () => {
+  const one = { number: 1, q: q('x') };
+  const guessed = { questions: [{ ...one, guessed: true }], lost: [] }, sure = { questions: [one], lost: [] };
+  const { items } = join([], guessed, []);
+  assert.deepEqual([items, join(items, guessed, []).items, join(items, sure, []).items].map(([item]) => isReady(item, rules)), [false, false, true]);
+  assert.equal(isReady(join([{ ...items[0], guessed: false }], guessed, []).items[0], rules), true, 'nor marked again after the teacher checked it');
 });
 
 test('hostile questions are judged quickly', () => {

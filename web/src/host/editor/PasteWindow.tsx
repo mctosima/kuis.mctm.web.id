@@ -10,12 +10,12 @@ import { later } from './parts';
 import { type Answer, readAnswer } from './paste.ts';
 import { Note, QuestionForm } from './QuestionForm';
 import { changeType, isDraft, offered, type Question, removeOption, type Rules, summary } from './questions.ts';
-import { damage, isDamaged, isReady, isSameText, issuesOf, type Item, join, repair, sort } from './review.ts';
+import { damage, isDamaged, isReady, issuesOf, type Item, join, repair, sort } from './review.ts';
 import { MathNote } from './RichHelp';
 
 const t = id.editor.paste;
-/** known, replaced: how many questions of it were here already, and how many of those got its newer version. */
-type Read = Extract<Answer, { ok: true }> & { known: number; replaced: number };
+/** How many questions of it were here already as they are, how many got its newer version, and how many have one but were changed by the teacher. */
+type Read = Extract<Answer, { ok: true }> & { known: number; replaced: number; kept: number };
 
 interface Props {
   /** While closed it keeps everything, so closing it by accident loses nothing. */
@@ -30,6 +30,7 @@ interface Props {
   onHold: (held: Held) => void;
 }
 export interface Held {
+  /** Those that the teacher wants. */
   questions: number;
   /** Something was pasted that has not been read. */
   text: boolean;
@@ -51,8 +52,8 @@ export function PasteWindow({ open, rules, room, onClose, onAdd, onHold }: Props
   // Not even on the hidden page: a next teacher at this computer must find nothing. This teacher gets everything back.
   const shown = open && !useContext(Hidden);
 
-  const count = items.length;
-  const typed = text.trim() !== '';
+  const count = items.filter((item) => item.use).length;
+  const typed = text.trim() !== '' && text !== source;
   useEffect(() => onHold({ questions: count, text: typed }), [onHold, count, typed]);
 
   if (!shown) return null;
@@ -70,7 +71,7 @@ export function PasteWindow({ open, rules, room, onClose, onAdd, onHold }: Props
       setFailed(found.reason);
       return later('paste-answer');
     }
-    const { items: joined, ...news } = join(items, found, answer?.lost ?? [], isSameText(source, text));
+    const { items: joined, ...news } = join(items, found, answer?.lost ?? []);
     setAnswer({ ...found, ...news });
     setSource(text);
     setItems(joined);
@@ -176,7 +177,7 @@ export function PasteWindow({ open, rules, room, onClose, onAdd, onHold }: Props
                   </Notice>
                 )}
                 {answer && (answer.cutOff || answer.lost.length > 0) && <p className="font-medium text-pretty">{t.nextAnswer}</p>}
-                {answer && answer.known + answer.replaced > 0 && <Notice>{t.repeated(answer.known, answer.replaced)}</Notice>}
+                {answer && answer.known + answer.replaced + answer.kept > 0 && <Notice>{t.repeated(answer.known, answer.replaced, answer.kept)}</Notice>}
                 {answer && answer.more > 0 && <Notice>{t.more(answer.more, rules.limits.questions)}</Notice>}
                 {answer?.fromZero && <Notice>{t.fromZero}</Notice>}
                 {damaged.length > 1 && (

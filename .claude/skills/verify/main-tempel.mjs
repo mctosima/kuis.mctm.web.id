@@ -264,8 +264,13 @@ await run('Jawaban lanjutan, teks yang dibetulkan, tanda kutip, dan keluar dari 
   is('an empty box leads back to them', await cards(), ['Pertanyaan 1 diubah', 'Pertanyaan 2']);
   await again(wrap(p(3), p(4)));
   is('the rest comes behind them, with the change', [await cards(), await t.main()], [['Pertanyaan 1 diubah', 'Pertanyaan 2', 'Pertanyaan 3', 'Pertanyaan 4'], 'Tambahkan 4 soal']);
-  await again(wrap({ ...p(3), text: 'Pertanyaan 3 baru' }, p(4)));
-  is('a corrected text replaces its question', [await cards(), await t.has('1 soal diganti dengan versi baru')], [['Pertanyaan 1 diubah', 'Pertanyaan 2', 'Pertanyaan 3 baru', 'Pertanyaan 4'], true]);
+  const rightOnes = () => t.page.locator('[data-question]').evaluateAll((all) => all.map((e) => [...e.querySelectorAll('li')].findIndex((o) => o.innerText.includes('Jawaban benar')) + 1));
+  await t.card(4).getByRole('checkbox').uncheck();
+  await again(wrap(...[1, 2, 3, 4].map((n) => ({ ...p(n), correct: 2 }))));
+  is('a corrected answer replaces its questions, not the changed one', [await cards(), await rightOnes(), await t.card(4).getByRole('checkbox').isChecked()], [['Pertanyaan 1 diubah', 'Pertanyaan 2', 'Pertanyaan 3', 'Pertanyaan 4'], [1, 2, 2, 2], false]);
+  is('and says so', [await t.has('3 soal diganti dengan versi baru'), await t.has('1 soal punya versi baru di teks ini, tetapi sudah kamu ubah')], [true, true]);
+  await t.card(4).getByRole('checkbox').check();
+  is('layout with those notices', await t.layout(), fine);
   await t.shot('laptop-lanjutan');
 
   await again(`[{"text": "Pertanyaan 5", "options": ["print("a", "b")", "print("a")", "print(a)"], "correct": 2}]`);
@@ -275,6 +280,9 @@ await run('Jawaban lanjutan, teks yang dibetulkan, tanda kutip, dan keluar dari 
   await t.shot('laptop-tanda-kutip');
   await t.click('Sudah cocok, soal 5');
   is('until the teacher has checked it', [await t.main(), await soon(t.focus, 'paste-edit-5')], ['Tambahkan 5 soal', 'paste-edit-5']);
+  await again('[{"text": "Pertanyaan 6", "options": ["s.split(",")", "s.split()", "s.join()"], "correct": 2}]');
+  is('an option split in two waits too', [await t.card(6).getByText('AI lupa menandai tanda kutip').isVisible(), await t.main()], [true, 'Tambahkan 5 soal']);
+  await t.card(6).getByRole('checkbox').uncheck();
   await again(wrap(wrong));
   await t.page.locator('#paste-add').click();
   await t.see('5 soal dari AI ditambahkan sebagai soal 1 sampai 5. 1 soal lagi menunggu diperbaiki');
@@ -293,9 +301,18 @@ await run('Jawaban lanjutan, teks yang dibetulkan, tanda kutip, dan keluar dari 
   await t.paste(wrap(wrong));
   await t.click('Tutup');
   await t.page.getByRole('link', { name: 'Kuis saya' }).click();
-  await t.click('Keluar tanpa menyimpan');
+  is('the quiz is saved, so the button does not say otherwise', await t.button('Keluar tanpa menyimpan').count(), 0);
+  await t.click('Keluar saja');
   await t.page.waitForURL((url) => !url.search.includes('edit'));
   is('and leaves without asking twice', t.dialogs, []);
+  await t.page.goto(`${base}/host?edit=${id}`);
+  await t.click('Tempel dari AI');
+  await t.paste(wrap(p(7)));
+  await t.card(1).getByRole('checkbox').uncheck();
+  await t.click('Tutup');
+  await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+  await t.page.waitForURL((url) => !url.search.includes('edit'));
+  is('a question that is left out does not ask', t.dialogs, []);
   await t.page.goto(`${base}/host?edit=${id}`);
   await t.page.getByRole('link', { name: 'Kuis saya' }).click();
   await t.page.waitForURL((url) => !url.search.includes('edit'));

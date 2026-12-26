@@ -62,16 +62,19 @@ What is accepted (`web/src/host/editor/paste.ts`):
   as the text of an option, when it can mean only one.
 - **An answer that was cut off** keeps its complete questions, and the page says that the rest is missing. A question that cannot be read, also one without its end, does not cost the
   others; the page says which one it was. The pasted text stays until its questions are added.
-- **A next answer** comes behind the questions that are there, and nothing that is there goes away or loses a change. A question that is there already is not repeated. When at least half of the
-  old text is still at the start and end of the new one, it counts as the same text corrected: a question of it that the teacher has not changed gets its new version. A question that was
-  already added to the quiz is not recognized, so it can be added again.
+- **A next answer** comes behind the questions that are there, and nothing that is there goes away or loses a change. A question that is there already is not repeated.
+- **A new version of a question** takes the place of the old one, for example after the AI was asked to count from 1. It is a new version when the type and the question text are the same and, for
+  multiple choice, at least half of the options too. Spaces and lost backslashes do not count, and the question is compared as it was read, not as the teacher changed it. A question that the
+  teacher changed stays, and the page says so. One that was left out stays left out. Questions within one answer are never merged.
+- So a question that the AI reworded comes in as an extra question, and the teacher leaves the old one out. One that was already added to the quiz is not recognized, so it can be added again.
 - Unknown fields are ignored, also `settings`. Everything is text, never HTML. A text that is far too long for one quiz is refused, and questions after the most that a quiz can have are left out.
 
 What is marked (`web/src/host/editor/review.ts`):
 
 - **A question that is not finished or not allowed** gives its reasons and can be changed on the spot. It is not added before it is right, not even as a draft.
 - **A question with quotes that were not escaped.** Where its texts end is then a guess: an option can be split in two, which shifts the correct one. It is not added before the teacher
-  chooses "Sudah cocok" or changes it.
+  chooses "Sudah cocok" or changes it. A quoted comma, as in `s.split(",")`, looks like valid JSON, so that question is marked when a bracket is closed in the next option, when a space or
+  comma stands at the split, or when the spaces between the options differ. That can be a false alarm, and a split without any of these signs is not seen.
 - **A formula that lost its backslash.** `\s` in `\sin` does not exist in JSON, so it stays a backslash. But `\f`, `\b`, `\t`, `\n`, and `\r` do, so `\frac` becomes an invisible character and
   "rac". The page names those commands and offers "Perbaiki rumusnya" or "Biarkan apa adanya"; until then the question is not added. A tab counts only in front of the
   rest of a known command (`latex.ts`), and a line break only when that also makes it part of a formula. Code is never touched, so a backslash that was lost there is not seen. Nothing is changed without that button.

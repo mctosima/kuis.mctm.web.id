@@ -347,8 +347,12 @@ export const id = {
       lostMany: (n: number) => `${n} soal tidak bisa dibaca karena formatnya rusak. Minta AI menulis ulang soal-soal itu saja. Yang pertama:`,
       nextAnswer: 'Sesudah itu tekan Kembali, ganti isi kotaknya dengan jawaban baru, lalu tekan Periksa soal. Soal di bawah ini tetap ada, juga yang sudah kamu ubah.',
       kept: (n: number) => `${n} soal dari jawaban sebelumnya tetap ada. Soal dari jawaban baru masuk di belakangnya.`,
-      repeated: (known: number, replaced: number) =>
-        [known > 0 && `${known} soal dari teks ini sudah ada di bawah, jadi tidak diulang. Perubahanmu tetap dipakai.`, replaced > 0 && `${replaced} soal diganti dengan versi baru dari teks ini.`].filter(Boolean).join(' '),
+      repeated: (known: number, replaced: number, kept: number) =>
+        [
+          known > 0 && `${known} soal dari teks ini sudah ada di bawah, jadi tidak diulang. Perubahanmu tetap dipakai.`,
+          replaced > 0 && `${replaced} soal diganti dengan versi baru dari teks ini.`,
+          kept > 0 && `${kept} soal punya versi baru di teks ini, tetapi sudah kamu ubah, jadi versimu yang tetap dipakai.`,
+        ].filter(Boolean).join(' '),
       more: (n: number, max: number) => `Satu kuis paling banyak ${max} soal, jadi ${n} soal terakhir tidak diambil.`,
       fromZero: 'AI mungkin menghitung nomor jawaban dari 0, bukan dari 1. Kalau begitu, tanda jawaban benar bergeser di semua soal. Periksa satu per satu, atau minta AI menghitung dari 1.',
       use: (n: number) => `Soal ${n}`,
@@ -356,7 +360,7 @@ export const id = {
       isCorrect: 'Jawaban benar',
       explanation: 'Penjelasan:',
       cut: 'Soal ini panjang sekali, jadi hanya bagian awalnya yang diambil.',
-      guessed: 'AI lupa menandai tanda kutip di dalam soal ini, jadi awal dan akhir teksnya hanya perkiraan. Cocokkan pertanyaan, jumlah dan isi pilihan, jawaban benar, dan penjelasannya dengan jawaban AI.',
+      guessed: 'Sepertinya AI lupa menandai tanda kutip di dalam soal ini, jadi awal dan akhir teksnya mungkin salah. Cocokkan pertanyaan, jumlah dan isi pilihan, jawaban benar, dan penjelasannya dengan jawaban AI.',
       checked: 'Sudah cocok',
       damaged: (commands: string[]) => `Ada rumus yang kehilangan garis miring terbalik: ${listing.format(commands)}.`,
       repair: 'Perbaiki rumusnya',
@@ -374,6 +378,7 @@ export const id = {
       nothing: 'Belum ada soal yang bisa ditambahkan.',
       leaveTitle: 'Masih ada soal dari AI yang belum ditambahkan',
       leaveBody: (n: number) => `${n} soal menunggu di “Tempel dari AI”. Kalau keluar sekarang, soal itu hilang.`,
+      leave: 'Keluar saja',
       add: (n: number) => (n ? `Tambahkan ${n} soal` : 'Tambahkan soal'),
       back: 'Kembali',
       added: (n: number, from: number, waiting: number) =>
