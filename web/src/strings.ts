@@ -33,7 +33,7 @@ export const id = {
     change: 'Ubah',
     changeLabel: 'Ubah nama atau kode',
     mayBeEmpty: '(boleh dikosongkan)',
-    idPrivate: 'Tidak tampil di layar kelas atau di HP peserta lain.',
+    idPrivate: 'Disimpan untuk pengajar. Tidak tampil di layar kelas atau di HP peserta lain.',
     idMissing: (label: string) => `Isi ${label} dulu supaya bisa masuk.`,
     idTooLong: (max: number) => `Paling banyak ${max} karakter. Periksa lagi yang kamu ketik.`,
   },

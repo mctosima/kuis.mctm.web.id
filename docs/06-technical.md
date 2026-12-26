@@ -246,8 +246,9 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
 - **An old `revision` together with a value that is refused is always `quiz_changed`.** The answer to such a save would otherwise hide that another window changed that setting, and the next
   save would overwrite it. A save whose answer was lost can therefore be repeated without a conflict only when every value was fine, or when nothing was stored. A needless
   conflict loses nothing: the page keeps what was typed and offers a new quiz.
-- **Settings that this version does not know,** for example after going back to an older release, stay stored but are not sent or used. A known setting with a stored value outside
-  its range or choices keeps the quiz from being played (`quiz_invalid`) until it is changed; the settings screen shows it.
+- **Settings that this version does not know,** for example after going back to an older release, stay stored but are not sent or used. This holds for the settings of a quiz, not for
+  running games, which do not continue then ([K-088](BACKLOG.md#known-issues)). A known setting with a stored value outside its range or choices keeps the quiz from being played
+  (`quiz_invalid`) until it is changed; the settings screen shows it.
 - **The limits that came with this screen count only when a host saves a new value:** the length of a level's name, no two levels with the same name, all points written out, and the lengths of the
   warm-up question. Older quizzes and games that continue after a restart play with what they have. Such a value is no problem on any page and does not hold up other
   settings, until the host changes it.

@@ -67,6 +67,9 @@ IDs are never reused.
 | K-084 | The [slots for whole quizzes](06-technical.md#memory) have no share per host. One host who opens many large lists at once can make others wait, or get `failed`. Idea: at most two of the three slots for one host (`server/bounded.go`) | P3 | S | Ready. Do it before K-013 |
 | K-085 | Logging out does not make the browser forget a running game. On a shared laptop, the next person can continue the game of the teacher before them. Forget it at logout, or check on the server that the game belongs to the account | P2 | S | Ready. Do it before K-013 |
 | K-086 | In the question editor and the settings, on a busy device: adding two rows quickly leaves the focus on the first new row, and a host who already moved to a button is pulled back (`later()` in `web/src/host/editor/parts.tsx`) | P3 | S | Ready |
+| K-088 | After going back to an older server version, games opened by the newer version do not continue, because `restoreGame` (`server/internal/game/restore.go`) refuses settings that it does not know. Idea: filter with `settings.Known`, also for the per-question settings | P3 | S | Ready |
+| K-089 | "Data yang disimpan" on the join page opens in the same tab, and coming back loses what was typed (name, ID number, typed code) | P3 | S | Ready |
+| K-090 | If the connection drops after the server gives a seat but before the phone receives its token, the retry says that the name is already taken | P3 | S | Ready |
 
 ## Ideas, not approved
 

@@ -65,7 +65,7 @@ async function run(name, work) {
   console.log(`-- ${name}`);
   try { await work(); } catch (e) { problems.push(`${name}: ${e.message.split('\n')[0]}`); console.log('FAIL', name, e.message.split('\n').slice(0, 6).join('\n')); }
 }
-const secret = '00RAHASIA', hint = 'Misalnya NIM atau nomor induk siswa', own = 'Tidak tampil di layar kelas atau di HP peserta lain.';
+const secret = '00RAHASIA', hint = 'Misalnya NIM atau nomor induk siswa', own = 'Disimpan untuk pengajar. Tidak tampil di layar kelas atau di HP peserta lain.';
 
 await run('Mati', async () => {
   const { code, host } = await room({}), p = await phone();

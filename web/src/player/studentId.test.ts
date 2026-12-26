@@ -12,6 +12,10 @@ test('an ID number is checked as the server does', () => {
   assert.equal(studentIdProblem('0 \t 123', required), null, 'spaces count once');
   assert.equal(studentIdProblem('012345', optional), 'student_id_too_long');
   assert.equal(studentIdProblem('😀😀😀😀😀', required), null, 'characters, not bytes');
+  assert.equal(studentIdProblem('\u200b', required), 'student_id_missing', 'a zero-width space alone is empty');
+  assert.equal(studentIdProblem('\u200b', optional), null);
+  assert.equal(studentIdProblem('123\u200b45\ufeff', required), null, 'what cannot be seen does not count');
+  assert.equal(studentIdProblem('0 \u200b \u00a0\u0085123', required), null, 'also between spaces');
 });
 
 test('an ID number goes along again only to the quiz that asked for it', () => {
