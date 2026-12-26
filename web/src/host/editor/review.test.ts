@@ -97,6 +97,8 @@ test('counting from 0 stays a doubt on each question until it has a new version'
   assert.deepEqual(marked(first, onlyA, more, JSON.stringify(fixed)), []);
   assert.deepEqual(marked(first, first), ['Soal A', 'Soal B', 'Soal C'], 'the same answer again');
   assert.deepEqual(marked(first, JSON.stringify([abc(0, 2, 1)[1], d])), ['Soal A', 'Soal B', 'Soal C'], 'unchanged in an answer without a 0');
+  assert.deepEqual(marked(JSON.stringify(abc(0, 2, 1).slice(1)), first), ['Soal B', 'Soal C', 'Soal A'], 'there before, and now in an answer with a 0');
+  assert.deepEqual(marked(first, JSON.stringify([{ ...abc(0, 2, 1)[1], explanation: 'Lain' }])), ['Soal A', 'Soal B', 'Soal C'], 'a new version with the same number');
   assert.deepEqual(after(first, onlyA, more).items.map((item) => item.q), [fixed[0], ...abc(0, 2, 1).slice(1), d, e], 'the mark is not part of a question');
 });
 test('the teacher who marks another correct answer takes the doubt about counting from 0 away', () => {

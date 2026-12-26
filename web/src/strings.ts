@@ -431,7 +431,7 @@ Aturan format:
 - "correct" adalah nomor pilihan yang benar, dihitung dari 1. Pilihan pertama adalah 1, bukan 0.
 - Jangan menulis huruf A, B, C di depan pilihan.
 - Tanda kutip di dalam teks ditulis \" dan baris baru ditulis \n.
-- Rumus ditulis dalam LaTeX di antara tanda dolar: $x^2$ di dalam kalimat, $$x^2$$ di baris sendiri. Jangan pakai \( \) atau \[ \].
+- Rumus ditulis dalam LaTeX di antara tanda dolar: $x^2$ di dalam kalimat, $$x^2$$ di baris sendiri. Jangan ada spasi tepat sesudah tanda dolar pembuka atau tepat sebelum tanda dolar penutup. Jangan pakai \( \) atau \[ \].
 - PENTING: setiap garis miring terbalik LaTeX ditulis dua kali di dalam JSON. Tulis $\\frac{1}{2}$ dan $\\theta$, bukan $\frac{1}{2}$ dan $\theta$.
 - Kode pendek ditulis di antara tanda ${'`'}. Kode beberapa baris ditulis seperti ini, dengan nama bahasanya: "${'```'}python\nprint(1)\n${'```'}"
 - Selain rumus dan kode, tulis teks biasa tanpa Markdown atau HTML.`;

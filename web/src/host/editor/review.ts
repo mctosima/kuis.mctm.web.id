@@ -115,6 +115,7 @@ export function join(items: Item[], read: { questions: Found[]; lost: Lost[] }, 
     if (!item) continue;
     meet(one, item);
     if (!one.guessed) item.guessed = undefined; // now it was read without guessing
+    if (one.fromZero && item.q.correct === item.origin.correct) item.fromZero = true;
   }
   const old = [...free].map((item) => ({ item, face: face(item.origin) }));
   const pairs = read.questions
@@ -131,7 +132,9 @@ export function join(items: Item[], read: { questions: Found[]; lost: Lost[] }, 
     if (met.has(one) || !free.has(item)) continue;
     meet(one, item);
     if (same(item.q, item.origin) || same(item.q, repair(item.origin))) {
-      Object.assign(item, { cut: undefined, guessed: undefined, fine: undefined, other: undefined, lostCorrect: undefined, fromZero: undefined }, one, { number: item.number, origin: one.q });
+      // The same number may still be one too low: only another one shows that it was counted again.
+      const doubt = item.fromZero && item.origin.correct === one.q.correct;
+      Object.assign(item, { cut: undefined, guessed: undefined, fine: undefined, other: undefined, lostCorrect: undefined, fromZero: undefined }, one, { number: item.number, origin: one.q }, doubt && { fromZero: true });
       replaced++;
     } else if (!same(item.q, one.q)) kept++;
   }
