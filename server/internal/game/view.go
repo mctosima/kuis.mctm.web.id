@@ -14,6 +14,7 @@ type State struct {
 	Type          string        `json:"type"`
 	Code          string        `json:"code"`
 	Title         string        `json:"title"`
+	Uses          []string      `json:"uses,omitempty"` // of the whole quiz: browsers load it in the waiting room
 	Phase         phase         `json:"phase"`
 	PhaseID       int           `json:"phase_id"`
 	Warmup        bool          `json:"warmup"`
@@ -117,7 +118,7 @@ func (g *Game) remaining(now time.Time) *int64 {
 
 func (g *Game) baseState(p *player, now time.Time) State {
 	s := State{
-		Type: "state", Code: g.code, Title: g.title, Phase: g.phase, PhaseID: g.phaseID,
+		Type: "state", Code: g.code, Title: g.title, Uses: g.uses, Phase: g.phase, PhaseID: g.phaseID,
 		RemainingMS: g.remaining(now),
 	}
 	number := 0

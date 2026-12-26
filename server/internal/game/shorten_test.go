@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"kuis/internal/settings"
@@ -53,6 +54,13 @@ func TestShorten(t *testing.T) {
 		"code with a backtick":    {"`` `date` satu dua tiga ``", "`` `date` satu…``"},
 		"code block, only a name": {"```" + x + "\n```", "```" + x[:13] + "…```"},
 
+		"code block with a long end": {"```\n$a=$b + $c + $d + $e\n````", "```\n$a=$b + $c…\n```"},
+		"code behind the mark":       {"```a = $b;\n$c=$d + $e;\n```", "```\na = $b;…\n```"},
+		"math in the text of math":   {`$$\text{a $x$ b} + c + d$$`, `\text{a x b} + c +…`},
+		"price before a formula":     {"$5 untuk satu ($x + 1$) ya", "$5 untuk satu…"},
+		"prices before a formula":    {"(5$) atau 6 ($x + 1$)", "(5$) atau 6…"},
+		"price cut from its number":  {"Beli $5/10/200/10/$10/5", "Beli…"},
+
 		"one dollar sign":           {"Harga $5 untuk satu buku tulis", "Harga $5 untuk satu…"},
 		"two prices":                {"Harga $5 untuk satu, $10 untuk dua", "Harga $5 untuk…"},
 		"price before math":         {"Harga $5 dan $x + y + z + w$ berapa", "Harga $5 dan…"},
@@ -72,6 +80,106 @@ func TestShorten(t *testing.T) {
 		if n := utf8.RuneCountInString(got); n > 20 {
 			t.Errorf("%s: %d characters", name, n)
 		}
+	}
+}
+
+type richCase struct {
+	Text string
+	Math []struct {
+		Tex     string
+		Display bool
+	}
+	Blocks []string
+}
+
+// spans lists the formulas and the code in text as span reads them.
+func spans(text string) (math, code []string) {
+	runes := []rune(text)
+	for i := 0; i < len(runes); {
+		length, mark := span(runes, i)
+		if part := string(runes[i : i+length]); mark > 0 && part[0] == '$' {
+			math = append(math, part)
+		} else if mark > 0 {
+			code = append(code, part)
+		}
+		i += length
+	}
+	return math, code
+}
+
+// The front end tests its parser with the same cases. Any difference can cut through a formula.
+func TestSpanReadsTextsAsTheFrontEnd(t *testing.T) {
+	for _, c := range richCases(t) {
+		var want []string
+		for _, m := range c.Math {
+			mark := "$"
+			if m.Display {
+				mark = "$$"
+			}
+			want = append(want, mark+m.Tex+mark)
+		}
+		math, code := spans(c.Text)
+		for i := range math {
+			mark := math[i][:min(run([]rune(math[i]), '$'), 2)]
+			math[i] = mark + strings.TrimSpace(strings.Trim(math[i], "$")) + mark
+			if i < len(want) && strings.HasSuffix(want[i], `\$$`) {
+				math[i] = want[i] // Trim also removed the escaped one
+			}
+		}
+		if !slices.Equal(math, want) {
+			t.Errorf("%q: math %q, want %q", c.Text, math, want)
+		}
+		blocks := slices.DeleteFunc(code, func(s string) bool { _, _, n := fenceAt([]rune(s), 0); return n == 0 })
+		if len(blocks) != len(c.Blocks) {
+			t.Errorf("%q: blocks %q, want %q", c.Text, blocks, c.Blocks)
+		}
+	}
+}
+
+// Wherever a text is cut, every formula in the result is whole, and was a formula before.
+func TestShortenNeverMakesOrCutsMath(t *testing.T) {
+	cases := richCases(t)
+	for i, c := range cases {
+		text := "Kata " + c.Text + " dan " + cases[(i+37)%len(cases)].Text + " selesai"
+		full, _ := spans(text)
+		for limit := 5; limit < utf8.RuneCountInString(text); limit++ {
+			got := shorten(text, limit)
+			if math, _ := spans(got); len(math) > len(full) || !slices.Equal(math, full[:len(math)]) {
+				t.Errorf("%q at %d: %q has %q", text, limit, got, math)
+			}
+		}
+	}
+}
+
+// Backticks in a formula that open no code are read as one mark, here as on the phones.
+func TestShortenBackticksInMath(t *testing.T) {
+	text := "$x``$ " + strings.Repeat("kata ", 300) + "`"
+	if got, want := shorten(text, 300), "$x``$ "+strings.TrimSpace(strings.Repeat("kata ", 58))+"…"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+
+	for text, limit := range map[string]int{
+		"$K````$−\nmodulé\nlog:```-$”}`":            14,
+		"$```$”kata `-55$$":                         10,
+		"$modulé``$$\n````kata K`log:````moduléx-−": 26,
+	} {
+		full, _ := spans(text)
+		got := shorten(text, limit)
+		if math, _ := spans(got); len(math) > len(full) || !slices.Equal(math, full[:len(math)]) {
+			t.Errorf("%q has the formulas %q, but the full text %q", got, math, full)
+		}
+	}
+}
+
+// A long row of backticks once took quadratic time, while every game waited. Here that
+// takes many seconds, and reading the row once takes milliseconds.
+func TestShortenReadsBackticksOnce(t *testing.T) {
+	const n = 50_000
+	text := "$$$" + strings.Repeat("`", n) + strings.Repeat(" ", n) + "a"
+	start := time.Now()
+	shorten(text, 300)
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("took %v", d)
 	}
 }
 

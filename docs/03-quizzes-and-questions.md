@@ -6,12 +6,29 @@
 
 ## Math and code
 
-Planned (K-020), for question text, options, and explanations:
+In question text, options, and explanations:
 
 - Math is LaTeX between dollar signs: `$x^2$` inside a sentence, `$$…$$` on its own line. `\$` is a normal dollar sign.
-- Code uses Markdown backticks, with a language name on a code block for syntax colors.
-- Everything else stays plain text. Broken LaTeX shows its source and a warning in the editor instead of breaking the question.
-- In pasted JSON, every LaTeX backslash must be doubled (`\\frac`). The AI prompt says so, and the import marks questions where it went wrong.
+- **Money stays text:** "Harga $5 dan $10" has no math. A formula starts with a dollar sign that has no letter before it and no space after it, and ends with one
+  that has no space before it and no digit after it. An amount followed by words is money too, also with a unit or a mark right after it:
+  "$5 atau 10$", "$5k atau 10$", "$5/kg atau 10$", "($5) atau (10$)". So is an amount before the dollar sign: "10$, 20$", "(10$)", "10$/kg", "10$-20$",
+  "10$=Rp150.000". A dollar sign alone in brackets or quotes, such as "USD ($)", is text too.
+  - Still math: an amount followed by a math word such as `sin`, `log`, or `mod` (`$2 sin x$`), and one letter after a slash that is no usual unit
+    (`$5/x atau 6/x$`). The units of one letter are m, g, l, s, and h.
+- `%` in a formula is a percent sign, with or without a backslash. In LaTeX it would start a comment and hide the rest.
+- A formula cannot define its own commands, such as with `\def`, `\let`, or `\newcommand`. It counts as broken, and the editor says why.
+- An equation number, from `\tag{1}` or from `align`, stands right behind the formula.
+- In the editor's list of questions, a `$$…$$` formula stays on the line with the text.
+- Code uses Markdown backticks: one on each side inside a sentence, three on lines of their own for a block, with a language name for syntax colors.
+  Dollar signs inside code are code. The language is a known name alone behind the opening backticks. Anything else there, such as `else`, is taken as the
+  first line of the code, so nothing is lost. `web/src/rich/languages.ts` has the names: those with colors, and those without, such as `text`, `pseudocode`, and `ruby`.
+- Everything else stays plain text, also a mark that is never closed. Broken LaTeX shows its source and a warning in the editor instead of breaking the
+  question; the question can still be saved and played.
+- When a very long quiz has [shortened questions in the recap](09-configuration.md#not-host-settings), a formula or code that does not fit is left out as a
+  whole. Only when that would leave less than half of the allowed length, the start of it is shown: code as shorter code, and a formula as its source,
+  never as half a formula.
+- There is no setting for this, because it only happens when the teacher types these marks.
+- In pasted JSON (planned, K-018), every LaTeX backslash must be doubled (`\\frac`). The AI prompt says so, and the import marks questions where it went wrong.
 
 ## Paste from AI
 

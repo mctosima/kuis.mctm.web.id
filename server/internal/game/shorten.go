@@ -46,7 +46,7 @@ func shorten(text string, limit int) string {
 	room := limit - 1
 	cut, start, mark := cutAt(runes, room, span)
 	if mark > 0 && 2*cut < room {
-		length, _ := span(runes[start:])
+		length, _ := span(runes, start)
 		before, inside, after := source(runes[start:start+length], mark)
 		if left := room - start - len(before) - len(after); left > 0 {
 			cut, _, _ = cutAt(inside, left, plain)
@@ -55,12 +55,26 @@ func shorten(text string, limit int) string {
 			return string(runes[:start]) + string(before) + part + "…" + string(after)
 		}
 	}
-	return strings.TrimSpace(string(runes[:cut])) + "…"
+	return strings.TrimSpace(string(runes[:sameUntil(runes, cut)])) + "…"
+}
+
+// sameUntil returns cut, or an earlier place when text[:cut] would be read differently
+// without the rest: "$5/$10" cut before the 10 would be a formula.
+func sameUntil(text []rune, cut int) int {
+	short := append(text[:cut:cut], '…')
+	for i := 0; i < cut; {
+		length, _ := span(short, i)
+		if full, _ := span(text, i); length != full {
+			return i
+		}
+		i += length
+	}
+	return cut
 }
 
 // cutAt returns the best place to cut text to at most room runes. When math or code is
 // in the way, it also returns where that starts and the length of its mark.
-func cutAt(text []rune, room int, span func([]rune) (length, mark int)) (cut, start, mark int) {
+func cutAt(text []rune, room int, span func(text []rune, at int) (length, mark int)) (cut, start, mark int) {
 	if len(text) <= room {
 		return len(text), 0, 0
 	}
@@ -74,7 +88,7 @@ func cutAt(text []rune, room int, span func([]rune) (length, mark int)) (cut, st
 		}
 		start = i
 		var length int
-		length, mark = span(text[i:])
+		length, mark = span(text, i)
 		i += length
 	}
 	switch {
@@ -89,25 +103,27 @@ func cutAt(text []rune, room int, span func([]rune) (length, mark int)) (cut, st
 }
 
 // source splits math or code into what may be cut, and what must stay around it. Code
-// keeps its marks, so that a dollar sign in it never looks like math. Math loses them,
-// because half a formula cannot be shown. Only a single $ stays, without its partner: it
-// may be a price after all.
+// keeps its marks, so that a dollar sign in it never looks like math. Math loses its
+// closing one, because half a formula cannot be shown: its source is then plain text.
 func source(text []rune, mark int) (before, inside, after []rune) {
 	inside = text[mark : len(text)-mark]
 	if text[0] == '$' {
 		if mark == 1 {
 			before = text[:mark]
+		} else {
+			inside = withoutDollars(inside)
 		}
 		return before, []rune(strings.TrimSpace(string(inside))), nil
 	}
-	before, after = text[:mark], text[len(text)-mark:]
-	if mark >= 3 { // a block keeps its lines, with the name of its language
-		name, code, ok := strings.Cut(string(inside), "\n")
-		if ok && len(strings.Fields(name)) <= 1 && utf8.RuneCountInString(name) <= maxLanguage && strings.TrimSpace(code) != "" {
-			before = []rune(string(before) + strings.TrimSpace(name) + "\n")
-			after = []rune("\n" + string(after))
-			return before, []rune(strings.Trim(code, "\r\n")), after
+	// The closing mark of a block may be longer.
+	before, after = text[:mark], text[:mark]
+	if name, code, length := fenceAt(text, 0); length > 0 { // a block keeps its lines, with the name of its language
+		if len(strings.Fields(name)) > 1 || utf8.RuneCountInString(name) > maxLanguage {
+			name, code = "", name+"\n"+code // the first line of the code
 		}
+		before = []rune(string(before) + strings.TrimSpace(name) + "\n")
+		after = []rune("\n" + string(after))
+		return before, []rune(strings.Trim(code, "\r\n")), after
 	}
 	inside = []rune(strings.TrimSpace(string(inside)))
 	if len(inside) > 0 && inside[0] == '`' {
@@ -116,65 +132,22 @@ func source(text []rune, mark int) (before, inside, after []rune) {
 	return before, inside, after
 }
 
-func plain([]rune) (length, mark int) { return 1, 0 }
-
-// span returns how many runes at the start of text must stay together, and for math and
-// code how long the mark on each side is. The format is in
-// docs/03-quizzes-and-questions.md#math-and-code. A mark that is never closed is plain text.
-// A single $ follows the rules of Pandoc, so that prices stay plain text: no space after
-// the opening one, and no space before or digit after the closing one.
-func span(text []rune) (length, mark int) {
-	switch text[0] {
-	case '\\':
-		if len(text) > 1 && text[1] == '$' {
-			return 2, 0
+// withoutDollars removes the marks of math inside math, as in $$\text{for $x$}$$, which
+// would become a formula of its own.
+func withoutDollars(tex []rune) []rune {
+	var out []rune
+	for i := 0; i < len(tex); i++ {
+		if tex[i] == '\\' && i+1 < len(tex) {
+			out = append(out, tex[i], tex[i+1])
+			i++
+		} else if tex[i] != '$' {
+			out = append(out, tex[i])
 		}
-	case '`':
-		mark = run(text, '`')
-		for i := mark; i < len(text); {
-			n := run(text[i:], '`')
-			if n == mark {
-				return i + n, mark
-			}
-			i += max(n, 1)
-		}
-		return mark, 0
-	case '$':
-		mark = min(run(text, '$'), 2)
-		if mark == 1 && len(text) > 1 && unicode.IsSpace(text[1]) {
-			return mark, 0
-		}
-		for i := mark; i < len(text); i++ {
-			if text[i] == '\\' {
-				i++ // \$ does not close math
-				continue
-			}
-			if text[i] == '`' {
-				if _, code := span(text[i:]); code > 0 {
-					break // dollars inside code are code
-				}
-			}
-			if run(text[i:], '$') < mark {
-				continue
-			}
-			if mark == 1 && (unicode.IsSpace(text[i-1]) || i+1 < len(text) && unicode.IsDigit(text[i+1])) {
-				break // the opening one was a price, as in "$5 dan $x$" and "$5/$10"
-			}
-			return i + mark, mark
-		}
-		return mark, 0
 	}
-	return 1, 0
+	return out
 }
 
-// run counts how often mark is repeated at the start of text.
-func run(text []rune, mark rune) int {
-	n := 0
-	for n < len(text) && text[n] == mark {
-		n++
-	}
-	return n
-}
+func plain([]rune, int) (length, mark int) { return 1, 0 }
 
 // joined reports whether the rune at i belongs to the same visible character as the one before it.
 func joined(text []rune, i int) bool {

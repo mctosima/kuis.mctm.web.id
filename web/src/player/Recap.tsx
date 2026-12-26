@@ -2,6 +2,7 @@ import { Button } from 'konsta/react';
 import { Check, X } from 'lucide-react';
 import { Desert } from '../Desert';
 import { Hat } from '../Logo';
+import { RichText } from '../rich/RichText';
 import { cn, wearsHat } from '../shared';
 import { gain, id, score } from '../strings';
 import type { GameState, RecapEntry } from '../types';
@@ -57,8 +58,8 @@ function Entries({ entries }: { entries: RecapEntry[] }) {
     <ol className="mt-4 divide-y divide-line rounded-2xl bg-tile px-4">
       {entries.map((e) => (
         <li key={e.number} className="py-4">
-          <p className="font-semibold text-pretty">
-            {e.number}. {e.text}
+          <p className="font-semibold break-words text-pretty">
+            {e.number}. <RichText text={e.text} />
           </p>
           <p className="mt-2 flex items-start gap-2">
             {e.right !== null && e.answer && (
@@ -72,14 +73,17 @@ function Entries({ entries }: { entries: RecapEntry[] }) {
               </>
             )}
             <span className={cn('min-w-0 flex-1 break-words', !e.answer && 'text-mute')}>
-              {e.answer || t.missed}
+              {e.answer ? <RichText text={e.answer} /> : t.missed}
               {e.level && <span className="text-mute"> ({e.level.toLowerCase()})</span>}
             </span>
             {e.points !== null && <span className="font-semibold tabular-nums">{gain(e.points)}</span>}
           </p>
           {e.right === false && (
-            <p className="mt-1 text-pretty">
-              {id.correct}: <strong className="font-semibold">{e.correct}</strong>
+            <p className="mt-1 break-words text-pretty">
+              {id.correct}:{' '}
+              <strong className="font-semibold">
+                <RichText text={e.correct} />
+              </strong>
             </p>
           )}
         </li>

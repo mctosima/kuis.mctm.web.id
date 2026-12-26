@@ -90,6 +90,7 @@ func restoreGame(s SavedGame, now time.Time, l Limits) (*Game, error) {
 		}
 		g.items = append(g.items, it)
 	}
+	g.uses = usesOf(g.items)
 	// The class of a recent game is on its way back and keeps its seats. An older
 	// game must not take them from a new class.
 	lastSeen := now

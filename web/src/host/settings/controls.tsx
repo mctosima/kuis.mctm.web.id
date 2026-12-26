@@ -1,6 +1,7 @@
 // One control for each type of setting. None of them knows a single setting.
 import { Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
+import { RichText } from '../../rich/RichText';
 import { cn } from '../../shared';
 import { id as words } from '../../strings';
 import type { Definition, SettingProblem, SettingsPage } from '../../types';
@@ -246,7 +247,9 @@ function Warmup({ def, value, id, describedBy, onChange, onRemove, rules, open, 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <p className="min-w-0 break-words">{q.text}</p>
+        <p className="min-w-0 flex-auto break-words">
+          <RichText text={q.text} />
+        </p>
         <HostButton id={id} aria-label={`${open ? t.questionClose : t.questionOpen}: ${def.label}`} aria-expanded={open} aria-describedby={describedBy} onClick={() => onOpen(!open)} className="-mx-3 px-3! text-accent">
           {open ? t.questionClose : t.questionOpen}
         </HostButton>

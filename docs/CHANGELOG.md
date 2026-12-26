@@ -25,6 +25,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - Changed settings are marked with their default. One or all can go back with "Kembalikan ke bawaan", and "Urungkan" undoes that.
   - The screen shows when each confidence level pays best, and warns when a choice weakens the quiz. A warning never blocks anything.
   - The start page of a quiz says in one line what differs from the defaults.
+- Math and code in questions, options, and explanations (K-020): `$x^2$`, `$$…$$`, and Markdown backticks with colors for 21 programming languages. They show on phones,
+  the projector, and in the editor's preview, and prices such as $5 stay text. The editor explains how to write them and says when a formula cannot be shown.
 - A waiting room can be closed with "Tutup ruang".
 - The server refuses floods of connections, wrong codes, and login requests from one address (K-052). A class that shares one Wi-Fi stays far below the limits,
   and another website that somebody there has open cannot use them up.
@@ -45,6 +47,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 ### Fixed
 
 - "Simpan sebagai kuis baru" in the question editor takes the settings of the quiz along, as "Duplikat" does (K-016).
+- On phones, an answer with a very long word no longer makes its tile wider than the screen (K-081).
 - Many large quizzes that are saved at the same moment no longer use up the server's memory; some saves wait a moment instead. A save that arrives
   slowly is tried again, and no longer stops the automatic saving (K-078).
 - In the question editor, an answer with a very long word no longer runs off the signboard (K-076).
