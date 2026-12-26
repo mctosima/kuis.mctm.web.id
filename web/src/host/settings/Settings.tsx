@@ -15,7 +15,7 @@ import { HostButton, listAddress, settingsAddress } from '../HostButton';
 import { Confirm } from '../Modal';
 import { Control, wide } from './controls';
 import { settingsCopier } from './copy.ts';
-import { asLevels, change, current, describe, explain, isAbout, layout, notUsed, type Reported, stable, valueOf, type Values, without } from './settings.ts';
+import { asLevels, change, current, describe, explain, isAbout, layout, notUsed, type Reported, stable, valueOf, type Values, without } from './values.ts';
 
 const t = words.settings;
 const path = (quiz: number | string) => `/api/quizzes/${encodeURIComponent(quiz)}/settings`;

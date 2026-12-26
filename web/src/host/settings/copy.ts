@@ -2,7 +2,7 @@
 import type { Problem } from '../../api.ts';
 import type { QuizEntry, SettingsPage } from '../../types.ts';
 import { type Call, maker } from '../editor/copy.ts';
-import type { Values } from './settings.ts';
+import type { Values } from './values.ts';
 
 export interface SettingsCopy {
   id: number;
