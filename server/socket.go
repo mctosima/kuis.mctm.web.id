@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -19,12 +21,14 @@ const (
 	writeTimeout = 5 * time.Second
 	helloTimeout = 10 * time.Second
 	pingEvery    = 15 * time.Second
+	closeTimeout = 5 * time.Second
 )
 
 // link is one browser connection. Messages queue up and a slow browser is
 // dropped rather than slowing the class; it reconnects and gets a snapshot.
 type link struct {
 	ws     *websocket.Conn
+	conn   net.Conn // under ws
 	out    chan []byte
 	once   sync.Once
 	done   chan struct{}
@@ -83,6 +87,9 @@ func (l *link) write() {
 						return
 					}
 				default:
+					// Close waits for the browser, and without this forever for one that
+					// began another message and never ends it.
+					_ = l.conn.SetDeadline(time.Now().Add(closeTimeout))
 					l.ws.Close(websocket.StatusCode(4000), l.reason)
 					return
 				}
@@ -91,20 +98,62 @@ func (l *link) write() {
 	}
 }
 
+// openWriter remembers the connection that becomes a WebSocket. It asks allow only when
+// websocket.Accept has checked the request and says yes to it. So what Accept refuses, such as
+// another website, cannot use up the limit of an address.
+type openWriter struct {
+	http.ResponseWriter
+	allow   func() bool
+	refused bool
+	conn    net.Conn
+}
+
+func (w *openWriter) WriteHeader(status int) {
+	switch {
+	case w.refused: // answered already
+	case status == http.StatusSwitchingProtocols && !w.allow():
+		w.refused = true
+		for _, name := range []string{"Upgrade", "Connection", "Sec-WebSocket-Accept"} {
+			w.Header().Del(name)
+		}
+		tooMany(w.ResponseWriter) // the page sees a lost connection, keeps the seat, and tries again by itself
+	default:
+		w.ResponseWriter.WriteHeader(status)
+	}
+}
+
+func (w *openWriter) Write(b []byte) (int, error) {
+	if w.refused {
+		return len(b), nil
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *openWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	if w.refused {
+		return nil, nil, errors.New("too many connections")
+	}
+	conn, buf, err := http.NewResponseController(w.ResponseWriter).Hijack()
+	w.conn = conn
+	return conn, buf, err
+}
+
 // socket accepts connections only from its own address and from the site in
 // -public-url, which has another address than the server in a release. The first
 // message says who is connecting; everything after it goes to the hub.
 func (s *server) socket(w http.ResponseWriter, r *http.Request) {
+	from := s.limits.visitor(r)
 	var site []string
 	if origin := s.siteOrigin(); origin != "" {
 		site = []string{origin}
 	}
-	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: site})
+	open := &openWriter{ResponseWriter: w, allow: func() bool { return s.limits.connections.take(from) }}
+	ws, err := websocket.Accept(open, r, &websocket.AcceptOptions{OriginPatterns: site})
 	if err != nil {
 		return
 	}
 	ws.SetReadLimit(maxMessage)
-	l := &link{ws: ws, out: make(chan []byte, sendBuffer), done: make(chan struct{})}
+	l := &link{ws: ws, conn: open.conn, out: make(chan []byte, sendBuffer), done: make(chan struct{})}
 	go l.write()
 	defer l.Close("bye")
 
@@ -123,7 +172,13 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 			l.Send(map[string]string{"type": "address", "join_url": address})
 		}
 	case "join":
-		session, err = s.hub.Join(hello, l)
+		join := func() error { session, err = s.hub.Join(hello, l); return err }
+		// Only a player without a token can search for codes. A phone with a seat always comes back.
+		if hello.Token == "" {
+			err = s.limits.tryCode(from, join)
+		} else {
+			err = join()
+		}
 	default:
 		return
 	}

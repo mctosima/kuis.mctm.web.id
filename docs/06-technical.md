@@ -324,11 +324,45 @@ before the phone is told it was saved.
 - Only the owning host can control a game, and see, change, open, or delete a quiz. For another host that quiz does not exist.
 - A host can have 200 quizzes, and the size of a quiz is limited, to protect the free database. This is server configuration, not a host setting.
 - The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
-- Rate-limit code attempts and connections per IP address, but loosely, because a whole class usually shares one Wi-Fi address.
+- Connections, wrong codes, and login requests are [limited per address](#limits-per-address), but loosely, because a whole class usually shares one Wi-Fi address.
+- Google's keys are fetched at most once a minute (5 seconds after a failure or an answer without a usable key), however many tokens with a made-up key arrive. In between, the known keys keep working.
 - The server checks image type and size. User text is always rendered as text, never as HTML or code.
 - WebSocket and API requests are accepted only from the Khuizzz origin. The site and the server have different addresses, so the server allows
   exactly that site (CORS) to send the session cookie.
 - The container runs without extra privileges and with a memory limit, per the VM rules.
+
+### Limits per address
+
+In `server/limits.go`. An address may do a number of things at once, and gets some back every second. What is refused does not count, so
+waiting always helps. A request to `/ws` that is not a WebSocket, or that comes from another website, is refused without counting. Otherwise any
+page that somebody at a school has open could use up the connections of that school.
+
+| What counts | At once | Back per second | When it is used up |
+|---|---|---|---|
+| WebSocket connections | 1200 | 50 | 429 before a connection opens. The page says "Menyambung lagi…", keeps the seat, and tries again after 0.4 seconds, then ever later, up to 5 seconds |
+| Wrong game codes | 1200 | 10 | `too_many_codes` for new players at that address, also with a right code. A right code uses nothing, and a phone that already has a seat always returns |
+| Starting or finishing a login, and sessions that do not exist | 600 | 5 | 429 `failed` ("try again in a moment"). A real session and logging out always work |
+
+**Why a school is not refused.** The server takes 120 players, so a full class can connect 10 times each at the same moment. Three such classes at one
+address, 360 phones, can each mistype the code twice and then join, all at once (1080 connections, 720 wrong codes). If they do run out, 50 connections per second let all 360
+back in within about 8 seconds. For logins, 600 is 300 teachers at once, because one login is two requests.
+
+**What it stops.** One address holds at most about 1950 connections that are not in a game (1200, plus 50 for each of the 15 seconds that one may
+last: 10 to say who it is, and up to 5 to close). At about 32 KB each that is 62 MB of the 256 MB. Trying all 900,000 codes takes one address about 25 hours, also when it sends many at the same moment.
+
+**Which address.** The release starts with `-behind-cloudflare`. Every request then comes from the Cloudflare Tunnel, and `Cf-Connecting-Ip` names the visitor;
+Cloudflare overwrites whatever the visitor sent. The header is believed only with that flag and only from a private or local address. This
+is safe because the container's port is open only on the VM itself (`127.0.0.1`), so **never publish that port wider**.
+`X-Forwarded-For` is never used, because a visitor can write it. Without a valid header a request is not limited, and the log says so: otherwise everybody would share
+one limit. With the flag, a request from any other address also gets a line in the log: its header is ignored and the address of the connection counts, so
+everybody who comes that way shares one limit. **Neither line should appear after a release**; if one does, the limits do not work as described here.
+Without the flag, the address of the connection itself counts, and this computer is not limited.
+
+- IPv6 counts per /64, because one device can use all addresses in it.
+- Each limit remembers at most 10,000 addresses. When there are more, one is forgotten, which only gives it a new start.
+- Refusals and failed logins write at most one line per 10 seconds each, without the address.
+- Somebody who floods from a school's Wi-Fi can keep others at that school from connecting while it lasts. Many addresses at once are not
+  stopped here; that is for Cloudflare.
 
 ## Privacy
 
