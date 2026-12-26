@@ -138,7 +138,7 @@ await run('Mengubah, memuat ulang, dan memainkan', async () => {
 
   // Pemain sungguhan: soal pemanasan memakai 75 detik dan tidak menanyakan keyakinan.
   const phone = await screen(null, 'phone');
-  const code = await t.page.evaluate(() => JSON.parse(localStorage.getItem('kuis:host')).code), frames = [];
+  const code = await t.page.evaluate(() => JSON.parse(localStorage.getItem('kuis:host'))[0].code), frames = [];
   phone.page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => frames.push(JSON.parse(payload))));
   await phone.open(`/?kode=${code}`);
   if (!(await phone.page.getByLabel('Kode').inputValue())) await phone.page.getByLabel('Kode').fill(code);
@@ -518,7 +518,7 @@ await run('Nama tingkat terpanjang', async () => {
   is('the start page has no sideways scroll', await over(t), 0);
   await t.click('Buka ruang tunggu');
   await t.button('Tutup ruang').waitFor();
-  const code = await t.page.evaluate(() => JSON.parse(localStorage.getItem('kuis:host')).code);
+  const code = await t.page.evaluate(() => JSON.parse(localStorage.getItem('kuis:host'))[0].code);
   await phone.open(`/?kode=${code}`);
   if (!(await phone.page.getByLabel('Kode').inputValue())) await phone.page.getByLabel('Kode').fill(code);
   await phone.page.getByLabel('Nama panggilan').fill('Rani');

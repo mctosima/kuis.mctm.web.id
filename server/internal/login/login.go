@@ -222,6 +222,15 @@ func (l *Login) User(r *http.Request) (User, error) {
 // HasSession reports whether the browser sent a session, real or not.
 func (l *Login) HasSession(r *http.Request) bool { return l.read(r, "session") != "" }
 
+// SessionKey names the session that the browser sent, real or not, without revealing it. Empty means none.
+func (l *Login) SessionKey(r *http.Request) string {
+	token := l.read(r, "session")
+	if token == "" {
+		return ""
+	}
+	return string(hash(token))
+}
+
 // End closes the session. When it cannot be removed, the browser keeps its cookie,
 // so that nobody believes to be signed out while the session still works.
 func (l *Login) End(w http.ResponseWriter, r *http.Request) error {

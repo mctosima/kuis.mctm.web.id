@@ -45,6 +45,7 @@ type SavedGame struct {
 	ID            int64
 	Title         string
 	Code          string
+	Host          int64 // as in GameRecord; also 0 when the account was deleted
 	HostTokenHash []byte
 	Settings      settings.Values // resolved when the game was opened
 	Items         []ItemRecord
@@ -94,8 +95,8 @@ func hash(token string) []byte {
 	return sum[:]
 }
 
-func (g *Game) record(quiz Quiz, host int64) GameRecord {
-	r := GameRecord{Quiz: quiz, Host: host, Code: g.code, HostTokenHash: g.hostTokenHash, Rules: g.rules}
+func (g *Game) record(quiz Quiz) GameRecord {
+	r := GameRecord{Quiz: quiz, Host: g.owner, Code: g.code, HostTokenHash: g.hostTokenHash, Rules: g.rules}
 	for _, it := range g.items {
 		r.Items = append(r.Items, ItemRecord{Question: it.q, Warmup: it.warmup, Order: it.order})
 	}

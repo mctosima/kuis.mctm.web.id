@@ -13,7 +13,7 @@ import (
 
 // LoadGames returns the recorded game the way a database would.
 func (r *fakeRecorder) LoadGames(_ context.Context, finishedAfter time.Time) ([]SavedGame, error) {
-	s := SavedGame{ID: 7, Title: r.game.Quiz.Title, Code: r.game.Code, HostTokenHash: r.game.HostTokenHash, Progress: r.progress, Idle: r.idle}
+	s := SavedGame{ID: 7, Title: r.game.Quiz.Title, Code: r.game.Code, Host: r.game.Host, HostTokenHash: r.game.HostTokenHash, Progress: r.progress, Idle: r.idle}
 	copyJSON(r.game.Rules, &s.Settings)
 	copyJSON(r.game.Items, &s.Items)
 	if s.Progress.Phase == "" {
@@ -58,7 +58,7 @@ func (tb *table) restart() {
 	}
 	tb.hub, tb.host = hub, &fakeConn{}
 	var err error
-	if tb.hostSes, err = hub.Host(Message{Code: tb.code, Token: tb.token}, tb.host); err != nil {
+	if tb.hostSes, err = hub.Host(Message{Code: tb.code, Token: tb.token}, tb.owner, tb.host); err != nil {
 		tb.t.Fatal(err)
 	}
 	for name, old := range tb.conns {
@@ -176,7 +176,7 @@ func TestClaimRisesWithEveryWindow(t *testing.T) {
 		t.Helper()
 		tb.host = &fakeConn{}
 		var err error
-		if tb.hostSes, err = tb.hub.Host(Message{Code: tb.code, Token: tb.token}, tb.host); err != nil {
+		if tb.hostSes, err = tb.hub.Host(Message{Code: tb.code, Token: tb.token}, tb.owner, tb.host); err != nil {
 			t.Fatal(err)
 		}
 	}

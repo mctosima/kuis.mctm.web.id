@@ -59,7 +59,7 @@ func restoreGame(s SavedGame, now time.Time, l Limits) (*Game, error) {
 		return nil, err
 	}
 	g := &Game{
-		id: s.ID, code: s.Code, hostTokenHash: s.HostTokenHash, title: s.Title, rules: rules,
+		id: s.ID, code: s.Code, owner: s.Host, hostTokenHash: s.HostTokenHash, title: s.Title, rules: rules,
 		at: s.Progress.Item, locked: s.Progress.Locked, phase: phase(s.Progress.Phase),
 		// Higher than any number from before the restart, so an old click cannot fit.
 		phaseID: int(now.UnixMilli()), hostLastSeen: now, finishedAt: s.FinishedAt,

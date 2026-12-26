@@ -179,7 +179,7 @@ func TestGameContinuesAfterRestart(t *testing.T) {
 	attach := func(aniName, budiName string) {
 		t.Helper()
 		var errs [3]error
-		hostSes, errs[0] = hub.Host(game.Message{Code: code, Token: token}, host)
+		hostSes, errs[0] = hub.Host(game.Message{Code: code, Token: token}, 0, host)
 		aniSes, errs[1] = hub.Join(game.Message{Code: code, Name: aniName, Token: ani.token}, ani)
 		budiSes, errs[2] = hub.Join(game.Message{Code: code, Name: budiName, Token: budi.token}, budi)
 		if err := errors.Join(errs[:]...); err != nil {

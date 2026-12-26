@@ -51,6 +51,7 @@ func (e Error) Error() string { return string(e) }
 const (
 	ErrNotFound    Error = "not_found"
 	ErrExpired     Error = "session_expired"
+	ErrNotYours    Error = "not_yours" // for the teacher's page: another account opened this game
 	ErrLocked      Error = "locked"
 	ErrLate        Error = "late_blocked"
 	ErrFinished    Error = "finished"
@@ -89,12 +90,12 @@ func (h *Hub) Create(ctx context.Context, q Quiz, host int64) (code, token strin
 	}
 	defer h.releaseCode(code)
 	token = crand.Text()
-	g, err := newGame(q, code, token, h.now())
+	g, err := newGame(q, host, code, token, h.now())
 	if err != nil {
 		return "", "", err
 	}
 	if h.rec != nil {
-		if g.id, err = h.rec.CreateGame(ctx, g.record(q, host)); err != nil {
+		if g.id, err = h.rec.CreateGame(ctx, g.record(q)); err != nil {
 			return "", "", err
 		}
 		h.keepRecording(g)
@@ -142,30 +143,39 @@ func (h *Hub) saved(g *Game, p *player, a *answer) {
 	}
 }
 
-// hosted finds a game for whoever holds its host token.
-func (h *Hub) hosted(code, token string) *Game {
+// hosted finds a game for whoever holds its host token and is logged in as the account that opened it. The
+// token alone is not enough: the browser of a shared laptop still has it when the next teacher logs in.
+func (h *Hub) hosted(code, token string, host int64) (*Game, error) {
 	g := h.games[code]
 	if g == nil || subtle.ConstantTimeCompare(g.hostTokenHash, hash(token)) != 1 {
-		return nil
-	}
-	return g
-}
-
-// Running tells whether a game can still go on. A wrong token gets the same answer as a game that does not exist.
-func (h *Hub) Running(code, token string) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	g := h.hosted(code, token)
-	return g != nil && g.phase != finished
-}
-
-// Host attaches the teacher's laptop, replacing an older window.
-func (h *Hub) Host(m Message, c Conn) (*Session, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	g := h.hosted(m.Code, m.Token)
-	if g == nil {
 		return nil, ErrExpired
+	}
+	if g.owner != host {
+		return g, ErrNotYours
+	}
+	return g, nil
+}
+
+// Running tells whether a game can still go on, and if so, whether it is another account's. A wrong token gets the
+// same answer as a game that does not exist.
+func (h *Hub) Running(code, token string, host int64) (running, others bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	g, err := h.hosted(code, token, host)
+	if g == nil || g.phase == finished {
+		return false, false
+	}
+	return err == nil, err != nil
+}
+
+// Host attaches the laptop of the teacher who opened the game, replacing an older window. host is the account, or 0
+// when login is off.
+func (h *Hub) Host(m Message, host int64, c Conn) (*Session, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	g, err := h.hosted(m.Code, m.Token, host)
+	if err != nil {
+		return nil, err
 	}
 	if g.host != nil {
 		g.host.Close("replaced")
