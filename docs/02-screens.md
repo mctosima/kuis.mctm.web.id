@@ -102,11 +102,12 @@ How it works, at `/host?edit=12`:
   and offers "Lanjutkan di sini". The server numbers the windows, so a window that was frozen in the background cannot claim the game late:
   [messages](06-technical.md#game-states).
 - **With two running games, the one that the teacher chose last is offered.** Reloading the window of the other one does not change that. When the offered game is
-  over, the other one is offered again as soon as something changes in its window.
+  over, the start page offers the other one, also when its window is closed. A browser remembers its last 5 games.
 - **Only a game that can go on is offered.** A finished game is not, and the start page asks the server about any other. Without an answer in 4 seconds it
   offers the game anyway, so a bad connection never keeps a teacher out of a class. Until then the start page is shown without its buttons, and keeps their place.
 - **A running game is only for the teacher who opened it.** After "Keluar", every window of that login shows the login page, also after a reload or the back
-  button. The next teacher on the same laptop is not offered the game. The first one is, after logging in again: [login](06-technical.md#login).
+  button. The next teacher on the same laptop is not offered the game. The first one is, after logging in again, also when
+  the next teacher opened a game in the meantime: [login](06-technical.md#login).
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
   "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
 

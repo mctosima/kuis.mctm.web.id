@@ -7,9 +7,10 @@ import { ControlBar } from './ControlBar';
 import { Finish } from './Finish';
 import { HostButton, HostLink, listAddress, resumeAddress } from './HostButton';
 import { Lobby } from './Lobby';
-import { Login } from './Login';
+import { Login, loginChange } from './Login';
 import { Paused } from './Paused';
 import { QuizList } from './QuizList';
+import { chooseRoom, findRoom, keepRoom, readRooms, type Room, without } from './rooms';
 import { Setup } from './Setup';
 import { Stage } from './Stage';
 import { useShownAgain } from './useShownAgain';
@@ -26,13 +27,6 @@ const quiz = new URLSearchParams(location.search).get('kuis');
 const edit = location.pathname === '/host' ? new URLSearchParams(location.search).get('edit') : null;
 /** The quiz whose settings are changed, /host?atur=12. */
 const adjust = location.pathname === '/host' ? new URLSearchParams(location.search).get('atur') : null;
-
-export interface Room {
-  type: 'host';
-  code: string;
-  token: string;
-  joinUrl: string;
-}
 
 /** The room is kept with the page in the window's history, so a reload and the back button find it again. */
 const ofWindow = {
@@ -64,10 +58,9 @@ const take = (room: Room | null, address?: string) => {
   ofWindow.set(room, address);
 };
 
-/** KEY holds the game that the teacher chose last, or else any other that is running. The start pages of all windows offer it. */
-const stopOffering = (room: Room) => {
-  if (saved.get<Room>(KEY)?.code === room.code) saved.set(KEY, null); // it may be another game by now
-};
+/** KEY holds the games of this browser, the one that a teacher chose last first. The start pages of all windows offer the first that can go on. */
+const rooms = () => readRooms(saved.get(KEY));
+const stopOffering = (room: Room) => saved.set(KEY, without(rooms(), room));
 const forget = (room: Room) => {
   stopOffering(room);
   saved.set(claimKey(room), null);
@@ -75,8 +68,8 @@ const forget = (room: Room) => {
   ofWindow.set(null);
 };
 
-// The teacher chose to go on with the game that was offered.
-if (location.pathname + location.search === resumeAddress) take(saved.get<Room>(KEY), '/host');
+// The teacher chose to go on with the game that was offered, which is the first one.
+if (location.pathname + location.search === resumeAddress) take(rooms()[0] ?? null, '/host');
 
 /** The editor and the settings come first, so opening them never takes over a game that is running in another window. */
 export default function HostApp() {
@@ -97,7 +90,7 @@ function Host() {
     onState: ({ phase, host }) => {
       claim(room!, host?.claim);
       if (phase === 'finished') stopOffering(room!); // the claim stays, so this window can load its final screen again
-      else if (chosen.current === room || saved.get(KEY) === null) saved.set(KEY, room); // else a newer game may be offered
+      else saved.set(KEY, (chosen.current === room ? chooseRoom : keepRoom)(rooms(), room!));
       chosen.current = null;
     },
   });
@@ -110,6 +103,21 @@ function Host() {
   useEffect(() => {
     if (gone) forget(room!);
   }, [gone, room]);
+
+  const shown = room !== null && !gone && !refused;
+  useEffect(() => {
+    if (!shown) return;
+    // After a login or logout in another window, the server decides again whether this one may show the game. The connection cannot tell:
+    // it is gone once a final screen is old, and it outlives a login that expired.
+    const before = loginChange();
+    const check = () => loginChange() !== before && location.reload();
+    window.addEventListener('storage', check);
+    window.addEventListener('pageshow', check);
+    return () => {
+      window.removeEventListener('storage', check);
+      window.removeEventListener('pageshow', check);
+    };
+  }, [shown, room]);
 
   /** Opens a new game, or takes this one back. */
   const enter = (next: Room) => {
@@ -176,14 +184,15 @@ function Start({ onOpen }: { onOpen: (room: Room) => void }) {
   /** Whether this browser has a game that can go on; null until the server has answered. */
   const [running, setRunning] = useState<boolean | null>(null);
   const check = useCallback(async () => {
-    const room = saved.get<Room>(KEY);
-    if (room) {
-      const ask = { code: room.code, token: room.token };
-      const answer = await call<{ running: boolean; other?: boolean }>('/api/games/check', 'POST', ask, { signal: AbortSignal.timeout(4_000) }).catch(() => null);
-      if (answer?.other) return setRunning(false); // of the teacher before, who may come back for it
-      if (answer?.running === false) stopOffering(room); // without an answer it may still be running
-    }
-    setRunning(saved.get<Room>(KEY) !== null);
+    const ask = async ({ code, token }: Room) => {
+      const signal = AbortSignal.timeout(4_000);
+      const answer = await call<{ running: boolean; other?: boolean }>('/api/games/check', 'POST', { code, token }, { signal }).catch(() => null);
+      if (!answer) return null; // it may still be running
+      return answer.running ? 'running' : answer.other ? 'other' : 'over'; // other: of the teacher before, who may come back for it
+    };
+    const found = await findRoom(rooms, ask, stopOffering);
+    if (found && rooms()[0]?.code !== found.code) saved.set(KEY, chooseRoom(rooms(), found)); // "Lanjutkan" opens the first
+    setRunning(found !== null);
   }, []);
   useEffect(() => void check(), [check]);
   useShownAgain(check);

@@ -5,6 +5,7 @@ import { Logo } from '../Logo';
 import { PrivacyLink } from '../PrivacyLink';
 import { cn } from '../shared';
 import { id } from '../strings';
+import { saved } from '../useGame';
 import { HostButton, HostLink, listAddress } from './HostButton';
 import { Modal } from './Modal';
 
@@ -12,6 +13,11 @@ const t = id.login;
 
 const describe = ({ kind, detail }: Problem) =>
   kind === 'wrong_address' && detail ? t.wrongAddress(detail) : (t.problems[kind] ?? offlineText);
+
+const CHANGE = 'kuis:login';
+/** Another value after every login and logout in this browser. */
+export const loginChange = () => saved.get<string>(CHANGE);
+const changed = () => saved.set(CHANGE, `${Date.now()}-${Math.random()}`);
 
 interface Account {
   login: boolean;
@@ -30,7 +36,7 @@ function finishLogin() {
   const id_token = fromGoogle.get('id_token');
   if (!id_token && !fromGoogle.has('error')) return Promise.resolve(); // the address was opened by hand
   if (!id_token) return Promise.reject({ kind: 'login_failed' } satisfies Problem);
-  return call('/api/login', 'POST', { id_token, state: fromGoogle.get('state') ?? '' });
+  return call('/api/login', 'POST', { id_token, state: fromGoogle.get('state') ?? '' }).then(changed);
 }
 
 /** Why the page is hidden after the browser's back button, or null when it is not. */
@@ -116,7 +122,12 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
     });
   };
   const start = () => !busy && run(call<{ url: string }>('/api/login/start', 'POST').then(({ url }) => location.assign(url)));
-  const leave = () => !busy && run(call('/api/logout', 'POST').then(() => location.replace(listAddress)));
+  const leave = () => !busy && run(
+      call('/api/logout', 'POST').then(() => {
+        changed();
+        location.replace(listAddress);
+      }),
+    );
 
   const alert = problem && (
     <p role="alert" className="mt-6 max-w-[40ch] text-xl font-semibold text-bad">

@@ -152,7 +152,9 @@ development, only the computer that runs the server can open the teacher page.
   login or the start page, but keeps the game, so its teacher can continue after logging in again. `POST /api/games/check` answers `"other": true` for
   a game that is still running but belongs to another account, and the page does not offer it. After a restart, `games.host_id` tells whose game it is.
 - **Logging out closes the windows of that login at once,** also the ones that show a game or its final screen. A new login in the same browser does the same.
-  The same teacher's other devices, and all players, go on.
+  The same teacher's other devices, and all players, go on. It works in two ways: the server cuts off the connections of the session that ended, and the page leaves a
+  mark in the browser's storage (`kuis:login`) that makes every window with a game load again. The second also reaches a final screen whose game the server
+  has already closed, and a window that was still connected after its login had expired. The server then decides what the window may show.
 - An expired session does not stop a class: a window that is connected stays connected. After a lost connection or a reload, the teacher must log in again.
 - A game that was opened while login was off cannot be continued after turning it on, and the other way around.
 - The server keeps a copy of all open sessions in memory. Anyone can send a made-up session, so checking one never reaches the database. A row changed

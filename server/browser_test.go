@@ -26,12 +26,16 @@ func TestServeLoginForBrowsers(t *testing.T) {
 		ClientID: "client", AdminEmail: "admin@example.com", Site: site,
 		Keys: &oidc.StaticKeySet{PublicKeys: []crypto.PublicKey{google.key.Public()}},
 	}, &hosts{Memory: login.NewMemory()})
-	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: "sample-quiz.json", quizzes: library.NewMemory(), publicURL: site, port: port, login: l}
+	limits := game.DefaultLimits
+	limits.KeepFinished = 0 // but nothing ticks here by itself, see /test/tick
+	s := &server{hub: game.NewHub(limits, nil), quizFile: "sample-quiz.json", quizzes: library.NewMemory(), publicURL: site, port: port, login: l}
 	pages := s.routes("../web/dist")
 	mux := http.NewServeMux()
 	mux.Handle("/", pages)
 	mux.HandleFunc("GET /test/google", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(google.sign(t, claimsFor(r.URL.Query(), r.URL.Query().Get("email")))))
 	})
+	// What the real server does by itself 30 minutes after the end: it closes the finished games.
+	mux.HandleFunc("GET /test/tick", func(http.ResponseWriter, *http.Request) { s.hub.Tick() })
 	t.Fatal(http.ListenAndServe("127.0.0.1:"+port, mux))
 }

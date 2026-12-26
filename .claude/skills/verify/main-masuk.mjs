@@ -3,7 +3,8 @@
 // TestServeLoginForBrowsers, yang juga menjadi pengganti Google. Halamannya harus sudah dibuat: npm run build di web/.
 //   PW=<folder playwright-core> node main-masuk.mjs [--out DIR]   (PORT=3119 untuk port lain)
 // Yang diperiksa: keluar di satu jendela menutup kuis di jendela lain, juga layar akhirnya; muat ulang, tombol kembali, dan /host?lanjut tidak membukanya
-// lagi; pengajar berikutnya tidak ditawari dan ditolak; pengajar pertama bisa melanjutkan sesudah masuk lagi.
+// lagi; pengajar berikutnya tidak ditawari dan ditolak; pengajar pertama bisa melanjutkan sesudah masuk lagi, juga bila pengajar berikutnya membuka ruang
+// sendiri; layar akhir yang sudah ditutup server dan jendela yang masuknya sudah kedaluwarsa juga tertutup.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -39,6 +40,7 @@ async function device(options) {
     const token = await fetch(`${base}/test/google?${new URLSearchParams({ email, nonce: q.get('nonce') })}`).then((r) => r.text());
     await route.fulfill({ status: 302, headers: { location: `${q.get('redirect_uri')}#${new URLSearchParams({ id_token: token, state: q.get('state') })}` } });
   });
+  await context.addInitScript(() => { window.sockets = []; window.WebSocket = class extends WebSocket { constructor(...a) { super(...a); sockets.push(this); } }; });
   return context;
 }
 const laptop = await device({ viewport: { width: 1280, height: 800 } });
@@ -67,11 +69,15 @@ const refused = async (p, go, why, shows, m) => {
 const shot = (p, name) => p.screenshot({ path: join(out, `${name}.png`) });
 
 const A = 'ani@example.com', B = 'budi@example.com';
+const openRoom = async (p) => {
+  await p.goto(`${base}/host?kuis=0`);
+  await button(p, 'Buka ruang tunggu').click();
+  await button(p, 'Tutup ruang').waitFor();
+  return p.evaluate(() => history.state.code);
+};
 const one = await open(laptop, '/host');
 await logIn(one, A);
-await one.goto(`${base}/host?kuis=0`);
-await button(one, 'Buka ruang tunggu').click();
-await button(one, 'Tutup ruang').waitFor();
+const first = await openRoom(one);
 const two = await open(laptop, '/host');
 ok(await seen(resume(two)), 'the teacher is offered the running game in a second window');
 
@@ -92,28 +98,49 @@ await button(two, 'Buka ruang tunggu').waitFor();
 ok((await resume(two).count()) === 0, 'also not on the start page of a quiz');
 await refused(two, () => two.goto(`${base}/host?lanjut`), 'not_yours', list, 'and is refused with the address of "Lanjutkan"');
 await refused(one, () => one.reload(), 'not_yours', (p) => button(p, 'Buka ruang tunggu'), 'and in the window that had the game');
+await openRoom(one);
+await one.goto(`${base}/host?daftar`);
+ok(await seen(resume(one)), 'the next teacher opens a room, leaves it, and is offered it');
 
 await logOut(two);
 await logIn(two, A);
 ok(await seen(resume(two)), 'the first teacher is offered the game again after logging in');
 await shot(two, 'laptop-pengajar-pertama-kembali');
 await resume(two).click();
-ok(await seen(button(two, 'Tutup ruang')), 'and continues it');
+ok((await seen(button(two, 'Tutup ruang'))) && (await two.evaluate(() => history.state.code)) === first, 'and continues it, not the room of the next teacher');
+
+// Dua kuis dari pengajar yang sama: yang lebih lama tetap ditawarkan, walaupun jendelanya sudah ditutup (K-082).
+await two.goto(`${base}/host?daftar`);
+await openRoom(one);
+await button(one, 'Tutup ruang').click();
+await one.getByRole('alertdialog').getByRole('button', { name: 'Tutup ruang' }).click();
+await button(one, 'Buka ruang tunggu').waitFor();
+ok(await seen(resume(one)), 'an older game without a window is offered when the newer one is over');
+await resume(one).click();
+await button(one, 'Tutup ruang').waitFor();
+ok((await one.evaluate(() => history.state.code)) === first, 'and it is the older one');
+await one.goto(`${base}/host?daftar`);
+await resume(two).click();
+await button(two, 'Tutup ruang').waitFor();
 
 // Layar akhir: juga hilang sesudah keluar. Perlu satu pemain, karena ruang tunggu yang ditutup tidak punya layar akhir.
-const phone = await device({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
-const player = await open(phone, '/');
-const code = await two.evaluate(() => JSON.parse(localStorage.getItem('kuis:host')).code);
-await player.getByLabel('Kode').fill(code);
-await player.getByLabel('Nama panggilan').fill('Citra');
-await player.getByRole('button', { name: 'Masuk', exact: true }).click();
-await player.getByText('Kamu sudah masuk.').first().waitFor();
-await two.getByRole('button', { name: /^Mulai/ }).click();
-await two.getByRole('button', { name: /^Tutup soal/ }).waitFor();
-await button(two, 'Akhiri kuis').click();
-await two.getByRole('alertdialog').or(two.getByRole('dialog')).getByRole('button', { name: 'Akhiri kuis' }).click();
 const final = (p) => button(p, 'Kembali ke Kuis saya');
-await final(two).waitFor();
+const mobile = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
+/** Satu pemain masuk ke ruang di jendela ini, lalu kuisnya diakhiri. */
+const playToEnd = async (p, phone) => {
+  const player = await open(phone, '/');
+  await player.getByLabel('Kode').fill(await p.evaluate(() => history.state.code));
+  await player.getByLabel('Nama panggilan').fill('Citra');
+  await player.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await player.getByText('Kamu sudah masuk.').first().waitFor();
+  await p.getByRole('button', { name: /^Mulai/ }).click();
+  await p.getByRole('button', { name: /^Tutup soal/ }).waitFor();
+  await button(p, 'Akhiri kuis').click();
+  await p.getByRole('alertdialog').or(p.getByRole('dialog')).getByRole('button', { name: 'Akhiri kuis' }).click();
+  await final(p).waitFor();
+  return player;
+};
+const phone = await device(mobile), player = await playToEnd(two, phone);
 await two.reload();
 ok(await seen(final(two)), 'the final screen loads again for its teacher');
 await one.goto(`${base}/host`);
@@ -123,6 +150,37 @@ await refused(two, () => two.reload(), 'login_required', enter, 'and a reload do
 await logIn(one, B);
 await refused(two, () => two.reload(), 'not_yours', list, 'nor for the next teacher');
 ok((await player.locator('main').isVisible()) && !(await player.getByText('Koneksi terputus').isVisible()), 'the player stays connected');
+
+// Layar akhir yang sudah ditutup server tidak punya koneksi lagi, tetapi juga harus hilang sesudah keluar.
+await logOut(one);
+await logIn(one, A);
+await openRoom(two);
+await playToEnd(two, await device(mobile));
+const closed = two.evaluate(() => new Promise((r) => sockets.at(-1).addEventListener('close', (e) => r(e.reason))));
+await fetch(`${base}/test/tick`);
+ok((await closed) === 'ended' && (await final(two).isVisible()), 'a final screen stays when the server has closed the game');
+await logOut(one);
+ok((await seen(enter(two))) && (await game(two).count()) === 0, 'and closes after logging out');
+
+// Masuk yang sudah kedaluwarsa: jendela yang terhubung berjalan terus, sampai ada yang masuk di laptop yang sama.
+await logIn(one, A);
+await openRoom(two);
+await laptop.clearCookies();
+await one.goto(`${base}/host?daftar`);
+await enter(one).waitFor();
+ok(await button(two, 'Tutup ruang').isVisible(), 'an expired login does not close a connected game');
+two.refused = null;
+await logIn(one, B);
+ok((await seen(button(two, 'Buka ruang tunggu'))) && (await game(two).count()) === 0 && two.refused === 'not_yours', 'but the login of the next teacher does');
+
+// Pengajar yang sama masuk lagi: kuisnya menyambung sendiri.
+await openRoom(two);
+await laptop.clearCookies();
+await one.goto(`${base}/host?daftar`);
+two.states = 0;
+await logIn(one, B);
+await two.waitForFunction(() => performance.getEntriesByType('navigation')[0].type === 'reload');
+ok((await seen(button(two, 'Tutup ruang'))) && two.states > 0, 'when the same teacher logs in again, the game comes back by itself');
 
 // Pengajar yang memakai HP, lalu keluar di tab lain.
 const teacher = await open(phone, '/host');
