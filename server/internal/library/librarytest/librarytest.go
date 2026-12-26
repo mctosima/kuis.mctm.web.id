@@ -4,6 +4,7 @@ package librarytest
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"reflect"
 	"slices"
@@ -16,7 +17,7 @@ import (
 	"kuis/internal/settings"
 )
 
-// Run needs two hosts without quizzes. It leaves none behind.
+// Run needs two hosts without quizzes or presets. It leaves none behind.
 func Run(t *testing.T, lib library.Library, host, other int64) {
 	ctx := t.Context()
 	must := func(err error) {
@@ -139,6 +140,7 @@ func Run(t *testing.T, lib library.Library, host, other int64) {
 	for _, e := range entries {
 		must(lib.DeleteQuiz(ctx, host, e.ID))
 	}
+	presets(t, lib, host, other)
 }
 
 // saveQuestions needs a quiz with two questions, and leaves it as it was.
@@ -378,4 +380,164 @@ func saveSettings(t *testing.T, lib library.Library, host, id int64) {
 	if save(now, before.Settings).Revision != first {
 		t.Error("the old settings got a new revision")
 	}
+}
+
+func presets(t *testing.T, lib library.Library, host, other int64) {
+	ctx := t.Context()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	// "Ujian*" is the one for new quizzes.
+	names := func(host int64) string {
+		t.Helper()
+		list, err := lib.Presets(ctx, host)
+		must(err)
+		if list == nil {
+			t.Error("an empty list must not become null in JSON")
+		}
+		text := ""
+		for _, p := range list {
+			text += p.Name + map[bool]string{true: "* ", false: " "}[p.ForNew]
+		}
+		return text
+	}
+	is := func(host int64, want string) {
+		t.Helper()
+		if got := names(host); got != want {
+			t.Errorf("presets %q, want %q", got, want)
+		}
+	}
+	forNew := func(host int64, want string) {
+		t.Helper()
+		values, err := lib.ForNewQuizzes(ctx, host)
+		must(err)
+		if got := string(values["time_limit"]); got != want || values == nil != (want == "") {
+			t.Errorf("a new quiz starts with %s, want time_limit %q", values, want)
+		}
+	}
+	limit := func(seconds string) settings.Values { return settings.Values{"time_limit": json.RawMessage(seconds)} }
+	add := func(host int64, name, seconds string, mark bool) library.Preset {
+		t.Helper()
+		p, err := lib.AddPreset(ctx, host, library.Preset{ID: 7, Name: name, Values: limit(seconds), ForNew: mark})
+		must(err)
+		return p
+	}
+	fails := func(what string, err, want error) {
+		t.Helper()
+		if !errors.Is(err, want) {
+			t.Errorf("%s: %v, want %v", what, err, want)
+		}
+	}
+	change := func(id int64, c library.PresetChange) error {
+		_, err := lib.ChangePreset(ctx, host, id, c)
+		return err
+	}
+	yes, no := true, false
+
+	is(host, "")
+	forNew(host, "")
+	exam := add(host, "Ujian", "60", false)
+	quick := add(host, "Cepat", "10", true)
+	is(host, "Ujian Cepat* ")
+	forNew(host, "10")
+	forNew(other, "")
+	is(other, "")
+
+	// The same save again is fine, also with other capitals. It can set the mark, but not take it away.
+	if again := add(host, "UJIAN", "60", true); again.ID != exam.ID || again.Name != "Ujian" || !again.ForNew {
+		t.Errorf("saved again: %+v", again)
+	}
+	if again := add(host, "Ujian", "60", false); again.ID != exam.ID || !again.ForNew {
+		t.Errorf("saved once more: %+v", again)
+	}
+	is(host, "Ujian* Cepat ")
+	_, err := lib.AddPreset(ctx, host, library.Preset{Name: "ujian", Values: limit("61"), ForNew: true})
+	fails("another content with a taken name", err, library.ErrPresetTaken)
+
+	// Every change on its own.
+	taken, own, free := "cepat", "uJIAN", "Kuis Jumat é"
+	fails("rename to a taken name", change(exam.ID, library.PresetChange{Name: &taken}), library.ErrPresetTaken)
+	must(change(exam.ID, library.PresetChange{Name: &own}))
+	must(change(exam.ID, library.PresetChange{Name: &free}))
+	is(host, "Kuis Jumat é* Cepat ")
+	must(change(quick.ID, library.PresetChange{ForNew: &yes}))
+	is(host, "Kuis Jumat é Cepat* ")
+	next := settings.Values{"time_limit": json.RawMessage("20"), "leaderboard.size": json.RawMessage("5"), "podium.enabled": json.RawMessage("false")}
+	must(change(quick.ID, library.PresetChange{Values: &next}))
+	forNew(host, "20")
+	if list, err := lib.Presets(ctx, host); err != nil || len(list[1].Values) != 2 || string(list[1].Values["podium.enabled"]) != "false" || string(list[0].Values["time_limit"]) != "60" {
+		t.Errorf("after replacing: %+v, %v", list, err)
+	}
+	bad := settings.Values{"time_limit": json.RawMessage("4"), "podium.enabled": json.RawMessage("true")}
+	var refused library.Refused
+	if err := change(quick.ID, library.PresetChange{Values: &bad}); !errors.As(err, &refused) || len(refused.Problems) != 1 {
+		t.Errorf("a value that cannot be used: %v", err)
+	}
+	forNew(host, "20")
+	must(change(quick.ID, library.PresetChange{ForNew: &no}))
+	forNew(host, "")
+
+	// Another host has the same names, and cannot reach these.
+	theirs := add(other, "Cepat", "30", true)
+	is(host, "Kuis Jumat é Cepat ")
+	for what, id := range map[string]int64{"another host's": theirs.ID, "an unknown one": 1 << 60} {
+		fails("rename "+what, change(id, library.PresetChange{Name: &free}), library.ErrNoPreset)
+		fails("replace "+what, change(id, library.PresetChange{Values: &next}), library.ErrNoPreset)
+		fails("mark "+what, change(id, library.PresetChange{ForNew: &yes}), library.ErrNoPreset)
+		fails("delete "+what, lib.DeletePreset(ctx, host, id), library.ErrNoPreset)
+	}
+	is(other, "Cepat* ")
+	must(lib.DeletePreset(ctx, other, theirs.ID))
+	forNew(other, "")
+
+	// What this version does not know stays stored, as in a quiz.
+	strange, err := lib.AddPreset(ctx, host, library.Preset{Name: "Versi lain", Values: settings.Values{"baru.sekali": json.RawMessage("1")}})
+	must(err)
+	must(change(strange.ID, library.PresetChange{Values: &next}))
+	if list, err := lib.Presets(ctx, host); err != nil || string(list[2].Values["baru.sekali"]) != "1" || len(list[2].Values) != 3 {
+		t.Errorf("a setting of another version: %+v, %v", list, err)
+	}
+
+	// Many windows at the same moment: the limit holds, one name is there once, and one mark is left.
+	must(change(quick.ID, library.PresetChange{ForNew: &yes}))
+	var wg sync.WaitGroup
+	for n := range library.MaxPresets + 5 {
+		wg.Go(func() {
+			_, err := lib.AddPreset(ctx, host, library.Preset{Name: fmt.Sprint("Banyak ", n/2), Values: limit("50"), ForNew: true})
+			if err != nil && !errors.Is(err, library.ErrPresetsFull) {
+				t.Errorf("saving at the same moment: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	for n := range library.MaxPresets {
+		if _, err := lib.AddPreset(ctx, host, library.Preset{Name: fmt.Sprint("Lagi ", n), Values: limit("50")}); err != nil {
+			fails("one too many", err, library.ErrPresetsFull)
+		}
+	}
+	list, err := lib.Presets(ctx, host)
+	must(err)
+	marks, seen := 0, map[string]bool{}
+	for _, p := range list {
+		if p.ForNew {
+			marks++
+		}
+		if seen[p.Name] {
+			t.Errorf("%q is there twice", p.Name)
+		}
+		seen[p.Name] = true
+	}
+	if len(list) != library.MaxPresets || marks != 1 {
+		t.Errorf("%d presets with %d marks", len(list), marks)
+	}
+	if again := add(host, list[0].Name, "60", false); again.ID != list[0].ID { // a repeat is not one more
+		t.Errorf("saved again when it is full: %+v", again)
+	}
+	for _, p := range list {
+		must(lib.DeletePreset(ctx, host, p.ID))
+	}
+	is(host, "")
 }

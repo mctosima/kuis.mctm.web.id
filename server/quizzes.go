@@ -57,9 +57,10 @@ func (s *server) quiz(ctx context.Context, host, id int64) (game.Quiz, error) {
 // broken is a mistake in the quiz itself, which the host can read and fix.
 type broken struct{ error }
 
-// refuse answers a request about a quiz that did not work.
+// refuse answers a request about a quiz or a preset that did not work.
 func refuse(w http.ResponseWriter, what string, err error) {
 	var wrong broken
+	var refused library.Refused
 	switch {
 	case errors.Is(err, library.ErrNotFound):
 		reply(w, http.StatusNotFound, map[string]string{"error": "quiz_not_found"})
@@ -71,6 +72,16 @@ func refuse(w http.ResponseWriter, what string, err error) {
 		reply(w, http.StatusConflict, map[string]string{"error": "quiz_changed"})
 	case errors.Is(err, library.ErrTooMany):
 		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "question_limit"})
+	case errors.Is(err, library.ErrNoPreset):
+		reply(w, http.StatusNotFound, map[string]string{"error": "preset_not_found"})
+	case errors.Is(err, library.ErrPresetsFull):
+		reply(w, http.StatusConflict, map[string]string{"error": "preset_limit"})
+	case errors.Is(err, library.ErrPresetName):
+		reply(w, http.StatusBadRequest, map[string]string{"error": "preset_name_invalid"})
+	case errors.Is(err, library.ErrPresetTaken):
+		reply(w, http.StatusConflict, map[string]string{"error": "preset_name_taken"})
+	case errors.As(err, &refused):
+		reply(w, http.StatusUnprocessableEntity, map[string]any{"error": "preset_invalid", "problems": refused.Problems})
 	case errors.As(err, &wrong):
 		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "quiz_invalid", "detail": wrong.Error()})
 	default:
@@ -159,7 +170,8 @@ func (s *server) listQuizzes(w http.ResponseWriter, r *http.Request, host int64)
 }
 
 // addQuiz makes an empty quiz, or a copy of the one in "from". "settings_from" copies only the settings of a quiz.
-// "settings" replace those of "from", and stand in for those of "settings_from" when that quiz is gone.
+// "settings" replace those of "from", and stand in for those of "settings_from" when that quiz is gone. With none of
+// the three, the quiz starts with the preset that the host marked for new quizzes.
 func (s *server) addQuiz(w http.ResponseWriter, r *http.Request, host int64) {
 	var ask struct {
 		Title        string          `json:"title"`
@@ -184,6 +196,10 @@ func (s *server) addQuiz(w http.ResponseWriter, r *http.Request, host int64) {
 		} else if errors.Is(err, library.ErrNotFound) {
 			err = nil
 		}
+	}
+	if err == nil && ask.From == nil && ask.SettingsFrom == nil && ask.Settings == nil {
+		q.Settings, err = s.quizzes.ForNewQuizzes(r.Context(), host)
+		q.Settings = settings.Usable(q.Settings)
 	}
 	if err == nil {
 		if ask.Settings != nil && !copied {

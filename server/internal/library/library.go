@@ -16,8 +16,10 @@ import (
 
 // These protect the server. They are server configuration, not host settings.
 const (
-	MaxQuizzes = 200 // per host
-	MaxTitle   = 100 // characters
+	MaxQuizzes    = 200 // per host
+	MaxTitle      = 100 // characters
+	MaxPresets    = 20  // per host
+	MaxPresetName = 40  // characters
 )
 
 // Limits protect the server too. The editor gets them with the questions. Texts are in characters.
@@ -60,9 +62,10 @@ var (
 	ErrTooMany  = errors.New("the quiz has too many questions")
 )
 
-// Library stores quizzes. Every method works only on the quizzes of the given
+// Library stores quizzes and presets. Every method works only on those of the given
 // host, which is a user id, or 0 when login is off.
 type Library interface {
+	PresetLibrary
 	// Quizzes returns the newest first.
 	Quizzes(ctx context.Context, host int64) ([]Entry, error)
 	Quiz(ctx context.Context, host, id int64) (game.Quiz, error)
@@ -110,17 +113,19 @@ func ChangeSettings(stored settings.Values, revision string, sent settings.Value
 }
 
 // CleanTitle removes what cannot be seen and checks the length.
-func CleanTitle(title string) (string, error) {
-	title = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+func CleanTitle(title string) (string, error) { return cleanLine(title, MaxTitle, ErrTitle) }
+
+func cleanLine(text string, most int, wrong error) (string, error) {
+	text = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
 		if unicode.IsPrint(r) || unicode.IsSpace(r) {
 			return r
 		}
 		return -1
-	}, title)), " ")
-	if title == "" || len([]rune(title)) > MaxTitle {
-		return "", ErrTitle
+	}, text)), " ")
+	if text == "" || len([]rune(text)) > most {
+		return "", wrong
 	}
-	return title, nil
+	return text, nil
 }
 
 // Revision stands for the content of the questions, so two windows can tell

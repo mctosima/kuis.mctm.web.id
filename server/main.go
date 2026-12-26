@@ -157,6 +157,11 @@ func (s *server) routes(web string) http.Handler {
 	api.HandleFunc("PUT /api/quizzes/{id}/questions", s.hostOnly(s.bounded(maxQuestionsBody, 0, s.saveQuestions)))
 	api.HandleFunc("GET /api/quizzes/{id}/settings", s.hostOnly(s.bounded(0, maxSettingsBody, s.settings)))
 	api.HandleFunc("PUT /api/quizzes/{id}/settings", s.hostOnly(s.bounded(maxSettingsBody, 0, s.saveSettings)))
+	api.HandleFunc("GET /api/presets", s.hostOnly(s.bounded(0, maxPresetsAnswer, s.presets)))
+	api.HandleFunc("POST /api/presets", s.hostOnly(s.bounded(maxSettingsBody, 0, s.addPreset)))
+	api.HandleFunc("PUT /api/presets/{id}", s.hostOnly(s.bounded(maxSettingsBody, 0, s.replacePreset)))
+	api.HandleFunc("PATCH /api/presets/{id}", s.hostOnly(s.bounded(maxQuizBody, maxSettingsBody, s.editPreset)))
+	api.HandleFunc("DELETE /api/presets/{id}", s.hostOnly(s.deletePreset))
 	api.HandleFunc("POST /api/games", s.hostOnly(s.bounded(maxQuizBody, 0, s.createGame)))
 	api.HandleFunc("POST /api/games/check", s.hostOnly(s.checkGame))
 	if s.login != nil {

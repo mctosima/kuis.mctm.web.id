@@ -151,6 +151,11 @@ func TestWhichRequestsNeedASlot(t *testing.T) {
 		t.Fatal(err)
 	}
 	one := fmt.Sprint("/api/quizzes/", id)
+	saved, err := s.quizzes.AddPreset(t.Context(), 0, library.Preset{Name: "Uji"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	preset := fmt.Sprint("/api/presets/", saved.ID)
 	routes := s.routes(t.TempDir())
 	defer fillSlots(t, s)()
 	for _, c := range []struct {
@@ -160,6 +165,8 @@ func TestWhichRequestsNeedASlot(t *testing.T) {
 		{"GET", "/api/quizzes", "", 503}, {"POST", "/api/quizzes", `{"title":"x","from":0}`, 503}, {"GET", one, "", 503},
 		{"GET", one + "/questions", "", 503}, {"PUT", one + "/questions", `{"questions":[]}`, 503}, {"POST", "/api/games", "{}", 503},
 		{"GET", one + "/settings", "", 503}, {"PUT", one + "/settings", `{"values":{}}`, 503},
+		{"GET", "/api/presets", "", 503}, {"POST", "/api/presets", `{"name":"x","values":{}}`, 503}, {"PUT", preset, `{"values":{}}`, 503}, {"PATCH", preset, "{}", 503},
+		{"DELETE", preset, "", 200},
 		{"GET", "/api/me", "", 200}, {"POST", "/api/games/check", "{}", 200}, {"PATCH", one, `{"title":"Baru"}`, 200}, {"DELETE", one, "", 200},
 	} {
 		limit := ample

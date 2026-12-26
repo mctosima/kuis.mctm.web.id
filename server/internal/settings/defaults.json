@@ -122,5 +122,27 @@
      "label": "Peserta terlambat", "help": ""},
     {"key": "join.max_players", "group": "joining", "type": "int", "min": 1, "max": 120, "default": null, "null_label": "Sesuai batas server", "start": 40,
      "label": "Jumlah peserta paling banyak", "help": ""}
+  ],
+  "presets": [
+    {"key": "classroom", "label": "Kelas", "help": "Aturan bawaan Khuizzz, dengan keyakinan, diskusi, dan papan peringkat.", "values": {}},
+    {"key": "quick_test", "label": "Ujian singkat", "help": "Tanpa keyakinan, pemanasan, diskusi, papan peringkat, dan tiga besar. Pilihan diacak tiap peserta, dan jawaban benar baru tampil di akhir.", "values": {
+       "confidence.enabled": false,
+       "warmup.enabled": false,
+       "discussion.enabled": false,
+       "leaderboard.show": "never",
+       "podium.enabled": false,
+       "shuffle_options": "per_player",
+       "reveal.correct_answer": "at_end"}},
+    {"key": "relaxed", "label": "Santai", "help": "Tanpa keyakinan, jadi jawaban salah tidak mengurangi poin.", "values": {
+       "confidence.enabled": false}},
+    {"key": "race", "label": "Balapan", "help": "Makin cepat menjawab benar, makin banyak poinnya. Tanpa keyakinan dan diskusi.", "values": {
+       "confidence.enabled": false,
+       "discussion.enabled": false,
+       "speed_bonus.max": 500}},
+    {"key": "strict_confidence", "label": "Keyakinan ketat", "help": "Yakin tetapi salah mengurangi banyak poin. Untuk kelas yang sudah terbiasa menilai keyakinannya.", "values": {
+       "confidence.levels": [
+         {"label": "Ragu", "correct": 300, "wrong": 0},
+         {"label": "Cukup yakin", "correct": 600, "wrong": -600},
+         {"label": "Yakin", "correct": 900, "wrong": -1800}]}}
   ]
 }
