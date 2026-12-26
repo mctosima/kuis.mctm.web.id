@@ -228,8 +228,12 @@ for (const [who, m] of [[B, 'the final screen comes back after logging in again'
   await expireAtEnd();
   email = who; two.refused = null; two.states = 0;
   await enter(two).click();
-  if (who === B) ok(await seen(final(two)), m);
-  else ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).count()) === 0 && two.states === 0 && two.refused === 'not_yours', `${m} (${two.refused})`);
+  if (who === B) {
+    ok(await seen(final(two)), m);
+    await two.reload();
+    ok(await seen(final(two)), 'and stays after a reload');
+  }
+  if (who === A) ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).count()) === 0 && two.states === 0 && two.refused === 'not_yours', `${m} (${two.refused})`);
 }
 await logOut(two);
 await logIn(two, B);
@@ -242,6 +246,18 @@ two.states = 0;
 await logIn(one, B);
 await two.waitForFunction(() => performance.getEntriesByType('navigation')[0].type === 'reload');
 ok((await seen(button(two, 'Tutup ruang'))) && two.states > 0, 'when the same teacher logs in again, the game comes back by itself');
+
+// Browser lama tanpa AbortSignal.any (misalnya Safari sebelum 17.4): jendela kuis tetap harus tertutup.
+const older = await device({ viewport: { width: 1280, height: 800 } });
+await older.addInitScript(() => { delete AbortSignal.any; });
+const left = await open(older, '/host'), next = await open(older, '/host');
+await logIn(left, A);
+await openRoom(left);
+await older.clearCookies();
+await next.goto(`${base}/host?daftar`);
+await logIn(next, B);
+ok((await next.evaluate(() => AbortSignal.any === undefined)) && (await seen(button(left, 'Buka ruang tunggu'))) && (await game(left).count()) === 0, 'an older browser also closes the game when the next teacher logs in');
+await older.close();
 
 // Pengajar yang memakai HP, lalu keluar di tab lain.
 const teacher = await open(phone, '/host');

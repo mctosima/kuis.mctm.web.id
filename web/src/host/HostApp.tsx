@@ -74,14 +74,15 @@ const takeAfterLogin = () => {
   if (!backFromGoogle) return null;
   const [room] = readRooms(savedHere.get(AFTER_LOGIN));
   savedHere.set(AFTER_LOGIN, null);
-  return room && mine(room) ? room : null;
+  if (!room || !mine(room)) return null;
+  ofWindow.set(room); // so a reload finds it again
+  return room;
 };
 
 /** Resolves once the server answers, whatever it says. */
 async function reachable(signal: AbortSignal) {
   while (!signal.aborted) {
-    const timeout = AbortSignal.any([signal, AbortSignal.timeout(4_000)]);
-    const offline = await call('/api/me', 'GET', undefined, { signal: timeout }).then(() => false, (p: Problem) => p.kind === 'offline');
+    const offline = await call('/api/me', 'GET', undefined, { signal: AbortSignal.timeout(4_000) }).then(() => false, (p: Problem) => p.kind === 'offline');
     if (!offline) return;
     await new Promise((r) => setTimeout(r, 2_000));
   }
@@ -139,7 +140,8 @@ function Host() {
     const check = async () => {
       if (waiting || loginChange() === before) return;
       waiting = true;
-      await reachable(unmounted.signal); // without the server, loading again would only show the browser's error page
+      // Without the server, loading again would only show the browser's error page. If asking itself fails, load again anyway.
+      await reachable(unmounted.signal).catch(() => {});
       if (!unmounted.signal.aborted) location.reload();
     };
     window.addEventListener('storage', check);
