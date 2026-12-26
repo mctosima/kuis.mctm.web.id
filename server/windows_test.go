@@ -4,9 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -154,6 +158,68 @@ func TestLogoutWhileAWindowConnects(t *testing.T) {
 	hears(t, b.window(g), "logged_out")
 }
 
+// slowNetwork accepts connections that take nothing more once stuck is set, until they are closed.
+type slowNetwork struct {
+	net.Listener
+	stuck atomic.Bool
+}
+
+type slowConn struct {
+	net.Conn
+	network *slowNetwork
+	once    sync.Once
+	closed  chan struct{}
+}
+
+func (n *slowNetwork) Accept() (net.Conn, error) {
+	c, err := n.Listener.Accept()
+	return &slowConn{Conn: c, network: n, closed: make(chan struct{})}, err
+}
+
+func (c *slowConn) Write(b []byte) (int, error) {
+	if c.network.stuck.Load() {
+		<-c.closed
+	}
+	return c.Conn.Write(b)
+}
+
+func (c *slowConn) Close() error {
+	c.once.Do(func() { close(c.closed) })
+	return c.Conn.Close()
+}
+
+// While a message to a slow window is on its way, its connection cannot be closed yet, and the window can still send.
+func TestLoggedOutWindowCannotSteer(t *testing.T) {
+	srv, google := loginServerFor(t, &hosts{Memory: login.NewMemory()})
+	b, other := newTeacher(t, srv), newTeacher(t, srv)
+	b.logIn(google, "a@example.com")
+	other.logIn(google, "a@example.com") // the same teacher
+	g := b.openGame()
+
+	slow := httptest.NewUnstartedServer(srv.Config.Handler) // the same games, over another network
+	network := &slowNetwork{Listener: slow.Listener}
+	slow.Listener = network
+	slow.StartTLS()
+	t.Cleanup(slow.Close)
+	window := &teacher{t, slow, &http.Client{Transport: slow.Client().Transport, Jar: b.c.Jar}}
+	ws := window.window(g)
+	hears(t, ws, inGame)
+	send := func(message string) {
+		t.Helper()
+		if err := ws.Write(t.Context(), websocket.MessageText, []byte(message)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	network.stuck.Store(true)
+	send(`{"type":"lock","locked":true}`) // its answer gets stuck
+	time.Sleep(300 * time.Millisecond)
+
+	b.want("POST", "/api/logout", 200, "ok")
+	send(`{"type":"end"}`)
+	time.Sleep(300 * time.Millisecond) // for the command, if it gets through wrongly
+	other.check(g, running)
+}
+
 // A session that expires must not stop a class.
 func TestExpiredSessionCountsOnlyWhenConnectingAgain(t *testing.T) {
 	accounts := &hosts{Memory: login.NewMemory()}
@@ -177,9 +243,10 @@ func TestClosedWindowsAreForgotten(t *testing.T) {
 	removeA, removeB := w.add("x", a), w.add("x", b)
 	removeA()
 	w.cut("y")
+	b.Close("slow") // already closing, but it may still send
 	w.cut("x")
 	removeB()
-	if a.reason != "" || b.reason != "logged_out" || len(w.open) != 0 {
+	if a.reason != "" || a.loggedOut.Load() || !b.loggedOut.Load() || len(w.open) != 0 {
 		t.Errorf("%q, %q, %v", a.reason, b.reason, w.open)
 	}
 }

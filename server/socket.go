@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -34,6 +35,9 @@ type link struct {
 	once   sync.Once
 	done   chan struct{}
 	reason string
+	// The login that this window belongs to has ended. Not the same as done, because the connection may have been closed
+	// for another reason before, and a message on its way to a slow browser keeps it open for some seconds.
+	loggedOut atomic.Bool
 }
 
 func (l *link) Send(v any) {
@@ -201,6 +205,9 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
+		if l.loggedOut.Load() {
+			return
+		}
 		s.hub.Handle(session, m)
 	}
 }
@@ -254,11 +261,13 @@ func (w *windows) add(session string, l *link) (remove func()) {
 	}
 }
 
-// cut closes the connections of a session that has ended. The pages connect again and are told why they may not.
+// cut closes the connections of a session that has ended, and nothing they send from now on counts. The pages connect
+// again and are told why they may not.
 func (w *windows) cut(session string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for l := range w.open[session] {
+		l.loggedOut.Store(true)
 		l.Close("logged_out")
 	}
 }
