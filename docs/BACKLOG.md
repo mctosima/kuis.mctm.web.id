@@ -25,7 +25,7 @@ IDs are never reused.
 | ID | Item | Done when | Priority | Size | Status |
 |---|---|---|---|---|---|
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready |
-| K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready. Do K-084 and K-085 first |
+| K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready. Do K-091 first |
 | K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Ready |
 | K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | Ready |
 | K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Ready. Split it before work starts |
@@ -67,6 +67,7 @@ IDs are never reused.
 | K-084 | The [slots for whole quizzes](06-technical.md#memory) have no share per host. One host who opens many large lists at once can make others wait, or get `failed`. Idea: at most two of the three slots for one host (`server/bounded.go`) | P3 | S | In review |
 | K-085 | Logging out does not make the browser forget a running game. On a shared laptop, the next person can continue the game of the teacher before them. Forget it at logout, or check on the server that the game belongs to the account | P2 | S | In review |
 | K-086 | In the question editor and the settings, on a busy device: adding two rows quickly leaves the focus on the first new row, and a host who already moved to a button is pulled back (`later()` in `web/src/host/editor/parts.tsx`) | P3 | S | Ready |
+| K-091 | After logging out in one window, other open windows without a game keep what they show: "Kuis saya", the start page, the settings, and the editor with its questions and answers. The next person at a shared laptop can read them, but not save or open anything as that teacher. Hide them as after the back button (`Login.tsx`), and keep unsaved text | P2 | S | Ready. Do it before K-013 |
 
 ## Ideas, not approved
 

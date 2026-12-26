@@ -105,7 +105,7 @@ How it works, at `/host?edit=12`:
   over, the start page offers the other one, also when its window is closed. A browser remembers its last 5 games.
 - **Only a game that can go on is offered.** A finished game is not, and the start page asks the server about any other. Without an answer in 4 seconds it
   offers the game anyway, so a bad connection never keeps a teacher out of a class. Until then the start page is shown without its buttons, and keeps their place.
-- **A running game is only for the teacher who opened it.** After "Keluar", every window of that login shows the login page, also after a reload or the back
+- **A running game is only for the teacher who opened it.** After "Keluar", every window of that login with a game shows the login page, also after a reload or the back
   button. The next teacher on the same laptop is not offered the game. The first one is, after logging in again, also when
   the next teacher opened a game in the meantime: [login](06-technical.md#login).
 - **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers

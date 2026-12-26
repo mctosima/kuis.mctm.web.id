@@ -159,8 +159,16 @@ await playToEnd(two, await device(mobile));
 const closed = two.evaluate(() => new Promise((r) => sockets.at(-1).addEventListener('close', (e) => r(e.reason))));
 await fetch(`${base}/test/tick`);
 ok((await closed) === 'ended' && (await final(two).isVisible()), 'a final screen stays when the server has closed the game');
-await logOut(one);
-ok((await seen(enter(two))) && (await game(two).count()) === 0, 'and closes after logging out');
+await one.goto(`${base}/host?daftar`);
+await button(one, 'Keluar').waitFor();
+const before = problems.length;
+await laptop.route('**/api/logout', async (route) => { await route.fetch(); await route.abort(); });
+await button(one, 'Keluar').click();
+ok((await seen(enter(two))) && (await game(two).count()) === 0, 'and closes after logging out, also when the answer to that is lost');
+await laptop.unroute('**/api/logout');
+await one.goto(`${base}/host?daftar`);
+await enter(one).waitFor();
+for (let i = problems.length; i-- > before;) if (problems[i].includes('ERR_FAILED')) problems.splice(i, 1); // the lost answer itself
 
 // Masuk yang sudah kedaluwarsa: jendela yang terhubung berjalan terus, sampai ada yang masuk di laptop yang sama.
 await logIn(one, A);
