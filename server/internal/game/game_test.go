@@ -67,6 +67,7 @@ func playWith(t *testing.T, rec Recorder, overrides string, names ...string) *ta
 	limits.MaxPlayers = 5
 	tb := &table{t: t, hub: NewHub(limits, rec), clock: time.Unix(1000, 0), owner: 5, host: &fakeConn{}, conns: map[string]*fakeConn{}, ses: map[string]*Session{}}
 	tb.hub.now = func() time.Time { return tb.clock }
+	tb.hub.ShowImages("https://gambar/")
 	tb.code, tb.token, err = tb.hub.Create(t.Context(), q, tb.owner)
 	if err != nil {
 		t.Fatal(err)
@@ -284,20 +285,68 @@ func TestAnswerNeverLeaksBeforeReveal(t *testing.T) {
 	}
 }
 
-// The game does not show images yet (K-019c). Until then no message may name one, least of all that of a coming question.
-func TestImagesStayOnTheServer(t *testing.T) {
-	tb := play(t, `{}`, "Ani")
-	tb.press("start", "skip_warmup")
+// Whoever has the address of an image can see it, so a phone gets it with the question and not before. Only the teacher's laptop loads the next one early.
+func TestImagesComeWithTheirQuestion(t *testing.T) {
+	const one, two = "https://gambar/satu-" + picture, "https://gambar/dua-" + picture
+	for _, onPhone := range []bool{true, false} {
+		tb := play(t, fmt.Sprintf(`{"question_on_phone":%v}`, onPhone), "Ani")
+		g := tb.hub.games[tb.code]
+		g.items[1].q.Image, g.items[2].q.Image = "satu-"+picture, "dua-"+picture
+		ani := tb.conns["Ani"]
+		see := func(when, projector, next, phone string) {
+			t.Helper()
+			tb.hub.Tick()
+			image := func(q *QuestionView) string {
+				if q == nil {
+					return ""
+				}
+				return q.Image
+			}
+			if !onPhone {
+				phone = ""
+			}
+			if a, b, c := image(tb.host.last.Question), tb.host.last.Host.NextImage, image(ani.last.Question); a != projector || b != next || c != phone {
+				t.Errorf("on phone %v, %s: projector %q, next %q, phone %q", onPhone, when, a, b, c)
+			}
+		}
+		tb.press("start")
+		see("warm-up", "", one, "")
+		tb.press("skip_warmup")
+		for _, image := range []string{one, two} {
+			next := two
+			if image == two {
+				next = ""
+			}
+			see("question", image, next, image)
+			if log := strings.Join(ani.all, "\n"); image == one && (strings.Contains(log, "dua-") || strings.Contains(log, "next_image")) {
+				t.Error("the phone was told about the next image")
+			}
+			tb.pick("Ani", 1, 2)
+			tb.press("close", "discuss")
+			see("discussion", image, next, image)
+			tb.press("revote", "close", "reveal")
+			see("result", image, next, image)
+			tb.press("next")
+		}
+		tb.phase(finished)
+		if r := ani.last.Me.Recap; len(r) != 2 || r[0].Image != one || r[1].Image != two {
+			t.Errorf("recap: %+v", r)
+		}
+	}
+}
+
+func TestImagesTurnedOff(t *testing.T) {
+	tb := play(t, `{`+noWarmup+`}`, "Ani")
+	tb.hub.games[tb.code].images = ""
+	tb.host.all, tb.conns["Ani"].all = nil, nil // the waiting room named the first one
+	tb.press("start")
 	for range 2 {
 		tb.pick("Ani", 1, 2)
-		tb.press("close", "discuss", "revote", "close", "reveal", "next")
+		tb.press("close", "reveal", "next")
 	}
 	tb.phase(finished)
-	if it := tb.hub.games[tb.code].items[1]; it.q.Image != picture {
-		t.Fatalf("the game does not know the image: %+v", it.q)
-	}
 	for who, c := range map[string]*fakeConn{"host": tb.host, "Ani": tb.conns["Ani"]} {
-		if log := strings.Join(c.all, "\n"); strings.Contains(log, picture) || strings.Contains(log, `"image"`) || !strings.Contains(log, "Dua") {
+		if strings.Contains(strings.Join(c.all, "\n"), picture) {
 			t.Errorf("%s was told about an image", who)
 		}
 	}

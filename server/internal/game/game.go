@@ -86,6 +86,7 @@ type Game struct {
 	rules         settings.Rules
 	items         []*item
 	uses          []string // what the texts need: see uses.go
+	images        string   // the start of their addresses; empty when images are off
 	at            int      // index into items
 	players       []*player
 	locked        bool

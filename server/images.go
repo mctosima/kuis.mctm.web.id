@@ -101,6 +101,14 @@ func readToTheEnd(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// imageBase is the address of all images, which goes in front of the key of each, or empty when images are off.
+func (s *server) imageBase() string {
+	if s.images == nil {
+		return ""
+	}
+	return s.images.URL("")
+}
+
 // editorImages is what the editor needs to add and show images, or nil when they are off.
 func (s *server) editorImages() any {
 	if s.images == nil {
@@ -109,7 +117,7 @@ func (s *server) editorImages() any {
 	return struct {
 		images.Limits
 		URL string `json:"url"` // the address of an image is this and its key
-	}{images.Max, s.images.URL("")}
+	}{images.Max, s.imageBase()}
 }
 
 // unknownImages lists the questions with an image that this host does not have, or that never arrived.

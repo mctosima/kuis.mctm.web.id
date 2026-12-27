@@ -1,6 +1,8 @@
 import { Check } from 'lucide-react';
+import { useState } from 'react';
 import { Desert } from '../Desert';
 import { Hat } from '../Logo';
+import { Picture } from '../player/Picture';
 import { parse, width } from '../rich/parse.ts';
 import { RichText } from '../rich/RichText';
 import { Clock, cn, Letter, wearsHat } from '../shared';
@@ -17,6 +19,7 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
   const answering = phase === 'question' || phase === 'revote';
   const present = host.players.filter((p) => p.connected || p.answered).length;
   const discussing = phase === 'discussion';
+  const title = <QuestionTitle text={question.text} level={discussing ? 2 : 1} small={discussing || phase === 'result' || Boolean(host.distributions || question.image)} narrow={Boolean(question.image && host.leaderboard)} />;
 
   return (
     <>
@@ -56,8 +59,29 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
 
       <div className={cn('grid flex-1 content-center gap-x-[4vw] py-[2vh]', host.leaderboard && 'grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
         <section className="min-w-0">
-          <QuestionTitle text={question.text} level={discussing ? 2 : 1} small={discussing || phase === 'result' || Boolean(host.distributions)} />
-          <Options state={state} />
+          {question.image && host.leaderboard ? (
+            // Three columns would leave no room for the bars, so the image goes next to the question.
+            <>
+              <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-center gap-x-[3vw] gap-y-4 max-md:grid-cols-1">
+                {title}
+                <Figure key={question.image} src={question.image} className="h-[22vh]" />
+              </div>
+              <Options state={state} />
+            </>
+          ) : question.image ? (
+            <>
+              {title}
+              <div className={cn('mt-[3vh] grid gap-x-[3vw] gap-y-4 max-md:grid-cols-1', crowded(question.options) ? 'items-start' : 'items-center', host.distributions ? 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'grid-cols-2')}>
+                <Figure key={question.image} src={question.image} className={host.distributions || discussing ? 'h-[38vh] max-md:h-[28vh]' : 'h-[52vh] max-md:h-[28vh]'} />
+                <Options state={state} beside />
+              </div>
+            </>
+          ) : (
+            <>
+              {title}
+              <Options state={state} />
+            </>
+          )}
           {phase === 'closed' && host.suggest_discuss && <p role="status" className="mt-6 text-2xl font-semibold text-accent">{t.split}</p>}
           {phase === 'revote' && state.revote_scoring && <p className="mt-6 text-xl text-mute">{id.revoteScoring[state.revote_scoring]}</p>}
           {state.warmup && answering && state.levels && <WarmupGuide state={state} />}
@@ -74,16 +98,26 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
   );
 }
 
-function QuestionTitle({ text, level, small }: { text: string; level: 1 | 2; small: boolean }) {
+function QuestionTitle({ text, level, small, narrow }: { text: string; level: 1 | 2; small: boolean; narrow: boolean }) {
   const Tag = level === 1 ? 'h1' : 'h2';
   const parts = parse(text);
   const long = width(parts);
   const lines = parts.reduce((sum, p) => sum + (p.kind === 'code' && p.block ? p.code.split('\n').length : 0), 0); // code needs its room
-  const size = lines > 6 ? 'text-3xl' : small || lines || long > 140 ? 'text-4xl' : long > 70 ? 'text-5xl' : 'text-6xl';
+  const size = lines > 6 || (narrow && long > 70) ? 'text-3xl' : small || lines || long > 140 ? 'text-4xl' : long > 70 ? 'text-5xl' : 'text-6xl';
   return <Tag className={cn('font-bold break-words text-balance', size)}>
       {/* key: a formula was made to fit for the other size. */}
       <RichText key={size} text={text} />
     </Tag>;
+}
+
+/** As large as its place allows, also when the image itself is small. */
+function Figure({ src, className }: { src: string; className: string }) {
+  const [ratio, setRatio] = useState<number | null>(null);
+  return (
+    <div className={cn('flex min-w-0 items-center justify-center [container-type:size]', className)}>
+      <Picture src={src} onSize={setRatio} className="max-h-full max-w-full" style={ratio === null ? undefined : { width: `min(100cqw, ${100 * ratio}cqh)` }} />
+    </div>
+  );
 }
 
 function WarmupGuide({ state }: { state: GameState }) {
@@ -104,19 +138,24 @@ function WarmupGuide({ state }: { state: GameState }) {
   );
 }
 
-function Options({ state }: { state: GameState }) {
+/** Next to an image there is half the width, so many or long options are set smaller. */
+const crowded = (options: string[]) => options.length > 4 || options.some((text) => width(parse(text)) > 50);
+
+/** beside: next to the image. */
+function Options({ state, beside }: { state: GameState; beside?: boolean }) {
   const { options, letters } = state.question!;
   const rounds = state.host!.distributions;
   const correct = state.reveal?.correct ?? null;
+  const small = Boolean(rounds || (beside && crowded(options)));
   return (
     <>
-      <ul className={cn('mt-[3vh] grid gap-4', !rounds && 'grid-cols-2', rounds && 'gap-2.5')}>
+      <ul className={cn('grid', !beside && 'mt-[3vh]', small ? 'gap-2.5' : 'gap-4', !rounds && !beside && 'grid-cols-2')}>
         {options.map((text, i) => (
           <li
             key={i}
             className={cn(
               'flex min-w-0 items-center gap-5 rounded-2xl bg-tile px-6',
-              rounds ? 'min-h-[4.5rem] py-1.5 text-2xl' : 'min-h-[5.5rem] py-4 text-4xl',
+              small ? 'min-h-[4.5rem] py-1.5 text-2xl' : beside ? 'min-h-[4.5rem] py-2 text-3xl' : 'min-h-[5.5rem] py-4 text-4xl',
               correct === i && 'ring-4 ring-good',
             )}
           >
@@ -124,7 +163,7 @@ function Options({ state }: { state: GameState }) {
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 break-words">
               {/* As wide as there is room, or a formula that was made smaller could not grow again. */}
               <span className="min-w-0 flex-auto">
-                <RichText key={rounds ? 'small' : 'large'} text={text} />
+                <RichText key={small ? 'small' : 'large'} text={text} />
               </span>
               {correct === i && (
                 <span className="flex items-center gap-2 text-xl font-semibold text-good">

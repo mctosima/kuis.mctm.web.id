@@ -2,6 +2,7 @@
 import { Check, ChevronLeft, Download } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { call, offlineText, type Problem } from '../../api';
+import { ZoomImage } from '../../player/Picture';
 import { RichText } from '../../rich/RichText';
 import { cn, Letter } from '../../shared';
 import { id, numbered, score } from '../../strings';
@@ -214,6 +215,7 @@ function Question({ question: q, hidden, players, letters }: { question: Questio
       <h2 className="mt-2 max-w-[60ch] text-xl font-semibold wrap-anywhere">
         <RichText text={q.text} />
       </h2>
+      {q.image && <ZoomImage src={q.image} lazy className="mt-4 h-52" />}
       <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl bg-tile">
         {q.options.map((text, i) => (
           <Row key={i} counts={q.rounds.map((r) => r.counts[i])} players={players} correct={correct === i}>

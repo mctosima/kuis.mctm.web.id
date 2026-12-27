@@ -7,7 +7,7 @@
 ## Images
 
 A question can have one image, next to its text and never instead of it. The teacher adds it in the [question editor](02-screens.md#question-editor), where the browser makes it small: a photo of any usual size works.
-The server keeps JPEG and PNG: [how it works](06-technical.md#images). Players do not see images yet (K-019c). The image goes along in a copy of the quiz, but it is not part of [paste from AI](#paste-from-ai).
+The server keeps JPEG and PNG: [how it works](06-technical.md#images). During the game it shows on [phones](02-screens.md#player-phone) and on the [projector](02-screens.md#laptop-and-projector), later in the recap and in the [report](04-reports.md#the-report). The image goes along in a copy of the quiz, but it is not part of [paste from AI](#paste-from-ai).
 
 ## Math and code
 

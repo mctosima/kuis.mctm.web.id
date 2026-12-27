@@ -6,6 +6,7 @@ import { RichText } from '../rich/RichText';
 import { cn, wearsHat } from '../shared';
 import { gain, id, score } from '../strings';
 import type { GameState, RecapEntry } from '../types';
+import { ZoomImage } from './Picture';
 
 const t = id.player;
 
@@ -61,6 +62,7 @@ function Entries({ entries }: { entries: RecapEntry[] }) {
           <p className="font-semibold break-words text-pretty">
             {e.number}. <RichText text={e.text} />
           </p>
+          {e.image && <ZoomImage src={e.image} lazy className="mt-3 h-32" />}
           <p className="mt-2 flex items-start gap-2">
             {e.right !== null && e.answer && (
               <>

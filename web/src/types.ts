@@ -20,6 +20,8 @@ export interface StudentIdRequest {
 
 export interface Question {
   text: string;
+  /** Its address. Missing without one, when images are off, and from an older server. */
+  image?: string;
   options: string[];
   letters: boolean;
   multiplier: number;
@@ -28,6 +30,7 @@ export interface Question {
 export interface RecapEntry {
   number: number;
   text: string;
+  image?: string;
   answer: string;
   level: string;
   sure: boolean;
@@ -73,6 +76,8 @@ export interface HostView {
   add_time_step: number;
   auto_advance: boolean;
   last: boolean;
+  /** Of the next question, to load it early. */
+  next_image?: string;
   distributions?: number[][];
   leaderboard?: ScoreRow[];
   podium?: ScoreRow[];
@@ -257,6 +262,7 @@ export interface QuestionReport {
   /** As shown in the game. */
   number: number;
   text: string;
+  image?: string;
   options: string[];
   /** Index into options, like the counts of a round. */
   correct: number;

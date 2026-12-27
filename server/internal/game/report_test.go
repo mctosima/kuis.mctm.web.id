@@ -19,7 +19,7 @@ func reportOf(t *testing.T, tb *table, rec *fakeRecorder, change func(*SavedGame
 	if change != nil {
 		change(&list[0])
 	}
-	r, err := NewReport(list[0])
+	r, err := NewReport(list[0], "https://gambar/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,9 +85,9 @@ func TestReport(t *testing.T) {
 		{"Ani", "007", 0, 0, 500, "+- x"}, {"Budi", "007", 1, 1, 100, "x+ -"}, {"Cici", "", 0, 2, 0, "-- -"}, {"Dodi", "X-1", 1, 1, 1000, "-- +"},
 	})
 	same(t, "questions", r.Questions, []QuestionReport{
-		{Number: 1, Text: "Satu", Options: []string{"a1", "b1", "c1", "d1"}, Correct: 1, Multiplier: 1, Rounds: []RoundReport{
+		{Number: 1, Text: "Satu", Image: "https://gambar/" + picture, Options: []string{"a1", "b1", "c1", "d1"}, Correct: 1, Multiplier: 1, Rounds: []RoundReport{
 			{Counts: []int{1, 1, 0, 0}, Answered: 2, Percent: 50}, {Counts: []int{0, 1, 0, 0}, Answered: 1, Percent: 100}}},
-		{Number: 2, Text: "Dua", Options: []string{"a2", "b2", "c2"}, Correct: 1, Multiplier: 1, Rounds: []RoundReport{
+		{Number: 2, Text: "Dua", Image: "https://gambar/" + picture, Options: []string{"a2", "b2", "c2"}, Correct: 1, Multiplier: 1, Rounds: []RoundReport{
 			{Counts: []int{1, 1, 0}, Answered: 2, Percent: 50}}},
 	})
 	if r.IDLabel != "NIM" || r.GradeRound != "last" || !r.Warmup || r.Total != 2 || len(r.Changed) != 2 {

@@ -176,8 +176,8 @@ jobs:
             scripts: pengaturan:420
           - part: login # two teachers who share a laptop
             scripts: masuk:420
-          - part: paste-and-join # questions from an AI, and joining with and without an ID number
-            scripts: tempel:240 nomor:300
+          - part: paste-and-join # questions from an AI, joining with and without an ID number, and a quiz with images
+            scripts: tempel:240 nomor:300 gambar:180
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

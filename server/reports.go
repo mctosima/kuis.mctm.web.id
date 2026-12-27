@@ -53,7 +53,7 @@ func (s *server) report(w http.ResponseWriter, r *http.Request, host int64) {
 		refuse(w, "read a report", err)
 		return
 	}
-	report, err := game.NewReport(saved)
+	report, err := game.NewReport(saved, s.imageBase())
 	if err != nil {
 		// Trying again does not help.
 		log.Printf("the report of game %d cannot be made: %v", id, err)

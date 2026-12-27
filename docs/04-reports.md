@@ -25,7 +25,7 @@ At `/host?laporan`, "Laporan" in "Kuis saya", the teacher finds all finished gam
 report. Reports need a database: without one, as in development, the page says so.
 
 - **Per question:** how many chose each option, how many did not answer, and the percent correct of those who answered, for both rounds after a revote. Options stand in the order
-  that the projector showed.
+  that the projector showed. The image of a question shows too, and a click enlarges it.
 - **Per player:** name, ID number when the game asked for one, number correct, unanswered questions, and the game points in a column of their own. Sorted by ID number, or else by name.
 - **What counts:** every question whose result was shown, for all players alike. The warm-up, and questions that were skipped or never revealed, are left out, and the page says so. A player who
   joined late has not answered the earlier questions. A question with multiplier 0 gives no points, but does count for the number correct.

@@ -36,6 +36,14 @@ Other phone screens: lobby, waiting for others, discussion, write a bluff, quest
 
 The question also appears on the phone, so students at the back can still read it.
 
+**The image of a question** stands below its text, in a space of fixed height, so nothing moves when it arrives. It also shows during the discussion and in the recap.
+
+- A tap opens it as large as the screen, still with the clock. Another tap or two fingers enlarge it further, and one finger moves it. "Tutup", Escape, or the back gesture of Android closes it.
+  The magnifier stands beside the image, because it could cover what the question is about.
+- An image that does not load is tried three more times by itself, and then a button offers to try again. Answering never waits for it.
+- When a quiz shows its questions only on the class screen (`question_on_phone`), the phone gets the image only in the recap.
+- Images have a white background, also in dark mode, because drawings with transparent parts are often black.
+
 ## Laptop and projector
 
 ```
@@ -56,6 +64,9 @@ the main button is **Diskusikan**.
 
 On screens narrower than 768 px the control bar has several rows, with the main button in the last one. The clock and the warm-up guide move
 below the text beside them, because a page that is wider than the phone pushes the bar out of sight.
+
+An image stands to the left of the options. Many or long options are then set smaller. On a result page with the leaderboard it moves next to the question, because three columns leave no room
+for the bars. A very long question with six long options and an image does not fit on a small projector (1280 x 720), so the teacher scrolls. The final answer key shows the images too.
 
 The class sees everything on this screen. Never show the correct answer, the distribution, or a student ID here
 before it is meant to be public.
