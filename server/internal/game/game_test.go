@@ -43,7 +43,10 @@ type table struct {
 	ses     map[string]*Session
 }
 
-const secret = "PEMBAHASAN-RAHASIA"
+const (
+	secret  = "PEMBAHASAN-RAHASIA"
+	picture = "gambar-rahasia.png"
+)
 
 // play starts a game with two questions (correct option B) and the given settings.
 func play(t *testing.T, overrides string, names ...string) *table {
@@ -54,8 +57,8 @@ func play(t *testing.T, overrides string, names ...string) *table {
 func playWith(t *testing.T, rec Recorder, overrides string, names ...string) *table {
 	t.Helper()
 	quiz := fmt.Sprintf(`{"title":"Uji","settings":%s,"questions":[
-		{"type":"multiple_choice","text":"Satu","options":["a1","b1","c1","d1"],"correct":2,"explanation":"%s"},
-		{"type":"multiple_choice","text":"Dua","options":["a2","b2","c2"],"correct":2,"explanation":"%s"}]}`, overrides, secret, secret)
+		{"type":"multiple_choice","text":"Satu","options":["a1","b1","c1","d1"],"correct":2,"explanation":"%s","image":"%s"},
+		{"type":"multiple_choice","text":"Dua","options":["a2","b2","c2"],"correct":2,"explanation":"%s","image":"%s"}]}`, overrides, secret, picture, secret, picture)
 	q, err := ParseQuiz([]byte(quiz))
 	if err != nil {
 		t.Fatal(err)
@@ -277,6 +280,25 @@ func TestAnswerNeverLeaksBeforeReveal(t *testing.T) {
 		tb.total("Ani", 0)
 		if tb.host.last.Host.Leaderboard != nil {
 			t.Error("leaderboard gives the answer away")
+		}
+	}
+}
+
+// The game does not show images yet (K-019c). Until then no message may name one, least of all that of a coming question.
+func TestImagesStayOnTheServer(t *testing.T) {
+	tb := play(t, `{}`, "Ani")
+	tb.press("start", "skip_warmup")
+	for range 2 {
+		tb.pick("Ani", 1, 2)
+		tb.press("close", "discuss", "revote", "close", "reveal", "next")
+	}
+	tb.phase(finished)
+	if it := tb.hub.games[tb.code].items[1]; it.q.Image != picture {
+		t.Fatalf("the game does not know the image: %+v", it.q)
+	}
+	for who, c := range map[string]*fakeConn{"host": tb.host, "Ani": tb.conns["Ani"]} {
+		if log := strings.Join(c.all, "\n"); strings.Contains(log, picture) || strings.Contains(log, `"image"`) || !strings.Contains(log, "Dua") {
+			t.Errorf("%s was told about an image", who)
 		}
 	}
 }

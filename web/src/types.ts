@@ -173,6 +173,10 @@ export interface QuizContent {
   types: Record<string, { min: number; max: number }>;
   /** Missing from an older server. A stored value that cannot be used counts as its default. */
   phone?: PhoneRules;
+  /** The account that owns the quiz; 0 without login. */
+  host?: number;
+  /** Missing when images are off, and from an older server. An image is at url and its key; bytes and side are the most that it may have. */
+  images?: { bytes: number; side: number; url: string };
 }
 
 /** One setting, as in server/internal/settings/defaults.json. The settings screen knows nothing else about it. */

@@ -5,18 +5,20 @@ import { cn } from '../../shared';
 import { id } from '../../strings';
 import { Note } from './QuestionForm';
 import { type Entry, problems, type Rules, summary } from './questions.ts';
+import type { Upload } from './uploads.ts';
 
 const t = id.editor;
 
 interface Props {
   list: Entry[];
   rules: Rules;
+  uploads: ReadonlyMap<number, Upload>;
   open: number | null;
   onOpen: (key: number) => void;
   onMove: (from: number, to: number) => void;
 }
 
-export function QuestionList({ list, rules, open, onOpen, onMove }: Props) {
+export function QuestionList({ list, rules, uploads, open, onOpen, onMove }: Props) {
   const rows = useRef<HTMLOListElement>(null);
   /** The question being dragged and the gap it would land in, 0 being above the first. */
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
@@ -99,6 +101,11 @@ export function QuestionList({ list, rules, open, onOpen, onMove }: Props) {
                 {wrong && !entry.fresh && (
                   <span className="mt-1 block">
                     <Note blocked={wrong.blocked}>{wrong.text}</Note>
+                  </span>
+                )}
+                {uploads.get(key)?.failed && (
+                  <span className="mt-1 block">
+                    <Note blocked>{t.image.failed}</Note>
                   </span>
                 )}
               </span>

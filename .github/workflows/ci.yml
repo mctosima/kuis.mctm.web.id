@@ -171,7 +171,7 @@ jobs:
             scripts: kuis:300 rumus:240
             pages: true
           - part: editor
-            scripts: editor:480
+            scripts: editor:600
           - part: settings
             scripts: pengaturan:420
           - part: login # two teachers who share a laptop

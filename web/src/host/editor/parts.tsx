@@ -1,6 +1,6 @@
 // What the question editor and the quiz settings share.
 import { ChevronLeft } from 'lucide-react';
-import { type MouseEvent, useCallback, useContext, useEffect, useState } from 'react';
+import { type MouseEvent, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { offlineText, type Problem } from '../../api';
 import { Desert } from '../../Desert';
 import { cn } from '../../shared';
@@ -71,9 +71,13 @@ export function Opening({ problem, failed, onRetry }: { problem: Problem | null;
   );
 }
 
-/** Saves the last change before the page is left with one of its links. unsaved: something on the page is not stored. */
-export function useLeaving(auto: Autosave, unsaved: boolean) {
+/**
+ * Saves the last change before the page is left with one of its links. unsaved: something on the page is not stored.
+ * refused: how many things on the page failed for good. One more while leaving keeps the page open, or nobody would see it.
+ */
+export function useLeaving(auto: Autosave, unsaved: boolean, refused = 0) {
   const [to, setTo] = useState<string | null>(null);
+  const known = useRef(0); // how many had failed when the teacher chose to leave
   const go = useCallback(
     (address: string) => {
       auto.sleep(false); // also when the host leaves the last change behind
@@ -82,8 +86,10 @@ export function useLeaving(auto: Autosave, unsaved: boolean) {
     [auto],
   );
   useEffect(() => {
-    if (to !== null && !unsaved) go(to);
-  }, [to, unsaved, go]);
+    if (to === null) return;
+    if (refused > known.current) setTo(null);
+    else if (!unsaved) go(to);
+  }, [to, unsaved, refused, go]);
   // The browser's back button can show this page exactly as it was left.
   useEffect(() => {
     const back = (e: PageTransitionEvent) => {
@@ -113,6 +119,7 @@ export function useLeaving(auto: Autosave, unsaved: boolean) {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return; // opens beside this page
         e.preventDefault();
         if (!unsaved) return go(address);
+        known.current = refused;
         setTo(address);
         auto.hurry(false);
       },

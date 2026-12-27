@@ -63,9 +63,9 @@ func TestCheckQuestions(t *testing.T) {
 }
 
 func TestCleanQuestions(t *testing.T) {
-	questions := []settings.Question{{Text: " a\x00\n\tb ", Options: []string{"\x00c "}, Explanation: "\x00"}, {}}
+	questions := []settings.Question{{Text: " a\x00\n\tb ", Options: []string{"\x00c "}, Explanation: "\x00", Image: "a\x00.png"}, {}}
 	library.CleanQuestions(questions)
-	if q := questions[0]; q.Text != " a\n\tb " || q.Options[0] != "c " || q.Explanation != "" || questions[1].Options == nil {
+	if q := questions[0]; q.Text != " a\n\tb " || q.Options[0] != "c " || q.Explanation != "" || q.Image != "a.png" || questions[1].Options == nil {
 		t.Errorf("%+v", q)
 	}
 }

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { type Call, copier } from './copy.ts';
 
 /** A small server. `fails` says what happens to each request in turn: undefined works, "lost" works without an answer, anything else is an error. */
-function setup(fails: (string | undefined)[], max = 100, phone: (id: number, settings: unknown) => object | undefined = () => undefined) {
+function setup(fails: (string | undefined)[], max = 100, phone: (id: number, settings: unknown) => object | undefined = () => undefined, own: string[] = []) {
   const quizzes: { id: number; title: string; content: string; settings?: unknown }[] = [{ id: 1, title: 'Graf', content: '["lama"]', settings: { time_limit: 60 } }];
   const log: string[] = [];
   const call = (async (path: string, method = 'GET', body?: Record<string, unknown>) => {
@@ -15,9 +15,11 @@ function setup(fails: (string | undefined)[], max = 100, phone: (id: number, set
     if (path === '/api/quizzes' && method === 'GET') answer = { quizzes: quizzes.map(({ id, title, content }) => ({ id, title, questions: JSON.parse(content).length, unfinished: 0 })), title_max: max };
     else if (method === 'POST') quizzes.push((answer = { id: quizzes.length + 1, title: body!.title as string, content: '[]', settings: quizzes.find((q) => q.id === body!.settings_from)?.settings ?? body!.settings }) as (typeof quizzes)[0]);
     else if (!quiz) throw { kind: 'quiz_not_found' };
-    else if (method === 'GET') answer = { revision: quiz.content, phone: phone(quiz.id, quiz.settings) };
+    else if (method === 'GET') answer = { revision: quiz.content, phone: phone(quiz.id, quiz.settings), host: 7, images: { url: '/media/' } };
     else {
       const sent = JSON.stringify(body!.questions);
+      const issues = (body!.questions as { image?: string }[]).flatMap(({ image }, i) => (image && !own.includes(image) ? [{ question: i + 1, code: 'image_unknown' }] : []));
+      if (issues.length) throw { kind: 'questions_invalid', issues: [{ question: 1, code: 'text_missing' }, ...issues] };
       if (quiz.content !== body!.revision && quiz.content !== sent) throw { kind: 'quiz_changed' };
       quiz.content = sent;
       answer = { revision: sent };
@@ -33,7 +35,7 @@ const kind = (want: string) => (p: unknown) => (p as { kind: string }).kind === 
 
 test('makes a quiz with the questions, and leaves the old one alone', async () => {
   const { copy, quizzes, log } = setup([]);
-  assert.deepEqual(await copy('Graf', '["baru"]'), { id: 2, title: 'Salinan Graf', revision: '["baru"]', content: '["baru"]', phone: undefined });
+  assert.deepEqual(await copy('Graf', '["baru"]'), { id: 2, title: 'Salinan Graf', revision: '["baru"]', content: '["baru"]', leftOut: [], phone: undefined, host: 7, images: { url: '/media/' } });
   assert.deepEqual(quizzes.map((q) => q.content), ['["lama"]', '["baru"]']);
   assert.deepEqual(log, ['GET', 'POST', 'GET', 'PUT']);
   assert.deepEqual(quizzes[1].settings, { time_limit: 60 }, 'with the settings that the quiz has now');
@@ -113,4 +115,15 @@ test('questions that the server refuses are not repeated, also after a lost answ
   await assert.rejects(copy('Graf', '["buruk"]'), kind('questions_invalid'));
   assert.equal((await copy('Graf', '["baik"]')).content, '["baik"]');
   assert.equal(quizzes.length, 2);
+});
+test('images that this account does not have are left out and named, whichever step failed', async () => {
+  const sent = JSON.stringify([{ text: 'a', image: 'ani' }, { text: 'b', image: 'mine' }, { text: 'c' }, { image: 'ani', text: 'd' }]);
+  const kept = JSON.stringify([{ text: 'a' }, { text: 'b', image: 'mine' }, { text: 'c' }, { text: 'd' }]);
+  for (const how of ['', 'lost', 'offline', 'login_required']) for (let step = 0; step < 5; step++) {
+    const { copy, quizzes } = setup([...Array(step).fill(undefined), how || undefined], 100, undefined, ['mine']);
+    const made = await copy('Graf', sent).catch(() => copy('Graf', sent));
+    assert.deepEqual([made.leftOut, made.content, quizzes.length, quizzes[1].content], [['ani', 'ani'], kept, 2, kept], `${how} at step ${step + 1}`);
+  }
+  const { copy } = setup([], 100, undefined, ['mine', 'ani']);
+  assert.deepEqual((({ leftOut, content }) => [leftOut, content])(await copy('Graf', sent)), [[], sent], 'the same account keeps them all');
 });

@@ -276,7 +276,7 @@ func TestHostEditsQuestions(t *testing.T) {
 	b.send("PUT", path, ask{"revision": now, "questions": tooMany}, 422, "question_limit")
 	b.send("PUT", path, ask{"revision": now}, 400, "bad_request")
 	b.send("PUT", path, nil, 400, "bad_request")
-	b.send("PUT", path, ask{"revision": now, "questions": []ask{{"type": "true_false", "image": "x"}}}, 400, "bad_request")
+	b.send("PUT", path, ask{"revision": now, "questions": []ask{{"type": "true_false", "video": "x"}}}, 400, "bad_request")
 	b.send("PUT", path, ask{"revision": now, "questions": []ask{{"text": strings.Repeat("x", maxQuestionsBody)}}}, 413, "quiz_too_large")
 	b.send("PUT", "/api/quizzes/999/questions", ask{"questions": []ask{}}, 404, "quiz_not_found")
 	if got := read(path); got.Revision != now || len(got.Questions) != 1 {

@@ -10,6 +10,7 @@ export type Problem = {
     | 'quiz_not_found' | 'quiz_limit' | 'title_invalid' | 'quiz_unfinished'
     | 'quiz_changed' | 'questions_invalid' | 'question_limit' | 'quiz_too_large' | 'bad_request'
     | 'preset_not_found' | 'preset_limit' | 'preset_name_invalid' | 'preset_name_taken' | 'preset_invalid' | 'other_account'
+    | 'image_type' | 'image_too_large' | 'image_dimensions' | 'image_limit' | 'image_storage_full' | 'images_off'
     | 'report_not_found' | 'report_saving' | 'report_broken'
     | 'login_required' | 'not_host' | 'login_failed' | 'login_expired' | 'email_unverified' | 'wrong_address';
   detail?: string;
@@ -22,16 +23,17 @@ export type Problem = {
 /** In a release the server is on the internet; otherwise it runs in a Terminal window on the teacher's laptop. */
 export const offlineText = apiOrigin === location.origin ? id.host.offlineLocal : id.host.offline;
 
-/** Calls the server as the logged-in teacher. Rejects with a Problem. */
+/** Calls the server as the logged-in teacher. body: a file goes as it is, anything else as JSON. Rejects with a Problem. */
 export async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET', body?: object, options?: Pick<RequestInit, 'keepalive' | 'signal'>): Promise<T> {
+  const json = body && !(body instanceof Blob);
   let res: Response;
   try {
     res = await fetch(apiOrigin + path, {
       ...options,
       method,
       credentials: 'include', // the server has its own address in a release
-      headers: body && { 'Content-Type': 'application/json' },
-      body: body && JSON.stringify(body),
+      headers: json ? { 'Content-Type': 'application/json' } : undefined,
+      body: json ? JSON.stringify(body) : (body as Blob | undefined),
     });
   } catch {
     throw { kind: 'offline' } satisfies Problem;

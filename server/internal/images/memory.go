@@ -19,7 +19,8 @@ type Memory struct {
 
 type memoryImage struct {
 	Image
-	raw []byte
+	raw  []byte
+	host int64
 }
 
 func NewMemory() *Memory {
@@ -37,8 +38,19 @@ func (m *Memory) Add(_ context.Context, host int64, img Image, raw []byte) error
 	}
 	m.total += img.Bytes
 	m.hosts[host]++
-	m.images[img.Key] = memoryImage{img, raw}
+	m.images[img.Key] = memoryImage{img, raw, host}
 	return nil
+}
+
+func (m *Memory) OwnImages(_ context.Context, host int64, keys []string) (own []string, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, key := range keys {
+		if img, ok := m.images[key]; ok && img.host == host {
+			own = append(own, key)
+		}
+	}
+	return own, nil
 }
 
 // URL is an address on this server.

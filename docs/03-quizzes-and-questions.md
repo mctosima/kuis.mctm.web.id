@@ -4,6 +4,11 @@
 
 **Question content:** text, one image, math, code snippet, time limit, and an explanation shown after the answer.
 
+## Images
+
+A question can have one image, next to its text and never instead of it. The teacher adds it in the [question editor](02-screens.md#question-editor), where the browser makes it small: a photo of any usual size works.
+The server keeps JPEG and PNG: [how it works](06-technical.md#images). Players do not see images yet (K-019c). The image goes along in a copy of the quiz, but it is not part of [paste from AI](#paste-from-ai).
+
 ## Math and code
 
 In question text, options, and explanations:
@@ -88,8 +93,8 @@ What is marked (`web/src/host/editor/review.ts`):
 
 - **An unfinished question can be saved** as a draft: a missing text, an empty option, too few options, or no correct answer yet. A game cannot be
   opened from a quiz until all its questions are finished.
-- **A value that is never right is refused,** and then nothing of that save is stored: an unknown type, too many options, a wrong setting, or a text
-  that is too long. The [limits](09-configuration.md#not-host-settings) protect the server.
+- **A value that is never right is refused,** and then nothing of that save is stored: an unknown type, too many options, a wrong setting, an image that is not the
+  teacher's own, or a text that is too long. The [limits](09-configuration.md#not-host-settings) protect the server.
 - Each problem names its question, so the editor can show it there.
 
 ## Quiz settings

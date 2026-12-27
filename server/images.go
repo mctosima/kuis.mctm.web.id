@@ -7,9 +7,13 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"slices"
 
 	"kuis/internal/images"
+	"kuis/internal/library"
+	"kuis/internal/settings"
 	"kuis/internal/store"
 )
 
@@ -43,7 +47,6 @@ func openImages(db *store.Store) (images.Store, error) {
 // at most quizSlots images are in memory, and quizSlotsPerHost of one host.
 func (s *server) addImage(w http.ResponseWriter, r *http.Request, host int64) {
 	if s.images == nil {
-		skipBody(r)
 		reply(w, http.StatusNotImplemented, map[string]string{"error": "images_off"})
 		return
 	}
@@ -53,7 +56,6 @@ func (s *server) addImage(w http.ResponseWriter, r *http.Request, host int64) {
 	case err == nil:
 		reply(w, http.StatusCreated, map[string]any{"key": img.Key, "url": s.images.URL(img.Key), "width": img.Width, "height": img.Height})
 	case errors.Is(err, images.ErrTooLarge):
-		skipBody(r)
 		refuse(http.StatusRequestEntityTooLarge, "image_too_large")
 	case errors.Is(err, images.ErrType):
 		refuse(http.StatusUnsupportedMediaType, "image_type")
@@ -90,7 +92,60 @@ func (s *server) storeImage(r *http.Request, host int64) (images.Image, error) {
 	return img, s.images.Add(ctx, host, img, raw)
 }
 
-// skipBody reads what a browser still sends: one that is cut off reports a lost connection instead of the answer.
-func skipBody(r *http.Request) {
-	_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 4*int64(images.Max.Bytes)))
+// readToTheEnd also reads what a browser still sends after a refusal: one that is cut off reports a lost connection instead of the answer.
+// The answer is so short that it waits in the buffer until then.
+func readToTheEnd(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		next(w, r)
+		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 4*int64(images.Max.Bytes)))
+	}
+}
+
+// editorImages is what the editor needs to add and show images, or nil when they are off.
+func (s *server) editorImages() any {
+	if s.images == nil {
+		return nil
+	}
+	return struct {
+		images.Limits
+		URL string `json:"url"` // the address of an image is this and its key
+	}{images.Max, s.images.URL("")}
+}
+
+// unknownImages lists the questions with an image that this host does not have, or that never arrived.
+func (s *server) unknownImages(ctx context.Context, host int64, questions []settings.Question) ([]library.Issue, error) {
+	var keys, own []string
+	for _, q := range questions {
+		if q.Image != "" {
+			keys = append(keys, q.Image)
+		}
+	}
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	if s.owners != nil {
+		var err error
+		if own, err = s.owners.OwnImages(ctx, host, keys); err != nil {
+			return nil, err
+		}
+	}
+	var issues []library.Issue
+	for i, q := range questions {
+		if q.Image != "" && !slices.Contains(own, q.Image) {
+			issues = append(issues, library.Issue{Question: i + 1, Problem: settings.Problem{Code: "image_unknown"}})
+		}
+	}
+	return issues, nil
+}
+
+// imageOrigin is the other address that pages may load images from, or empty.
+func (s *server) imageOrigin() string {
+	if s.images == nil {
+		return ""
+	}
+	u, err := url.Parse(s.images.URL(""))
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return " " + u.Scheme + "://" + u.Host
 }

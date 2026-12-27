@@ -20,16 +20,16 @@ const owned = `source is null and host_id is not distinct from nullif($1::bigint
 // questionList is all questions of a row of kuis.quizzes, in order, as JSON.
 const questionList = `coalesce((
 	select jsonb_agg(jsonb_build_object('type', type, 'text', text, 'options', options, 'correct', correct,
-		'explanation', explanation, 'settings', settings) order by position)
+		'explanation', explanation, 'image', image, 'settings', settings) order by position)
 	from kuis.questions where quiz_id = quizzes.id), '[]')`
 
 // addQuestions stores the questions $2, made by jsonList, for the row of "quiz".
 const addQuestions = `
-	insert into kuis.questions (quiz_id, position, type, text, options, correct, explanation, settings)
-	select quiz.id, q.position, q.type, q.text, q.options, q.correct, q.explanation, coalesce(q.settings, '{}')
+	insert into kuis.questions (quiz_id, position, type, text, options, correct, explanation, image, settings)
+	select quiz.id, q.position, q.type, q.text, q.options, q.correct, q.explanation, q.image, coalesce(q.settings, '{}')
 	from quiz, rows from (jsonb_to_recordset($2::jsonb) as (type text, text text, options jsonb,
-		correct smallint, explanation text, settings jsonb)) with ordinality
-		as q (type, text, options, correct, explanation, settings, position)`
+		correct smallint, explanation text, image text, settings jsonb)) with ordinality
+		as q (type, text, options, correct, explanation, image, settings, position)`
 
 func jsonList(questions []settings.Question) ([]byte, error) {
 	if len(questions) == 0 {

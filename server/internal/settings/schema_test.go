@@ -144,7 +144,7 @@ func TestMerge(t *testing.T) {
 				`{"code":"label_missing","setting":"confidence.levels","level":4,"field":"label"},{"code":"number_invalid","setting":"confidence.levels","level":4,"field":"correct"},` +
 				`{"code":"number_invalid","setting":"confidence.levels","level":4,"field":"wrong"}]`},
 		"five levels": {`{"confidence.levels":[{},{},{},{},{}]}`, `{}`, `[{"code":"levels_count","setting":"confidence.levels"}]`},
-		"warm-up": {`{"warmup.question":{"type":"true_false","text":"Uji","options":["B","S"],"correct":1,"explanation":"","settings":{"time_limit":9}}}`,
+		"warm-up": {`{"warmup.question":{"type":"true_false","text":"Uji","options":["B","S"],"correct":1,"explanation":"","image":"x.png","settings":{"time_limit":9}}}`,
 			`{"warmup.question":{"type":"true_false","text":"Uji","options":["B","S"],"correct":1,"explanation":""}}`, `[]`},
 		"bad warm-up": {`{"warmup.question":{"type":"true_false","text":"` + strings.Repeat("x", Longest.Text+1) + `","options":["B",""],"correct":0}}`, `{}`,
 			`[{"code":"option_empty","option":2,"setting":"warmup.question"},{"code":"correct_missing","setting":"warmup.question"},{"code":"text_too_long","setting":"warmup.question"}]`},

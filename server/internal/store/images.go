@@ -8,7 +8,10 @@ import (
 	"kuis/internal/images"
 )
 
-var _ images.Index = (*Store)(nil)
+var (
+	_ images.Index  = (*Store)(nil)
+	_ images.Owners = (*Store)(nil)
+)
 
 // ReserveImage lets one image in at a time, so that two at the same moment cannot both take the last place.
 // The batch is one transaction. The second statement starts after the lock, so it sees what the others added.
@@ -44,6 +47,18 @@ func (s *Store) ImageStored(ctx context.Context, key string) error {
 
 func (s *Store) ForgetImage(ctx context.Context, key string) error {
 	return s.changeImage(ctx, `delete from kuis.images where key = $1`, key)
+}
+
+func (s *Store) OwnImages(ctx context.Context, host int64, keys []string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, deskTimeout)
+	defer cancel()
+	rows, err := s.desk.Query(ctx, `
+		select key from kuis.images
+		where key = any($2) and host_id is not distinct from nullif($1::bigint, 0) and stored_at is not null`, host, keys)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 func (s *Store) changeImage(ctx context.Context, sql, key string) error {
