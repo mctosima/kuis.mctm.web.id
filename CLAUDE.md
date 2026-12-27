@@ -14,7 +14,7 @@ Read [docs/README.md](docs/README.md) first; it links to every design document.
 
 - `server/`: Go. `internal/settings` (`defaults.json`, also with the built-in presets; `schema.go`: validation, saving, warnings), `internal/game` (state machine, scoring, views, `record.go`: what is saved, `restore.go`: continuing after a restart, `report.go`: the report of a finished game),
   `internal/login` (Google login, sessions), `internal/library` ("Kuis saya", a host's own presets, and what a report needs), `internal/images` (images for questions, in R2), `internal/store` (Postgres queue, accounts, and quizzes; used only when `KUIS_DB_URL` is set), `main.go`, `account.go`, `quizzes.go`, `presets.go`, `reports.go`, `images.go`, `socket.go`, `limits.go` (limits per address).
-- `supabase/`: database migrations, applied automatically after a merge and Martin's approval.
+- `supabase/`: database migrations, applied by the release after Martin's approval.
 - `deploy/`, `.github/workflows/release.yml`: automatic releases after Martin's approval, on since 2026-12-24. Test: `deploy/test.sh` (needs Docker).
 - `web/`: React. `src/player`, `src/host`, `src/host/editor` (question editor: `autosave.ts` when and what to save, `questions.ts` rules, `copy.ts` "Simpan sebagai kuis baru"; `PasteWindow.tsx` "Tempel dari AI": `paste.ts` reads the answer, `review.ts` what can be added, `latex.ts` commands that JSON damages; `PhonePreview.tsx` made of the parts in `src/player/Question.tsx`; `parts.tsx` and `saving.ts` are shared with the settings), `src/host/settings` (settings screen, built from what the server sends; `Presets.tsx`), `src/host/report` (reports; `csv.ts` the file), `src/rich` (math and code in texts: `parse.ts` the format, `RichText.tsx` shows it), `src/strings.ts` (all UI text), `src/useGame.ts` (connection).
 - Run: double-click `start.command`, or `npm run build` in `web/`, then `go run .` in `server/`. Teacher page: `http://localhost:3109/host`.
@@ -35,23 +35,22 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 
 - **Start with `/mulai`** and leave with `/handover`. GitHub is the only source of truth between the tablet and the laptop, and one branch is
   worked on in one place at a time.
-- **Never commit to `main`.** One branch and one PR for each small feature. GitHub refuses direct changes and PRs with failing checks.
-- **Never open or merge a PR yourself.** Push nothing first (except a work branch during `/handover`): give Martin one `!` command that pushes the branch and opens the PR, with the
-  text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass.
-- **In the cloud** (Claude project or web), Martin presses **Create PR** instead of running a `!` command, and `CLAUDE.local.md` is not available:
+- **Never commit to `main`.** One branch and one PR for each small feature or group of small fixes. GitHub refuses direct changes and PRs with failing checks.
+- **`/ship` opens the PR,** reviews it, fixes it, and watches the checks. When Martin says "PR", do the same with `/kirim`. At most 3 PRs are open at once.
+- **Merge and release only when Martin says so,** for the PR being discussed: "merge" merges it, "tayangkan" merges it and hands Martin the
+  release to approve. "Oke", "lanjut", or green checks are not such an order: [what Martin's words mean](docs/10-development.md#what-martins-words-mean).
+- **Worktrees only in `.claude/worktrees/<name>`,** removed after the merge with `deploy/clean-worktrees.sh`.
+- **In the cloud** (Claude project or web), Martin presses **Create PR** when the agent cannot open one, and `CLAUDE.local.md` is not available:
   [differences](docs/10-development.md#working-in-the-cloud).
-- **Subagents do all actual work:** reading code, building, testing, reviewing, watching releases. The main session only splits and briefs the work,
-  checks reports, asks Martin, and gives him the PR and merge commands. Subagents commit locally but never push, open or merge a PR, and two never edit
-  the same working folder at the same time: [who does the work](docs/10-development.md#who-does-the-work).
-- **Models:** the main session uses Opus at `high` effort. Give routine subagent work to `helper` or `Explore` (Sonnet, `high`). Subagents for design,
-  game rules, scoring, security, or reviews keep the main session's model.
+- **The main session does the work itself.** It uses a subagent only when that helps: [who does the work](docs/10-development.md#who-does-the-work).
 - **Never publish online artifacts** (claude.ai pages, docs, or designs). On the Mac, show mockups and pages on `localhost`. In the cloud, show
   them as images (screenshot, PNG, JPEG) or a PDF.
-- **Run `/verify` before giving a PR command,** and say in the PR what was tried. Changes to docs only can skip it.
-- **No merge without a completed review.** When Codex or Copilot on GitHub cannot review the PR, run `/code-review high` as a separate reviewer, fix
-  the real findings, and only then tell Martin it can be merged: [code review](docs/10-development.md#code-review).
+- **Run `/verify` before a PR,** and say in the PR what was tried. Changes to docs only can skip it.
+- **No merge without a completed review.** Another Claude that did not write the code runs `/code-review` (`high`, or `low` for
+  small low-risk changes). Fix the real findings, and only then tell Martin it can be merged: [code review](docs/10-development.md#code-review).
 - **Collect several merged PRs for each build and deploy,** except for urgent fixes.
-- **New ideas go to the backlog first,** not into the current PR. Update its statuses in the same PR as the work.
+- **New ideas go to the backlog first,** not into the current PR. Update its statuses once for a group of PRs.
+- **Keep it fast:** group small fixes, run only the affected tests locally, and have at most 3 open PRs: [rules](docs/10-development.md#keeping-it-fast).
 - **Every bug fix gets a test.** User-visible changes go in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 - **One topic per session.** When the discussion drifts from the session's topic, suggest a new session, run `/handover`, and give Martin a
   ready-to-paste opening message.

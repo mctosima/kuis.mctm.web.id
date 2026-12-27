@@ -9,3 +9,5 @@ CLAUDE.local.md
 supabase/.temp/
 supabase/.branches/
 .wrangler/
+.claude/worktrees/
+.claude/settings.local.json
