@@ -66,17 +66,27 @@ const forget = (room: Room) => {
   saved.set(claimKey(room), null);
   savedHere.set(claimKey(room), null);
   ofWindow.set(null);
+  regained(room);
 };
 
-/** The game whose final screen this window lost because nobody was logged in any more. The start page does not offer a finished game. */
+/**
+ * The game whose final screen this window lost because nobody was logged in any more. The start page does not offer a finished game.
+ * Kept until the server gives the game back to this window, because another teacher may log in first.
+ */
 const AFTER_LOGIN = `${KEY}:after-login`;
-/** Whether that happened since this page was loaded. Its teacher can then also log in in another window, and this page goes on by itself. */
-let lostHere = false;
+const isLost = (room: Room) => readRooms(savedHere.get(AFTER_LOGIN))[0]?.code === room.code;
+const regained = (room: Room) => isLost(room) && savedHere.set(AFTER_LOGIN, null);
+/** The last login or logout in this browser when the server refused that game to this page. After the next one, the page tries again by itself. */
+let refusedAfter: string | null | undefined;
 const takeAfterLogin = () => {
-  if (!backFromGoogle && !lostHere) return null; // the teacher chose to open the list
+  // Without either, the teacher chose to open the list. Once for each login, or a refused page would load again forever.
+  if (refusedAfter === undefined ? !backFromGoogle : loginChange() === refusedAfter) return null;
   const [room] = readRooms(savedHere.get(AFTER_LOGIN));
-  savedHere.set(AFTER_LOGIN, null);
-  if (!room || !mine(room)) return null;
+  if (!room) return null;
+  if (!mine(room)) {
+    regained(room); // another window has it now
+    return null;
+  }
   ofWindow.set(room); // so a reload finds it again
   return room;
 };
@@ -111,6 +121,7 @@ function Host() {
     mine: () => mine(room!),
     onState: ({ phase, host }) => {
       claim(room!, host?.claim);
+      regained(room!);
       if (phase === 'finished') stopOffering(room!); // the claim stays, so this window can load its final screen again
       else saved.set(KEY, (chosen.current === room ? chooseRoom : keepRoom)(rooms(), room!));
       chosen.current = null;
@@ -128,10 +139,9 @@ function Host() {
 
   const lostFinal = refused && stopped.reason === 'login_required' && state?.phase === 'finished';
   useEffect(() => {
-    if (!lostFinal) return;
-    savedHere.set(AFTER_LOGIN, room);
-    lostHere = true;
-  }, [lostFinal, room]);
+    if (lostFinal) savedHere.set(AFTER_LOGIN, room);
+    if (refused && isLost(room!)) refusedAfter = loginChange();
+  }, [lostFinal, refused, room]);
 
   const shown = room !== null && !gone && !refused;
   useEffect(() => {
@@ -223,8 +233,8 @@ function Start({ onOpen, onReturn }: { onOpen: (room: Room) => void; onReturn: (
     // Somebody is logged in now. The server decides whether it is the teacher of this game.
     const room = takeAfterLogin();
     if (!room) return;
-    // This page still has the old final screen in its memory. It must not come up, not even for a moment, before the server has accepted who is logged in.
-    if (lostHere) location.reload();
+    // This page can still have the old final screen in its memory. It must not come up, not even for a moment, before the server has accepted who is logged in.
+    if (refusedAfter !== undefined) location.reload();
     else onReturn(room);
   }, [onReturn]);
   /** Whether this browser has a game that can go on; null until the server has answered. */

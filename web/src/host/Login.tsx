@@ -78,7 +78,8 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
         if (open && !same && now.login && !now.user) return left ? location.replace(listAddress) : setAway('logged_out');
         if (!open || !same) {
           setAccount(now);
-          if (signal) setProblem(null); // not on the first load: it may be why the login failed
+          // Not on the first load, where it may be why the login failed, nor when it says that "Keluar" did not work.
+          if (signal && !(left && same)) setProblem(null);
         }
         setAway(null);
       },

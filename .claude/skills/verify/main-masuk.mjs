@@ -72,7 +72,7 @@ const refused = async (p, go, why, shows, m) => {
 };
 const shot = (p, name) => p.screenshot({ path: join(out, `${name}.png`) });
 
-const A = 'ani@example.com', B = 'budi@example.com';
+const A = 'ani@example.com', B = 'budi@example.com', GUEST = 'tamu@example.com';
 const openRoom = async (p) => {
   await p.goto(`${base}/host?kuis=0`);
   await button(p, 'Buka ruang tunggu').click();
@@ -240,7 +240,9 @@ for (const [who, m] of [[B, 'the final screen comes back after logging in again'
   if (who === A) ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).count()) === 0 && two.states === 0 && two.refused === 'not_yours', `${m} (${two.refused})`);
 }
 await logOut(two);
-await logIn(two, B);
+email = B;
+await enter(two).click();
+ok(await seen(final(two)), 'and its own teacher still gets it back after that');
 
 // Sama, tetapi masuk lagi di jendela lain: halaman masuk di jendela ini berganti sendiri menjadi layar akhirnya.
 const expireBoth = async () => { await expireAtEnd(); await one.goto(`${base}/host?daftar`); await enter(one).waitFor(); };
@@ -262,9 +264,16 @@ await two.evaluate(() => new MutationObserver(() => document.querySelector('[dat
 await logIn(one, A);
 await two.waitForFunction(() => performance.getEntriesByType('navigation')[0].type === 'reload');
 ok((await seen(button(two, 'Buka ruang tunggu'))) && (await two.evaluate(() => sessionStorage.getItem('flash') === null)) && (await two.waitForTimeout(500), await game(two).count()) === 0 && two.states === 0 && two.refused === 'not_yours', `nor for another teacher (${two.refused})`);
+await same(two);
 await logOut(one);
+ok(await two.evaluate(() => window.same === true), 'whose window does not keep loading again');
 await logIn(one, B);
+ok(await seen(final(two)), 'and its own teacher gets it back when they log in there next');
 await two.goto(`${base}/host?daftar`);
+ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).count()) === 0, 'and a list opened after that stays a list');
+await logOut(two);
+await logIn(two, B);
+ok((await two.waitForTimeout(500), await game(two).count()) === 0, 'also after logging in again');
 
 // Pengajar yang sama masuk lagi: kuisnya menyambung sendiri.
 await openRoom(two);
@@ -429,6 +438,24 @@ for (const [name, options] of [['laptop', { viewport: { width: 1280, height: 800
   ok((await stored()) === 'Soal rahasia yang belum tersimpan?', `${name}: and the quiz of the first teacher is as it was last saved`);
   await shared.close();
 }
+
+// Akun yang belum boleh membuka kuis: "Keluar" yang gagal juga mengatakan sebabnya.
+const guest = await device({ viewport: { width: 1280, height: 800 } });
+// Server uji ini mengizinkan semua akun, jadi jawabannya diubah di sini.
+await guest.route('**/api/me', async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...(await response.json()), may_host: false } }); });
+const visitor = await open(guest, '/host');
+email = GUEST;
+await enter(visitor).click();
+await visible(button(visitor, 'Keluar'));
+await expecting('ERR_FAILED', async () => {
+  await guest.route('**/api/logout', (route) => route.abort());
+  const asked = visitor.waitForResponse((r) => r.url().endsWith('/api/me'));
+  await button(visitor, 'Keluar').click();
+  await asked;
+  await visitor.waitForTimeout(300);
+  ok((await canSee(button(visitor, 'Keluar'))) && (await canSee(visitor.getByRole('alert'))), 'an account that may not host is told that "Keluar" did not work');
+});
+await guest.close();
 
 // Pengajar yang memakai HP, lalu keluar di tab lain.
 const teacher = await open(phone, '/host');

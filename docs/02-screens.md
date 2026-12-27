@@ -110,7 +110,7 @@ How it works, at `/host?edit=12`:
 - **A running game is only for the teacher who opened it.** After "Keluar", every window of that login with a game shows the login page, also after a reload or the back
   button. The next teacher on the same laptop is not offered the game. The first one is, after logging in again, also when
   the next teacher opened a game in the meantime: [login](06-technical.md#login). A login that is refused, or "Keluar" without internet, leaves the game on the screen.
-  A final screen that was lost because the login expired comes back when its teacher logs in again, in the same window or another one.
+  A final screen that was lost because the login expired comes back when its teacher logs in again, in the same window or another one, also after another teacher was logged in meanwhile.
 - **"Keluar" in one window also hides the others at once:** "Kuis saya", the start page, the settings, and the question editor. They come back by themselves, with unsaved text and
   open dialogs, when the same teacher logs in again. For another teacher they start afresh.
 - **"Keluar" without an answer** hides the page in the window where it was pressed too, because it may have worked. That window then ends at the login page, or shows the page again and says that the
