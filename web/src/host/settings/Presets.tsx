@@ -8,7 +8,7 @@ import type { Definition, OwnPreset, PresetList } from '../../types';
 import { later } from '../editor/parts';
 import { Note } from '../editor/QuestionForm';
 import { inTime } from '../editor/saving.ts';
-import { HostButton, HostLink } from '../HostButton';
+import { HostButton, HostLink, listAddress } from '../HostButton';
 import { loginChange } from '../Login';
 import { Confirm, Modal } from '../Modal';
 import { isActive, isStored, type Values } from './values.ts';
@@ -25,49 +25,55 @@ interface Props {
   refused: string[];
   /** The address of this page, for logging in again. */
   address: string;
+  /** Somebody logged in or out at this browser: nothing is shown until the server says that it is still the same teacher. What was typed stays. */
+  hidden: boolean;
+  onHidden: (hidden: boolean) => void;
   onApply: (values: Values, name: string) => void;
   /** Leads to the first of the refused ones. */
   onShow: () => void;
 }
 
 const LOGIN = ['login_required', 'not_host', 'other_account'];
-const LoginLink = ({ address, className }: { address: string; className?: string }) => (
-  <HostLink href={address} target="_blank" className={cn(small, className)}>
-    {t.login}
-  </HostLink>
-);
+/** Another teacher would not find this quiz, so for them it leads to "Kuis saya", which has "Keluar". */
+const LoginLink = ({ kind, address, className }: { kind: string; address: string; className?: string }) => {
+  const other = kind === 'other_account';
+  return (
+    <HostLink href={other ? listAddress : address} target="_blank" className={cn(small, className)}>
+      {other ? t.switchAccount : t.login}
+    </HostLink>
+  );
+};
 
 /** Which preset the quiz has now, and the button to choose another one. */
 export function PresetLine(props: Props) {
-  const { host, settings, values, address } = props;
+  const { host, settings, values, address, hidden, onHidden } = props;
   const [list, setList] = useState<PresetList | null>(null);
   const [failed, setFailed] = useState<Problem['kind'] | null>(null);
-  /** Somebody logged in or out at this browser: nothing is shown until the server says that it is still the same teacher. What was typed stays. */
-  const [hidden, setHidden] = useState(false);
   const login = useRef(loginChange());
   const [open, setOpen] = useState(false);
   /** An answer that was asked for before a change is too old. */
   const turn = useRef(0);
   const load = useCallback(async () => {
     const mine = ++turn.current, asked = loginChange();
-    if (asked !== login.current) setHidden(true);
+    if (asked !== login.current) onHidden(true);
     setFailed(null);
     try {
       const now = await inTime<PresetList>(`/api/presets?host=${host}`);
       if (mine !== turn.current) return;
       login.current = asked;
       setList(now);
-      setHidden(false);
+      onHidden(false);
     } catch (p) {
       if (mine !== turn.current) return;
       const { kind } = p as Problem;
       setFailed(kind);
       if (kind === 'other_account') { // nothing stays for the next account
+        onHidden(true);
         setList(null);
         setOpen(false);
       }
     }
-  }, [host]);
+  }, [host, onHidden]);
   useEffect(() => void load(), [load]);
   useEffect(() => {
     const check = () => loginChange() !== login.current && void load();
@@ -96,7 +102,7 @@ export function PresetLine(props: Props) {
             </>
           )}
         </p>
-        {!shown && failed && LOGIN.includes(failed) && <LoginLink address={address} />}
+        {!shown && failed && LOGIN.includes(failed) && <LoginLink kind={failed} address={address} />}
         {shown
           ? button(t.choose, () => {
               setOpen(true);
@@ -108,7 +114,6 @@ export function PresetLine(props: Props) {
         <PresetDialog
           {...props}
           open={open && !hidden}
-          hidden={hidden}
           list={list}
           onList={(change) => {
             turn.current++;
@@ -132,7 +137,6 @@ export function PresetLine(props: Props) {
 
 interface DialogProps extends Props {
   open: boolean;
-  hidden: boolean;
   list: PresetList;
   onList: (change: (own: OwnPreset[]) => OwnPreset[]) => void;
   onReload: () => void;
@@ -247,7 +251,7 @@ function PresetDialog({ host, settings, values, refused, address, onApply, onSho
   const failure = ({ problem }: Notice, text: string) => (
     <>
       <Note blocked>{text}</Note>
-      {LOGIN.includes(problem ?? '') && <LoginLink address={address} className="ml-4" />}
+      {problem && LOGIN.includes(problem) && <LoginLink kind={problem} address={address} className="ml-4" />}
     </>
   );
   const said = (at: Notice['at']) => (

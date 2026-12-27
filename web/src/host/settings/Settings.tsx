@@ -55,7 +55,9 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: SettingsPage }) 
   const [values, setValues] = useState<Values>(loaded.values);
   const [known, setKnown] = useState<Known>({ ...loaded, sent: loaded.values });
   /** What was reset or removed last. A setting that is edited after that is no longer part of it. */
-  const [undo, setUndo] = useState<{ name: string; before: Values; keys: string[] } | null>(null);
+  const [undo, setUndo] = useState<{ name: string; before: Values; keys: string[]; host?: number } | null>(null);
+  /** Somebody else may be at this browser now, so nothing on the page names a preset. */
+  const [hidden, setHidden] = useState(false);
   const [more, setMore] = useState(false);
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<string | null>(null);
@@ -102,9 +104,9 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: SettingsPage }) 
     });
     setTold('');
   };
-  /** keys: what goes back when the host changes their mind. */
-  const replace = (next: Values, name: string, keys: string[]) => {
-    setUndo({ name, keys, before: Object.fromEntries(keys.filter((key) => key in values).map((key) => [key, values[key]])) });
+  /** keys: what goes back when the host changes their mind. host: whose preset it was. */
+  const replace = (next: Values, name: string, keys: string[], host?: number) => {
+    setUndo({ name, keys, host, before: Object.fromEntries(keys.filter((key) => key in values).map((key) => [key, values[key]])) });
     setValues(next);
     setTold('');
     auto.leave();
@@ -112,7 +114,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: SettingsPage }) 
   };
   const applying = (preset: Values, name: string) => {
     const next = applyPreset(values, settings, preset);
-    replace(next, t.presets.applied(name), settings.map((def) => def.key).filter((key) => !same(next[key], values[key])));
+    replace(next, t.presets.applied(name), settings.map((def) => def.key).filter((key) => !same(next[key], values[key])), page.host);
   };
   const takeBack = () => {
     if (!undo) return;
@@ -256,7 +258,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: SettingsPage }) 
 
         {/* Leaving a field saves at once. */}
         <div onBlur={() => auto.leave()} className="border-ground bg-surface p-3 pb-6 max-md:rounded-t-3xl max-md:border-t-8 md:rounded-3xl md:border-8 md:p-6">
-          <PresetLine host={page.host} settings={settings} values={values} refused={refused} address={settingsAddress(quiz)} onApply={applying} onShow={() => goTo(refused[0])} />
+          <PresetLine host={page.host} settings={settings} values={values} refused={refused} address={settingsAddress(quiz)} hidden={hidden} onHidden={setHidden} onApply={applying} onShow={() => goTo(refused[0])} />
           <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-x-4 px-1">
             <p className="font-medium">{changed.length ? t.changed(changed.length) : t.allDefault}</p>
             {changed.length > 0 && (
@@ -335,7 +337,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: SettingsPage }) 
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div data-undo className="night pointer-events-auto max-w-full items-center rounded-2xl bg-cactus py-1.5 pr-1.5 pl-5 shadow-xl ring-1 ring-line max-sm:pt-3 sm:flex sm:gap-1">
             <p role="status" className="min-w-0 pr-3.5 break-words">
-              {undo.name}
+              {undo.host !== undefined && (hidden || undo.host !== page.host) ? t.presets.appliedHidden : undo.name}
             </p>
             <div className="flex shrink-0 items-center justify-between gap-1 max-sm:-ml-3">
               <HostButton id="undo" onClick={takeBack} className="px-3! text-accent">
