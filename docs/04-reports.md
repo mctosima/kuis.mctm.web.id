@@ -19,10 +19,14 @@ The **misconception map** sorts questions by how urgently they need to be explai
 
 ## ID number
 
-Without an ID number, nicknames are hard to match to a class list. Planned (K-025):
+Without an ID number, nicknames are hard to match to a class list. Players can fill one in when they join (K-025):
 
-- The host can add a field for it when players join: off, optional, or required. It is separate from the name.
+- The host chooses off, optional, or required with `join.student_id`. It is separate from the name.
 - The app calls it "Nomor ID", not NIM, because not every audience is a university. A hint below the field says what to enter, by default
-  "Misalnya NIM atau nomor induk siswa". The host can change both.
-- It is text, not a number, so leading zeros and letters are kept.
-- It appears only in the report, never on the projector or on other players' phones.
+  "Misalnya NIM atau nomor induk siswa". The host can change both, and can leave the hint empty.
+- It is text, not a number, so leading zeros and letters are kept. It has at most 40 characters.
+- **It must appear only in the report,** never on the projector or on other players' phones. The report does not exist yet: **until K-033 it is only stored,**
+  no screen shows it, and the setting says so. The report must show it beside the nickname, and the CSV export must keep it as text.
+- **Two players may have the same number.** Refusing the second one would let anyone keep a classmate out by joining first with their number, and find out who
+  is already in. So the report has to expect the same number twice, and a number that belongs to somebody else.
+- A phone asks for it once, after the code and the name are accepted. Returning to a seat never asks again, and the phone does not remember the number.

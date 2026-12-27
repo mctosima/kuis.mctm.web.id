@@ -18,7 +18,12 @@ function resume(): Hello | null {
 
 export function PlayerApp() {
   const [hello, setHello] = useState<Hello | null>(resume);
-  const remember = useCallback((code: string, token: string) => saved.set(KEY, { code, token }), []);
+  /** The ID number, only until this player is in. The next one on this phone must not see it. */
+  const [studentId, setStudentId] = useState<string>();
+  const remember = useCallback((code: string, token: string) => {
+    saved.set(KEY, { code, token });
+    setStudentId(undefined);
+  }, []);
   const { state, deadline, lost, stopped, send } = useGame(hello, remember);
 
   if (stopped?.reason === 'replaced' && hello) {
@@ -50,7 +55,18 @@ export function PlayerApp() {
     if (stopped && !['server_full', 'too_many_codes'].includes(stopped.reason)) saved.set(KEY, null);
     // An old session that no longer exists is not the player's mistake.
     const error = stopped?.reason === 'session_expired' ? null : (stopped?.reason ?? null);
-    return <JoinForm error={error} last={hello} onJoin={setHello} />;
+    return (
+      <JoinForm
+        error={error}
+        ask={stopped?.ask}
+        last={hello}
+        studentId={studentId}
+        onJoin={(next) => {
+          setStudentId(next.student_id);
+          setHello(next);
+        }}
+      />
+    );
   }
 
   if (!state) {
