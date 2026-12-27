@@ -27,13 +27,12 @@ IDs are never reused.
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready. Do K-091 first |
 | K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Ready |
-| K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | In review |
 | K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Ready. Split it before work starts |
 | K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default | P2 | L | Ready |
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Ready |
 | K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent | P3 | S | Ready |
 | K-024 | Share a quiz by link | Another host gets their own copy | P3 | S | Ready |
-| K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report, never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | Ready |
+| K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report (K-033, until then it is only stored), never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | In review |
 | K-026 | Betting with a balance | A host can turn it on instead of confidence levels and set the starting balance, the bet amounts, and what is won or lost: [design](01-gameplay.md#betting-with-a-balance) | P2 | L | Ready. Split it before work starts |
 
 ## Later
@@ -44,7 +43,7 @@ IDs are never reused.
 | K-031 | Hide a bluff and use backup distractors | 3 | P1 | M |
 | K-027 | Power-ups, off by default: [design](01-gameplay.md#power-ups) | 3 | P3 | L |
 | K-032 | Misconception map | 4 | P1 | M |
-| K-033 | Report per question and per player, with CSV export | 4 | P1 | M |
+| K-033 | Report per question and per player, with CSV export. It must show the [ID number](04-reports.md#id-number) of each player; then the help text of `join.student_id` and the data page `/privasi` change too | 4 | P1 | M |
 | K-034 | Follow-up quiz from difficult questions | 4 | P2 | M |
 | K-035 | Player profile, history, and account deletion | 4 | P2 | M |
 | K-036 | Automatic deletion of old guest data, and the data page `/privasi` says so | 4 | P1 | S |
@@ -63,6 +62,9 @@ IDs are never reused.
 | K-083 | On phones, the teacher's live screen breaks answers in the middle of words, and squeezes the result page | P3 | S | Ready |
 | K-086 | In the question editor and the settings, on a busy device: adding two rows quickly leaves the focus on the first new row, and a host who already moved to a button is pulled back (`later()` in `web/src/host/editor/parts.tsx`) | P3 | S | Ready |
 | K-087 | Prices joined by some other signs are read as formulas: `10$x2=20$`, `10$*2=20$`, `10$×2=20$`, `10$<20$`, and `10$>5$`. Until then, `\$` keeps them text. Idea: add the signs to `AFTER_MONEY` in `web/src/rich/parse.ts`, and to the same rule in `server/internal/game/rich.go` | P3 | S | Ready |
+| K-088 | After going back to an older server version, games opened by the newer version do not continue, because `restoreGame` (`server/internal/game/restore.go`) refuses settings that it does not know. Idea: filter with `settings.Known`, also for the per-question settings | P3 | S | Ready |
+| K-089 | "Data yang disimpan" on the join page opens in the same tab, and coming back loses what was typed (name, ID number, typed code) | P3 | S | Ready |
+| K-090 | If the connection drops after the server gives a seat but before the phone receives its token, the retry says that the name is already taken | P3 | S | Ready |
 | K-091 | After logging out in one window, other open windows without a game keep what they show: "Kuis saya", the start page, the settings, and the editor with its questions and answers, also those pasted from an AI. The next person at a shared laptop can read them, but not save or open anything as that teacher. Hide them as after the back button (`Login.tsx`), and keep unsaved text | P2 | S | In review. Do it before K-013 |
 | K-092 | "Tempel dari AI", rare AI mistakes: `Jum\'at` keeps a visible backslash. A real line break in front of `u` or `i` inside `$$…$$` gets an extra backslash when `\\{` is there too. JSON in single quotes, or with `>` in front of its lines, is refused with a message (`web/src/host/editor/paste.ts`) | P3 | S | Ready |
 

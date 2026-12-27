@@ -157,9 +157,9 @@ func checkTLS(c *pgx.ConnConfig) error {
 // checkRole makes sure that the tables exist and that the server does not run
 // with a role that could change or drop them.
 func checkRole(ctx context.Context, pool *pgxpool.Pool) error {
-	var migrated, powerful bool
+	var migrated, powerful bool // migrated: the column of the newest migration that this version needs is there
 	err := pool.QueryRow(ctx, `
-		select exists (select from pg_attribute where attrelid = to_regclass('kuis.quizzes') and attname = 'host_id'),
+		select exists (select from pg_attribute where attrelid = to_regclass('kuis.players') and attname = 'student_id'),
 			rolsuper or rolcreaterole or coalesce(has_schema_privilege(to_regnamespace('kuis')::oid, 'create'), false)
 		from pg_roles where rolname = current_user`).Scan(&migrated, &powerful)
 	switch {
@@ -168,7 +168,7 @@ func checkRole(ctx context.Context, pool *pgxpool.Pool) error {
 	case powerful:
 		return fmt.Errorf("%w: this role has too many rights: use kuis_server", errSetup)
 	case !migrated:
-		return fmt.Errorf("%w: the tables are missing: apply supabase/migrations first", errSetup)
+		return fmt.Errorf("%w: tables or columns are missing: apply supabase/migrations first", errSetup)
 	}
 	return nil
 }
@@ -526,8 +526,8 @@ func playerLane(id int64, player string) string { return fmt.Sprint(id, "/", pla
 
 func (s *Store) AddPlayer(id int64, p game.PlayerRecord) {
 	s.add(playerLane(id, p.ID), write{sql: `
-		insert into kuis.players (game_id, id, token_hash, name) values ($1, $2, $3, $4) on conflict do nothing`,
-		args: []any{id, p.ID, p.TokenHash, p.Name}})
+		insert into kuis.players (game_id, id, token_hash, name, student_id) values ($1, $2, $3, $4, nullif($5, '')) on conflict do nothing`,
+		args: []any{id, p.ID, p.TokenHash, p.Name, p.StudentID}})
 }
 
 // RemovePlayer also removes the player's answers, through the foreign key.

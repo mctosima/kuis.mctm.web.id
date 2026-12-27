@@ -118,7 +118,7 @@ Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.j
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
 - [x] **First private release:** database, Google login for hosts, and a site for the first tests
-- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen, math and code, and pasting questions from AI (done), presets, images, ID numbers, betting with a balance
+- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen, math and code, pasting questions from AI, and ID numbers when joining (done), presets, images, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access

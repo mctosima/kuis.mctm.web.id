@@ -41,6 +41,8 @@ type Definition struct {
 	// Of an int, or of the points of a level. Of a text, Max is the most characters.
 	Min *int `json:"min,omitempty"`
 	Max *int `json:"max,omitempty"`
+	// Of a text.
+	MayBeEmpty bool `json:"may_be_empty,omitempty"`
 	// Of a list of levels.
 	MinItems int `json:"min_items,omitempty"`
 	MaxItems int `json:"max_items,omitempty"`
@@ -176,12 +178,16 @@ func inspect(d Definition, raw json.RawMessage) (json.RawMessage, []Problem) {
 		}
 		typed := v
 		v = oneLine(v)
-		if v == "" {
+		if v == "" && !d.MayBeEmpty {
 			v = typed
 			unseen := strings.TrimSpace(typed) != "" && utf8.RuneCountInString(typed) <= *d.Max
 			bad(Problem{Code: "text_missing", onlySaving: unseen}, "needs a text")
 		} else if utf8.RuneCountInString(v) > *d.Max {
-			bad(Problem{Code: "text_too_long"}, fmt.Sprintf("must be text of 1 to %d characters", *d.Max))
+			want := "must be text of 1 to %d characters"
+			if d.MayBeEmpty {
+				want = "must be text of at most %d characters"
+			}
+			bad(Problem{Code: "text_too_long"}, fmt.Sprintf(want, *d.Max))
 		}
 		clean = v
 	case "levels":

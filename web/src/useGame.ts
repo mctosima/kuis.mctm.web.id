@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiOrigin } from './api';
 import { preload } from './rich/load.ts';
-import type { GameState } from './types';
+import type { GameState, StudentIdRequest } from './types';
 
 export type Hello =
   | { type: 'host'; code: string; token: string }
-  | { type: 'join'; code: string; name?: string; token?: string };
+  | { type: 'join'; code: string; name?: string; token?: string; student_id?: string };
 
 export interface Stopped {
   reason: string;
   /** What was stopped. Just after a new hello, this is still the old one. */
   hello: Hello;
+  /** When the quiz asks for an ID number. */
+  ask?: StudentIdRequest;
 }
 
 // The server sends a beat every 10 seconds; longer silence means a dead link.
@@ -53,9 +55,9 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
     setStopped(null);
     setLost(false);
 
-    const stop = (reason: string) => {
+    const stop = (reason: string, ask?: StudentIdRequest) => {
       over = true;
-      setStopped({ reason, hello });
+      setStopped({ reason, hello, ask });
     };
 
     const connect = () => {
@@ -87,7 +89,7 @@ export function useGame(hello: Hello | null, onJoined?: (code: string, token: st
           current = { type: 'join', code: m.code, token: m.token };
           joined.current?.(m.code, m.token);
         } else if (m.type === 'error') {
-          stop(m.error);
+          stop(m.error, m.error.startsWith('student_id_') ? m : undefined);
         }
       };
       mine.onclose = (event) => {
