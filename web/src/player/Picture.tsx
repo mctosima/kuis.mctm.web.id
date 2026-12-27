@@ -1,8 +1,8 @@
 import { X, ZoomIn, ZoomOut } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HostButton } from '../host/HostButton';
 import { Modal } from '../host/Modal';
-import { cn } from '../shared';
+import { cn, Lost } from '../shared';
 import { id } from '../strings';
 
 const t = id.image;
@@ -82,6 +82,7 @@ const MOST = 5;
 
 /** The whole screen. Two fingers or a tap make it larger, and then one finger moves it. */
 function Viewer({ src, clock, onClose }: { src: string; clock?: ReactNode; onClose: () => void }) {
+  const lost = use(Lost);
   const [zoom, setZoom] = useState(1);
   const [ratio, setRatio] = useState<number | null>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
@@ -161,6 +162,8 @@ function Viewer({ src, clock, onClose }: { src: string; clock?: ReactNode; onClo
           </HostButton>
           <span className="ml-auto text-xl">{clock}</span>
         </div>
+        {/* The banner of the page is behind this. */}
+        <div role="status">{lost && <p className="bg-ink px-4 py-2 text-center text-surface">{id.reconnecting}</p>}</div>
         <div
           ref={area}
           role="group"

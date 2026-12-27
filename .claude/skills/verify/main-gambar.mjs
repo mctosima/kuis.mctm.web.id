@@ -73,6 +73,7 @@ async function phone(code, name, { dark, before } = {}) {
   c.setDefaultTimeout(WAIT);
   const p = await c.newPage(); watch(p, name);
   await before?.(p);
+  await p.addInitScript(() => { const W = WebSocket; window.WebSocket = class extends W { constructor(...a) { super(...a); window.__socket = this; } }; });
   await p.goto(`${base}/?kode=${code}`);
   await p.getByLabel('Nama panggilan').fill(name);
   await p.getByRole('button', { name: 'Masuk' }).click();
@@ -172,6 +173,21 @@ const quiz = await newQuiz('Kuis bergambar', [
   await main('Tampilkan hasil');
   await main('Lihat hasil akhir'); await host.getByText('Kunci jawaban').scrollIntoViewIfNeeded();
   ok(await shown(host, one), 'the answer key has the image'); await shot(host, 'proyektor-kunci');
+}
+for (const [what, options] of [['4 options of 30 characters', 4], ['6 options', 6]]) { // Pilihan lebih banyak atau lebih panjang, di soal, diskusi, dan hasil.
+  const texts = ['Letusan gunung api yang besar', 'Angin gurun pembawa pasir laut', 'Gletser yang bergerak ke utara', 'Sungai yang memotong bebatuan', 'Erosi air hujan', 'Lipatan kerak bumi'].slice(0, options);
+  const code = await open(await newQuiz(what, [q('Bentang alam apa yang terlihat di foto ini?', one, options > 4 ? texts.map((s) => s.slice(0, 20)) : texts, 1)])), rani = await phone(code, 'Rani');
+  await main('Mulai'); await shown(host, one); await fits(`${what}, question`);
+  if (options > 4) {
+    await picture(rani).tap(); await viewer(rani).waitFor(); await rani.context().setOffline(true);
+    // Sambungan yang sudah terbuka tidak ikut putus saat offline, jadi HP memutuskannya sendiri.
+    await rani.evaluate(() => window.__socket.close());
+    ok(await soon(() => viewer(rani).getByText('Koneksi terputus').isVisible()), 'a lost connection shows above the enlarged image');
+    await rani.context().setOffline(false);
+    ok(await soon(async () => !(await rani.getByText('Koneksi terputus').first().isVisible())), 'and goes away afterwards');
+  }
+  await main('Tutup soal'); await main('Diskusikan'); await host.waitForTimeout(300); await fits(`${what}, discussion`); await shot(host, `proyektor-${options}-diskusi`);
+  await main('Jawab ulang'); await main('Tutup soal'); await main('Tampilkan hasil'); await host.waitForTimeout(300); await fits(`${what}, result`); await shot(host, `proyektor-${options}-hasil`);
 }
 for (const id of made) await send('DELETE', `/api/quizzes/${id}`);
 await browser.close();

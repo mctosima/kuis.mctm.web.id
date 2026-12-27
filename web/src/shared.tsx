@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useEffect, useState } from 'react';
 import { id, letter } from './strings';
 
 export const cn = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
@@ -38,6 +38,9 @@ export function ClockFace({ left, className }: { left: number; className?: strin
     </span>
   );
 }
+
+/** Whether the connection is lost, for what covers the banner. */
+export const Lost = createContext(false);
 
 export function LostBanner({ show }: { show: boolean }) {
   return (

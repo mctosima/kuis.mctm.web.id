@@ -1,6 +1,6 @@
 import { Button } from 'konsta/react';
 import { useCallback, useState } from 'react';
-import { accentFill, LostBanner } from '../shared';
+import { accentFill, Lost, LostBanner } from '../shared';
 import { id } from '../strings';
 import { type Hello, saved, useGame } from '../useGame';
 import { JoinForm } from './JoinForm';
@@ -79,9 +79,9 @@ export function PlayerApp() {
   }
 
   return (
-    <>
+    <Lost value={lost}>
       <LostBanner show={lost} />
       <Play key={state.phase_id} state={state} deadline={deadline} send={send} />
-    </>
+    </Lost>
   );
 }

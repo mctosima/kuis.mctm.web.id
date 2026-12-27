@@ -19,7 +19,9 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
   const answering = phase === 'question' || phase === 'revote';
   const present = host.players.filter((p) => p.connected || p.answered).length;
   const discussing = phase === 'discussion';
-  const title = <QuestionTitle text={question.text} level={discussing ? 2 : 1} small={discussing || phase === 'result' || Boolean(host.distributions || question.image)} narrow={Boolean(question.image && host.leaderboard)} />;
+  // Where the options need the full width, the image goes next to the question instead of next to them.
+  const above = Boolean(question.image && (host.leaderboard || (discussing && question.options.length > 4)));
+  const title = <QuestionTitle text={question.text} level={discussing ? 2 : 1} small={discussing || phase === 'result' || Boolean(host.distributions || question.image)} narrow={above} />;
 
   return (
     <>
@@ -59,12 +61,11 @@ export function Stage({ state, deadline }: { state: GameState; deadline: number 
 
       <div className={cn('grid flex-1 content-center gap-x-[4vw] py-[2vh]', host.leaderboard && 'grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
         <section className="min-w-0">
-          {question.image && host.leaderboard ? (
-            // Three columns would leave no room for the bars, so the image goes next to the question.
+          {question.image && above ? (
             <>
               <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-center gap-x-[3vw] gap-y-4 max-md:grid-cols-1">
                 {title}
-                <Figure key={question.image} src={question.image} className="h-[22vh]" />
+                <Figure key={question.image} src={question.image} className={crowded(question.options) ? 'h-[14vh] max-md:h-[22vh]' : 'h-[22vh]'} />
               </div>
               <Options state={state} />
             </>
@@ -138,7 +139,7 @@ function WarmupGuide({ state }: { state: GameState }) {
   );
 }
 
-/** Next to an image there is half the width, so many or long options are set smaller. */
+/** An image takes room from the options, so many or long ones are set smaller. */
 const crowded = (options: string[]) => options.length > 4 || options.some((text) => width(parse(text)) > 50);
 
 /** beside: next to the image. */
@@ -146,16 +147,17 @@ function Options({ state, beside }: { state: GameState; beside?: boolean }) {
   const { options, letters } = state.question!;
   const rounds = state.host!.distributions;
   const correct = state.reveal?.correct ?? null;
-  const small = Boolean(rounds || (beside && crowded(options)));
+  const tight = Boolean(state.question!.image && crowded(options));
+  const small = Boolean(rounds || tight || (beside && state.phase === 'discussion'));
   return (
     <>
-      <ul className={cn('grid', !beside && 'mt-[3vh]', small ? 'gap-2.5' : 'gap-4', !rounds && !beside && 'grid-cols-2')}>
+      <ul className={cn('grid', !beside && 'mt-[3vh]', tight ? 'gap-2' : small ? 'gap-2.5' : 'gap-4', !rounds && !beside && 'grid-cols-2')}>
         {options.map((text, i) => (
           <li
             key={i}
             className={cn(
               'flex min-w-0 items-center gap-5 rounded-2xl bg-tile px-6',
-              small ? 'min-h-[4.5rem] py-1.5 text-2xl' : beside ? 'min-h-[4.5rem] py-2 text-3xl' : 'min-h-[5.5rem] py-4 text-4xl',
+              tight ? cn('min-h-14 py-1', rounds ? 'text-xl' : 'text-2xl') : small ? 'min-h-[4.5rem] py-1.5 text-2xl' : beside ? 'min-h-[4.5rem] py-2 text-3xl' : 'min-h-[5.5rem] py-4 text-4xl',
               correct === i && 'ring-4 ring-good',
             )}
           >
