@@ -104,14 +104,10 @@ jobs:
           version: 3.8.0
       - name: Create the roles that Supabase has
         run: psql "$DB_URL" -c 'create role anon' -c 'create role authenticated'
-      - name: Apply all migrations to an empty database
-        run: supabase db push --remote="$DB_URL" --yes
-      - name: Check that a release would see all migrations
-        run: deploy/check-migrations.sh
-      - name: Check that browsers cannot reach the tables
-        run: |
-          problems=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -At -f supabase/check.sql)
-          [ -z "$problems" ] || { echo "$problems"; exit 1; }
+      - name: Apply all migrations to an empty database, as a release does, and check that browsers cannot reach the tables
+        run: deploy/migrate.sh
+      - name: Check that a second release changes nothing
+        run: deploy/migrate.sh | grep -x 'The database is up to date.'
       - uses: actions/setup-go@v7
         with:
           go-version-file: server/go.mod

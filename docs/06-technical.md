@@ -26,7 +26,7 @@ Decided by Martin on 2026-12-24: automatic, but only after he approves it. It is
 Cloudflare on 2026-12-24.
 
 ```
-merge PRs --> CI --> Release: build once --> Martin presses Approve --> signed release file --> the VM starts that image
+merge PRs --> CI --> Release: build once --> Martin presses Approve --> new migrations --> signed release file --> the VM starts that image
                                                                    --> server runs it? --> Cloudflare: static files --> site shows it?
 ```
 
@@ -39,7 +39,7 @@ merge PRs --> CI --> Release: build once --> Martin presses Approve --> signed r
   so a red run stays not deployed until it is approved again.
 - The old server stops before the new one starts, so running games pause for some seconds. If the new server is not healthy within a minute, the previous one starts again.
 - The front end is released only after the server runs the new version, so both must work with the version before them for a few minutes.
-- A release stops if the database lacks a migration of that version: approve **Migrate database** first.
+- **One approval is enough.** The same run first applies new database migrations (`deploy/migrate.sh`), and stops before the server changes when that fails.
 
 ### Which version is running
 
@@ -400,7 +400,8 @@ Needed once, before the first release (K-040):
 
 1. Add a file with `supabase migration new <name>` in `supabase/migrations/`. Never edit one that has been merged; add a new one.
 2. Every PR applies all migrations to an empty test database and runs `supabase/check.sql`.
-3. After the merge, the **Migrate database** workflow waits for Martin's approval on GitHub and then updates Supabase.
+3. The next **Release** applies them after Martin's approval, before the new server starts. To apply them without a release, start the
+   **Migrate database** workflow by hand on GitHub; it waits for the same approval.
 
 A migration must also work with the server version that is still running: add first, remove in a later release. This works the same from the
 Mac and from a Claude project, which needs no database password.

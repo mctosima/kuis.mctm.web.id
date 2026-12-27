@@ -1,4 +1,4 @@
-# After CI passes on main: builds once, waits for Martin's approval, and then releases exactly that build.
+# After CI passes on main: builds once, waits for Martin's approval, and then updates the database and releases exactly that build.
 # Does nothing until the repository variable RELEASE_ENABLED is "true". Setup and secrets:
 # docs/06-technical.md, "Turning releases on".
 name: Release
@@ -128,11 +128,15 @@ jobs:
             [ "$started" -gt "$(sed -n 's/^released_at=//p' <<< "$last")" ] || rollback=false
           fi
           deploy/check-order.sh "$approved" "$COMMIT" "$rollback"
-      - name: Check that the database is ready
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.8.0
+      # Before the server, which may need them. Migrations only add, so the version that still runs keeps working.
+      - name: Apply new database migrations
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: deploy/check-migrations.sh
+        run: deploy/migrate.sh
       - name: Tell the VM which image is approved
         env:
           GH_TOKEN: ${{ github.token }}
