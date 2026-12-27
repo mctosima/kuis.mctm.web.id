@@ -148,6 +148,10 @@ after a restart: paused -> the state it was in
 - **`host.claim` in the `state` for the laptop** tells which window has the game. The server raises it each time it accepts a window: the time in milliseconds,
   or the last number plus 1, so it also rises after a restart and is not stored in the database. Each window keeps its own number, and the browser keeps the highest.
   A window with a lower one does not reconnect by itself. Players never get it, and a window without a number, from an older version, is not locked out.
+- **An [ID number](04-reports.md#id-number) goes along in `join` as `student_id`.** A phone knows only the code before it joins, so it first sends none. When everything else is right and the
+  quiz asks for one, the answer is an `error` with `required`, `label`, `hint`, and `max`: `student_id_needed` (not sent), `student_id_missing` (empty but required), or
+  `student_id_too_long`. Nobody gets a seat, and the phone joins again with the number, which may be empty when it is optional. A `join` with a token never needs it.
+- **The server passes the number on to the database and does not keep it in the game,** so no `state` can contain it. It is never logged or sent back. Without a database it is gone.
 
 ## Login
 
@@ -198,7 +202,7 @@ the correct answers.
 - `GET /api/quizzes/{id}` has `changed`, the settings that differ from the defaults in a few words. It never has the text of the warm-up question, because the start page may
   be on the projector.
 - `POST /api/quizzes` makes an empty quiz from a `title`, or a copy of the quiz in `from`. `settings` replace those of the copy. `settings_from` copies only the settings of a quiz, and then
-  `settings` are used when that quiz is gone. Quiz and settings are stored in one statement.
+  `settings` are used when that quiz is gone. With none of the three, the quiz starts with the [preset](#presets) that is marked for new quizzes. Quiz and settings are stored in one statement.
 - `POST /api/games/check` with the `code` and `token` of a game answers `{"running": true}` while that game can go on. It does not attach to the game. A wrong token, an
   unknown code, and a finished game all get `false`, so it tells nothing to anyone without the token. It is a POST to keep the token out of addresses and logs.
 - Issues are found when they are asked for, not stored. The list therefore reads all questions of the host in one query, and checks one quiz at a time.
@@ -255,7 +259,8 @@ Whoever has to wait does so for at most the 10 seconds of a request, and then ge
 waiting ends. Only a save (`PUT`) that has fully arrived is still made within that time, so a teacher who closes the editor does not lose the last
 edits. A copy or a new game is not, because nobody would be there to use it.
 A new request that handles whole quizzes must use `bounded` too. So does a save of the [settings](#changing-settings), although it is small (at most 64 KB): it
-must not get lost either when the teacher closes the page, and one that arrives too slowly must be tried again instead of being called wrong.
+must not get lost either when the teacher closes the page, and one that arrives too slowly must be tried again instead of being called wrong. The [presets](#presets) use it too,
+except for deleting one, because 20 of them can be 1.3 MB together.
 
 Measured on 2026-12-25 with 20 full-size saves at the same moment, a real Postgres, and 0.1 second per query: 204 to 218 MB before, and 68 to 70 MB after.
 With the limit per host lifted, as if they were different hosts, it is 89 to 97 MB, and 128 MB when the database answers at once.
@@ -267,7 +272,7 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
 
 | Request | Sends | Answer |
 |---|---|---|
-| `GET /api/quizzes/{id}/settings` | | `title`, `groups` and `settings` (the [schema](09-configuration.md#fields-of-an-entry), in order), `values` (only what differs from the defaults), `revision`, `problems`, `advice`, `ranges` of the confidence levels, and the `limits` and `types` of a question |
+| `GET /api/quizzes/{id}/settings` | | `title`, `host` (the owner, for the [presets](#presets)), `groups` and `settings` (the [schema](09-configuration.md#fields-of-an-entry), in order), `values` (only what differs from the defaults), `revision`, `problems`, `advice`, `ranges` of the confidence levels, and the `limits` and `types` of a question |
 | `PUT /api/quizzes/{id}/settings` | `revision` and all `values` that differ from the defaults | The new `revision`, `problems`, `advice`, and `ranges` |
 
 - **A save stores every value that can be used.** For the others the stored value stays, and `problems` names them: `{"setting": "time_limit", "code": "out_of_range"}`, with `level` and
@@ -276,8 +281,9 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
 - **An old `revision` together with a value that is refused is always `quiz_changed`.** The answer to such a save would otherwise hide that another window changed that setting, and the next
   save would overwrite it. A save whose answer was lost can therefore be repeated without a conflict only when every value was fine, or when nothing was stored. A needless
   conflict loses nothing: the page keeps what was typed and offers a new quiz.
-- **Settings that this version does not know,** for example after going back to an older release, stay stored but are not sent or used. A known setting with a stored value outside
-  its range or choices keeps the quiz from being played (`quiz_invalid`) until it is changed; the settings screen shows it.
+- **Settings that this version does not know,** for example after going back to an older release, stay stored but are not sent or used. This holds for the settings of a quiz, not for
+  running games, which do not continue then ([K-088](BACKLOG.md#known-issues)). A known setting with a stored value outside its range or choices keeps the quiz from being played
+  (`quiz_invalid`) until it is changed; the settings screen shows it.
 - **The limits that came with this screen count only when a host saves a new value:** the length of a level's name, no two levels with the same name, all points written out, and the lengths of the
   warm-up question. Older quizzes and games that continue after a restart play with what they have. Such a value is no problem on any page and does not hold up other
   settings, until the host changes it.
@@ -328,6 +334,27 @@ Needed once, by Martin on the laptop, after the release with K-019a. Until then 
 
 Browsers do not show these images on the site yet: the security policy (`img-src`) must allow `https://kuis-media.mctm.web.id`, for the site on Cloudflare and in
 `server/main.go`. That change comes with K-019b and K-019c.
+
+## Presets
+
+Only for the host who owns them, because a warm-up question in a preset contains its answer. For another host a preset does not exist. What a preset does is in
+[09-configuration.md](09-configuration.md#presets).
+
+| Request | Sends | Answer |
+|---|---|---|
+| `GET /api/presets` | | `builtin` (`key`, `label`, `help`, `values`), `own` (`id`, `name`, `values`, `for_new`; the oldest first), `own_max`, and `name_max` |
+| `POST /api/presets` | `name`, `values`, and `for_new` | The preset (201). The same name with the same values is not an error, so a save can be repeated; it can set the mark but not remove it |
+| `PUT /api/presets/{id}` | `values` | The preset |
+| `PATCH /api/presets/{id}` | `name`, `for_new`, or both | The preset. A mark takes away that of any other preset |
+| `DELETE /api/presets/{id}` | | `ok` |
+
+- **The page adds `?host=` with the `host` of its quiz's settings.** When somebody else is logged in by now, for example on a shared laptop, the server refuses it with `other_account` (403).
+  So a page that was left open never shows or changes the presets of the next host, or adds to them.
+- **The page applies a preset itself** and saves the quiz as after any other change. Only a new quiz gets its values on the server.
+- **A save with a value that cannot be used stores nothing:** `preset_invalid` (422) with `problems`, as for the settings.
+- **Reading leaves out stored values that this version does not know or cannot use,** also for a new quiz. They stay stored.
+- The other errors are `preset_name_taken` and `preset_limit` (409), `preset_name_invalid` (400), and `preset_not_found` (404).
+- Saves of one host wait for each other (an advisory lock in the database), so the limit and the single mark also hold when two arrive together.
 
 ## Configuration
 
@@ -383,10 +410,10 @@ Mac and from a Claude project, which needs no database password.
 | `host_requests` | Requester, institution, status |
 | `sessions` | Login sessions (only a hash of the token is stored) and when they end |
 | `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation; backup distractors come with K-031. A quiz belongs to one host (`host_id`); without login, to the computer that runs the server. The sample quiz file is copied here each time it is opened, and belongs to nobody |
-| `presets` | A host's own defaults and saved presets |
+| `presets` | A host's saved presets: name, settings, and whether new quizzes start with it (`for_new`, one per host). Quizzes do not refer to them |
 | `images` | Every file in the bucket `kuis-media`: its key, type, size, width and height, host, and `stored_at`, which is empty until the bucket confirmed it |
 | `games` | Code, state, progress, snapshot of questions and settings at play time, and the host when login is on |
-| `players` | Nickname and final score; student ID and account come later. Reconnect tokens are stored only as a hash |
+| `players` | Nickname, ID number (`student_id`, empty when not asked or left empty), and final score; the account comes later. Reconnect tokens are stored only as a hash |
 | `answers` | Question, round, option, confidence, time, points of that round |
 | `bluffs` | Author, text, number fooled, hidden or not |
 
@@ -399,8 +426,8 @@ before the phone is told it was saved.
 
 - In a live game, the correct answer is never sent to phones or the laptop before the reveal, so it cannot be read from the browser. The
   [question editor](#editing-questions) is separate from the game, and sends it only to the logged-in owner of the quiz.
-- Only the owning host can control a game, and see, change, open, or delete a quiz. For another host that quiz does not exist.
-- A host can have 200 quizzes, and the size of a quiz is limited, to protect the free database. This is server configuration, not a host setting.
+- Only the owning host can control a game, and see, change, open, or delete a quiz or a preset. For another host it does not exist.
+- A host can have 200 quizzes and 20 presets, and the size of a quiz is limited, to protect the free database. This is server configuration, not a host setting.
 - The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Connections, wrong codes, and login requests are [limited per address](#limits-per-address), but loosely, because a whole class usually shares one Wi-Fi address.
 - Google's keys are fetched at most once a minute (5 seconds after a failure or an answer without a usable key), however many tokens with a made-up key arrive. In between, the known keys keep working.
@@ -422,7 +449,8 @@ page that somebody at a school has open could use up the connections of that sch
 | Starting or finishing a login, and sessions that do not exist | 600 | 5 | 429 `failed` ("try again in a moment"). A real session and logging out always work |
 
 **Why a school is not refused.** The server takes 120 players, so a full class can connect 10 times each at the same moment. Three such classes at one
-address, 360 phones, can each mistype the code twice and then join, all at once (1080 connections, 720 wrong codes). If they do run out, 50 connections per second let all 360
+address, 360 phones, can each mistype the code twice and then join, all at once (1080 connections, 720 wrong codes). A quiz that asks for an ID number needs one more
+connection per phone, after the player has typed it. If they do run out, 50 connections per second let all 360
 back in within about 8 seconds. For logins, 600 is 300 teachers at once, because one login is two requests.
 
 **What it stops.** One address holds at most about 1950 connections that are not in a game (1200, plus 50 for each of the 15 seconds that one may

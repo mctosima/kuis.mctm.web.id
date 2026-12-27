@@ -19,8 +19,8 @@ func TestQuizLibrary(t *testing.T) {
 	}
 	host, other := user("library-a"), user("library-b")
 	librarytest.Run(t, s, host, other)
-	if one[bool](t, db, `select exists (select from kuis.quizzes where source is null and host_id is null)`) {
-		t.Skip("someone tried the app with this database, and their quizzes are not for a test to delete")
+	if one[bool](t, db, `select exists (select from kuis.quizzes where source is null and host_id is null) or exists (select from kuis.presets where host_id is null)`) {
+		t.Skip("someone tried the app with this database, and their quizzes and presets are not for a test to delete")
 	}
 	newGame(t, s)                  // stores a quiz file, which belongs to nobody
 	librarytest.Run(t, s, 0, host) // 0 is the computer that runs the server, when login is off
@@ -73,5 +73,45 @@ func TestGameOutlivesItsQuiz(t *testing.T) {
 	}
 	if n := one[int](t, db, `select count(*) from kuis.questions where quiz_id = $1`, q.ID); n != 0 {
 		t.Errorf("%d questions left behind", n)
+	}
+}
+
+// The database keeps these rules by itself too, and forgets a host's presets with the account.
+func TestPresetRules(t *testing.T) {
+	s, db := testStore(t)
+	defer closeStore(t, s)
+	host := one[int64](t, db, `insert into kuis.users (google_sub, email, name) values ('preset', 'preset', 'preset') returning id`)
+	t.Cleanup(func() { _, _ = db.Exec(context.Background(), `delete from kuis.users where id = $1`, host) })
+	add := func(host int64, name string, mark bool) error {
+		_, err := s.desk.Exec(t.Context(), `insert into kuis.presets (host_id, name, settings, for_new) values (nullif($1::bigint, 0), $2, '{}', $3)`, host, name, mark)
+		return err
+	}
+	for _, id := range []int64{host, 0} {
+		if id == 0 {
+			t.Cleanup(func() {
+				_, _ = db.Exec(context.Background(), `delete from kuis.presets where host_id is null and name = 'Uji aturan'`)
+			})
+		}
+		if err := add(id, "Uji aturan", false); err != nil {
+			t.Fatal(err)
+		}
+		if err := add(id, "uji ATURAN", false); err == nil {
+			t.Errorf("host %d has a name twice", id)
+		}
+	}
+	if err := add(host, "Satu", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := add(host, "Dua", true); err == nil {
+		t.Error("two presets are for new quizzes")
+	}
+	if _, err := s.desk.Exec(t.Context(), `update kuis.presets set host_id = null where host_id = $1`, host); err == nil {
+		t.Error("the server can give a preset to another host")
+	}
+	if _, err := db.Exec(t.Context(), `delete from kuis.users where id = $1`, host); err != nil {
+		t.Fatal(err)
+	}
+	if n := one[int](t, db, `select count(*) from kuis.presets where host_id = $1`, host); n != 0 {
+		t.Errorf("%d presets left behind", n)
 	}
 }

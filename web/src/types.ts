@@ -9,6 +9,15 @@ export interface Level {
   range: { from: number; to: number; best: boolean };
 }
 
+/** How a quiz asks for the ID number of a player. */
+export interface StudentIdRequest {
+  required: boolean;
+  label: string;
+  hint: string;
+  /** In characters. */
+  max: number;
+}
+
 export interface Question {
   text: string;
   options: string[];
@@ -179,6 +188,8 @@ export interface Definition {
   min_items?: number;
   max_items?: number;
   max_label?: number;
+  /** Of a text. */
+  may_be_empty?: boolean;
   values?: { value: string; label: string }[];
   /** The name of null, when that is allowed. */
   null_label?: string;
@@ -202,6 +213,24 @@ export interface SettingProblem {
   other?: string;
 }
 
+/** A host's own set of settings. A quiz gets a copy of it. */
+export interface OwnPreset {
+  id: number;
+  name: string;
+  /** What differs from the defaults. */
+  values: Record<string, unknown>;
+  /** New, empty quizzes start with it. */
+  for_new: boolean;
+}
+
+export interface PresetList {
+  builtin: { key: string; label: string; help: string; values: Record<string, unknown> }[];
+  /** The oldest first. */
+  own: OwnPreset[];
+  own_max: number;
+  name_max: number;
+}
+
 /** What the server says about the settings after every save. */
 export interface SettingsState {
   revision: string;
@@ -214,6 +243,8 @@ export interface SettingsState {
 /** Only for the settings screen: the warm-up question contains its answer. */
 export interface SettingsPage extends SettingsState, Pick<QuizContent, 'limits' | 'types'> {
   title: string;
+  /** The number of the account that owns the quiz; 0 without login. */
+  host: number;
   /** What differs from the defaults. */
   values: Record<string, unknown>;
   groups: { key: string; label: string }[];

@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -41,6 +42,8 @@ type Definition struct {
 	// Of an int, or of the points of a level. Of a text, Max is the most characters.
 	Min *int `json:"min,omitempty"`
 	Max *int `json:"max,omitempty"`
+	// Of a text.
+	MayBeEmpty bool `json:"may_be_empty,omitempty"`
 	// Of a list of levels.
 	MinItems int `json:"min_items,omitempty"`
 	MaxItems int `json:"max_items,omitempty"`
@@ -63,7 +66,17 @@ type Definition struct {
 	Default json.RawMessage `json:"default"`
 }
 
+// Preset is a named set of values. Applying one copies them into a quiz, and nothing stays linked.
+type Preset struct {
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Help   string `json:"help"`
+	Values Values `json:"values"` // only what differs from the defaults
+}
+
 var (
+	// Presets are the built-in ones, in the order of the settings screen.
+	Presets []Preset
 	// Groups and Definitions are in the order of the settings screen.
 	Groups      []Group
 	Definitions []Definition
@@ -76,6 +89,7 @@ func init() {
 	var file struct {
 		Groups   []Group
 		Settings []Definition
+		Presets  []Preset
 	}
 	if err := json.Unmarshal(defaultsJSON, &file); err != nil {
 		panic("defaults.json: " + err.Error())
@@ -94,6 +108,31 @@ func init() {
 	if _, err := Resolve(); err != nil {
 		panic("defaults.json: " + err.Error())
 	}
+	for _, p := range file.Presets {
+		clean, err := builtIn(p)
+		if err != nil {
+			panic("defaults.json: preset " + p.Key + ": " + err.Error())
+		}
+		Presets = append(Presets, clean)
+	}
+}
+
+// builtIn returns a preset with its values in the one way they are stored, or the first thing that is wrong with it.
+func builtIn(p Preset) (Preset, error) {
+	if p.Key == "" || p.Label == "" || p.Help == "" || p.Values == nil {
+		return p, errors.New("needs a key, a label, a help text, and values")
+	}
+	clean, problems := Merge(nil, p.Values)
+	if len(problems) > 0 {
+		return p, problems[0]
+	}
+	for key := range p.Values {
+		if _, ok := clean[key]; !ok {
+			return p, fmt.Errorf("%s is the default", key)
+		}
+	}
+	p.Values = clean
+	return p, nil
 }
 
 func validate(key string, raw json.RawMessage) error {
@@ -176,12 +215,16 @@ func inspect(d Definition, raw json.RawMessage) (json.RawMessage, []Problem) {
 		}
 		typed := v
 		v = oneLine(v)
-		if v == "" {
+		if v == "" && !d.MayBeEmpty {
 			v = typed
 			unseen := strings.TrimSpace(typed) != "" && utf8.RuneCountInString(typed) <= *d.Max
 			bad(Problem{Code: "text_missing", onlySaving: unseen}, "needs a text")
 		} else if utf8.RuneCountInString(v) > *d.Max {
-			bad(Problem{Code: "text_too_long"}, fmt.Sprintf("must be text of 1 to %d characters", *d.Max))
+			want := "must be text of 1 to %d characters"
+			if d.MayBeEmpty {
+				want = "must be text of at most %d characters"
+			}
+			bad(Problem{Code: "text_too_long"}, fmt.Sprintf(want, *d.Max))
 		}
 		clean = v
 	case "levels":

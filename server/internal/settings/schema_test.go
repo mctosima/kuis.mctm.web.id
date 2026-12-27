@@ -68,6 +68,46 @@ func TestEveryDefinitionCanBeShown(t *testing.T) {
 	}
 }
 
+// The server does not start with a wrong one, so this is about what a check of the values does not see.
+func TestBuiltInPresets(t *testing.T) {
+	seen := map[string]bool{}
+	for _, p := range Presets {
+		if seen[p.Key] || seen[p.Label] {
+			t.Errorf("%s: its key or label is there twice", p.Key)
+		}
+		seen[p.Key], seen[p.Label] = true, true
+		if advice, _, err := Advise(p.Values); err != nil || len(advice) > 0 {
+			t.Errorf("%s weakens a quiz: %+v, %v", p.Key, advice, err)
+		}
+		for key := range p.Values {
+			if typ := definitions[key].Type; typ == "text" || typ == "question" {
+				t.Errorf("%s replaces the host's own words in %s", p.Key, key)
+			}
+		}
+	}
+	if len(Presets) == 0 || len(Presets[0].Values) != 0 {
+		t.Error("the defaults have no name")
+	}
+	good := Preset{Key: "x", Label: "X", Help: "x.", Values: Values{"time_limit": raw("60")}}
+	if _, err := builtIn(good); err != nil {
+		t.Error(err)
+	}
+	for name, values := range map[string]Values{
+		"unknown": {"baru": raw("1")}, "out of range": {"time_limit": raw("4")}, "the default": {"time_limit": raw("30")},
+		"crossed": {"discussion.suggest_min": raw("90")}, "missing": nil,
+	} {
+		bad := good
+		bad.Values = values
+		if _, err := builtIn(bad); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	good.Label = ""
+	if _, err := builtIn(good); err == nil {
+		t.Error("accepted without a label")
+	}
+}
+
 func TestMerge(t *testing.T) {
 	stored := Values{"time_limit": raw("45"), "nanti.saja": raw(`"x"`)}
 	level := func(label, correct, wrong string) string {
@@ -94,8 +134,10 @@ func TestMerge(t *testing.T) {
 			`[{"code":"out_of_range","setting":"discussion.suggest_max"},{"code":"above_other","setting":"discussion.suggest_min","other":"discussion.suggest_max"}]`},
 		"texts":      {`{"discussion.prompt":" Ayo \n\u0000diskusi\u202e 👩‍🏫 "}`, `{"discussion.prompt":"Ayo diskusi 👩‍🏫"}`, `[]`},
 		"empty text": {`{"discussion.prompt":"\u200d "}`, `{}`, `[{"code":"text_missing","setting":"discussion.prompt"}]`},
-		"long text":  {`{"discussion.prompt":"` + strings.Repeat("x", 201) + `"}`, `{}`, `[{"code":"text_too_long","setting":"discussion.prompt"}]`},
-		"levels":     {`{"confidence.levels":[` + level(" "+long+" ", "1", "0") + `,` + level("B", "2", "-1") + `]}`, `{"confidence.levels":[` + level(long, "1", "0") + `,` + level("B", "2", "-1") + `]}`, `[]`},
+		"may be empty": {`{"join.student_id":"optional","join.student_id_label":" ","join.student_id_hint":"\u200d "}`, `{"join.student_id":"optional","join.student_id_hint":""}`,
+			`[{"code":"text_missing","setting":"join.student_id_label"}]`},
+		"long text": {`{"discussion.prompt":"` + strings.Repeat("x", 201) + `"}`, `{}`, `[{"code":"text_too_long","setting":"discussion.prompt"}]`},
+		"levels":    {`{"confidence.levels":[` + level(" "+long+" ", "1", "0") + `,` + level("B", "2", "-1") + `]}`, `{"confidence.levels":[` + level(long, "1", "0") + `,` + level("B", "2", "-1") + `]}`, `[]`},
 		"bad levels": {`{"confidence.levels":[` + level(long+"x", `""`, "0") + `,` + level("a", "1", "-5001") + `,` + level("A ", "1", "1") + `,{}]}`, `{}`,
 			`[{"code":"label_too_long","setting":"confidence.levels","level":1,"field":"label"},{"code":"number_invalid","setting":"confidence.levels","level":1,"field":"correct"},` +
 				`{"code":"out_of_range","setting":"confidence.levels","level":2,"field":"wrong"},{"code":"label_twice","setting":"confidence.levels","level":3,"field":"label"},` +

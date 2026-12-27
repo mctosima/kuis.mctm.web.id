@@ -107,7 +107,8 @@ func TestEverythingIsStored(t *testing.T) {
 		t.Errorf("stored settings cannot be read back: %v", err)
 	}
 
-	s.AddPlayer(id, game.PlayerRecord{ID: "a", TokenHash: []byte("t"), Name: "Ani"})
+	s.AddPlayer(id, game.PlayerRecord{ID: "a", TokenHash: []byte("t"), Name: "Ani", StudentID: "00A-123"})
+	s.AddPlayer(id, game.PlayerRecord{ID: "c", TokenHash: []byte("t"), Name: "Cici"})
 	s.AddPlayer(id, game.PlayerRecord{ID: "b", TokenHash: []byte("t"), Name: "Budi"})
 	level := 2
 	saved, done := signal()
@@ -127,8 +128,11 @@ func TestEverythingIsStored(t *testing.T) {
 	if n := one[int](t, db, `select count(*) from kuis.answers where game_id = $1`, id); n != 1 {
 		t.Errorf("%d answers, want 1: a removed player's answers go too", n)
 	}
-	if n := one[int](t, db, `select score from kuis.players where game_id = $1`, id); n != -50 {
+	if n := one[int](t, db, `select score from kuis.players where game_id = $1 and id = 'a'`, id); n != -50 {
 		t.Errorf("score %d", n)
+	}
+	if got := one[string](t, db, `select string_agg(id || '=' || coalesce(student_id, 'null'), ' ' order by id) from kuis.players where game_id = $1`, id); got != "a=00A-123 c=null" {
+		t.Errorf("ID numbers: %s", got)
 	}
 	if !one[bool](t, db, `select phase = 'finished' and finished_at is not null and (progress->0->>'revealed')::bool from kuis.games where id = $1`, id) {
 		t.Error("progress was not stored")
@@ -535,6 +539,29 @@ func TestServerRoleIsLimited(t *testing.T) {
 	}
 	if _, err := Open(t.Context(), os.Getenv("TEST_DB_ADMIN_URL"), ""); err == nil || !strings.Contains(err.Error(), "too many rights") {
 		t.Errorf("the owner's role was accepted: %v", err)
+	}
+}
+
+func TestServerNeedsTheNewestMigration(t *testing.T) {
+	s, db := testStore(t)
+	closeStore(t, s)
+	for _, c := range []struct{ what, away, back string }{
+		{"the ID number", `alter table kuis.players rename column student_id to not_yet`, `alter table kuis.players rename column not_yet to student_id`},
+		{"presets", `alter table kuis.presets rename to not_yet`, `alter table kuis.not_yet rename to presets`},
+	} {
+		if _, err := db.Exec(context.Background(), c.away); err != nil {
+			t.Fatal(err)
+		}
+		s, err := Open(t.Context(), os.Getenv("TEST_DB_URL"), "")
+		if err == nil {
+			closeStore(t, s)
+		}
+		if !errors.Is(err, errSetup) || !strings.Contains(err.Error(), "supabase/migrations") {
+			t.Errorf("without the migration for %s: %v", c.what, err)
+		}
+		if _, err := db.Exec(context.Background(), c.back); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

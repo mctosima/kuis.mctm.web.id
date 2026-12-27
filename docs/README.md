@@ -63,7 +63,7 @@ players who **understand**, not the fastest ones, and tells the teacher what the
 
 2026-12-22:
 
-- The student ID field is optional and turned on by the teacher.
+- The student ID field is off until the teacher turns it on, as optional or required.
 - Each game starts with an unscored warm-up question that the teacher can skip.
 - Revote scoring is a per-quiz setting.
 - Gameplay rules are never hard-coded. Hosts can configure them; see [09-configuration.md](09-configuration.md).
