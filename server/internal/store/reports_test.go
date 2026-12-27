@@ -260,6 +260,12 @@ func TestReportWaitsForSlowAnswers(t *testing.T) {
 		return one[bool](t, db, `select score is not null from kuis.players where game_id = $1 and id = 'slow'`, id)
 	})
 	saving("one player has no row")
+	// Past the limit, everybody with a row has a score, so only the queue makes the report incomplete.
+	end("2 minutes")
+	if g, err := s.FinishedGame(t.Context(), host, id); err != nil || !g.Incomplete || len(g.Players) != 2 {
+		t.Errorf("after the limit, with every score stored: %+v, %v", g, err)
+	}
+	end("0 seconds")
 	late.Rollback(t.Context())
 	eventually(t, "the report", func() bool {
 		g, err := s.FinishedGame(t.Context(), host, id)
@@ -316,6 +322,42 @@ func TestReportAfterARefusedAnswer(t *testing.T) {
 		}
 		return err == nil
 	})
+	if got := one[string](t, db, `select string_agg(id || '=' || coalesce(score::text, 'null'), ' ' order by id) from kuis.players where game_id = $1`, id); got != "fast=100 slow=null" {
+		t.Errorf("scores: %s", got)
+	}
+}
+
+// The same, when the refused answer, a good one and the score leave the queue together, and are then tried one by one.
+func TestReportAfterARefusedAnswerInOneGroup(t *testing.T) {
+	s, db := testStore(t)
+	defer closeStore(t, s)
+	id, host := finishedGame(t, s, db, "reports-refused-group")
+	if _, err := db.Exec(t.Context(), `alter table kuis.answers add constraint uji check (item <> 77) not valid`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.Exec(context.Background(), `alter table kuis.answers drop constraint uji`) })
+	idle := func() bool { return !s.saving(id) }
+	eventually(t, "the players", idle) // together must not queue a lane that a writer still has
+	saved, done := signal()
+	together(s, func(plan *Store) {
+		plan.AddAnswer(id, game.AnswerRecord{PlayerID: "slow", Item: 77}, func() { t.Error("confirmed") })
+		plan.AddAnswer(id, game.AnswerRecord{PlayerID: "slow", Item: 1}, done)
+		plan.SetScore(id, "slow", 100)
+	})
+	arrives(t, saved, "the good answer")
+	eventually(t, "the rest of the group", idle)
+	s.SetScore(id, "fast", 100)
+	s.SetProgress(id, ended)
+	eventually(t, "the report", func() bool {
+		g, err := s.FinishedGame(t.Context(), host, id)
+		if err == nil && !g.Incomplete {
+			t.Error("it looks complete")
+		}
+		return err == nil
+	})
+	if n := one[int](t, db, `select count(*) from kuis.answers where game_id = $1 and player_id = 'slow' and item = 1`, id); n != 1 {
+		t.Errorf("%d good answers stored", n)
+	}
 	if got := one[string](t, db, `select string_agg(id || '=' || coalesce(score::text, 'null'), ' ' order by id) from kuis.players where game_id = $1`, id); got != "fast=100 slow=null" {
 		t.Errorf("scores: %s", got)
 	}
