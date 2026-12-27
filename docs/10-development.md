@@ -86,7 +86,7 @@ A PR is ready when:
 
 | Tablet | Laptop |
 |---|---|
-| Design, features, docs, reviewing and merging PRs, approving migrations and releases | Tests with real phones, server and Cloudflare settings, anything with passwords |
+| Design, features, docs, reviewing and merging PRs, approving releases | Tests with real phones, server and Cloudflare settings, anything with passwords |
 
 ## Working in the cloud
 

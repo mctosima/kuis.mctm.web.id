@@ -44,7 +44,7 @@ Wajib untuk setiap PR yang mengubah kode. Aturan lengkap: `docs/10-development.m
 
 1. Cek `README.md` dan tangkapan layarnya, `docs/CHANGELOG.md`, dan `docs/BACKLOG.md` (sekali per kumpulan PR), lalu commit di cabang untuk repo **publik** `mctosima/kuis.mctm.web.id`. Catatan pribadi hanya di `CLAUDE.local.md`.
 2. **Deploy berjalan dari GitHub** (`docs/06-technical.md`, bagian "Deployment"). Sesudah merge ke `main` dan CI lolos, **Release** membangun sekali lalu menunggu
-   Martin menekan Approve. Kumpulkan beberapa PR untuk satu rilis, kecuali perbaikan mendesak. Bila ada migrasi baru, **Migrate database** disetujui lebih dulu.
+   Martin menekan Approve. Kumpulkan beberapa PR untuk satu rilis, kecuali perbaikan mendesak. Migrasi baru dipasang oleh rilis yang sama, jadi satu persetujuan cukup.
    Beri Martin tautan rilisnya; jangan menyetujuinya sendiri.
 
 ## 4. Buktikan sudah tayang
