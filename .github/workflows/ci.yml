@@ -99,7 +99,17 @@ jobs:
       PGPASSWORD: test
     steps:
       - uses: actions/checkout@v7
-      - uses: supabase/setup-cli@v3
+        with:
+          fetch-depth: 2 # the merge commit of the pull request and main
+      - name: Check that new migrations come after those on main, because Supabase refuses older ones
+        if: github.event_name == 'pull_request'
+        run: |
+          last=$(git ls-tree --name-only HEAD^1 supabase/migrations/ | sort | tail -1)
+          git diff --name-only --no-renames --diff-filter=A HEAD^1 HEAD -- supabase/migrations > "$RUNNER_TEMP/new.txt"
+          while read -r file; do
+            [[ "$file" > "$last" ]] || { echo "$file must get a newer time in its name than $last"; exit 1; }
+          done < "$RUNNER_TEMP/new.txt"
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
         with:
           version: 3.8.0
       - name: Create the roles that Supabase has

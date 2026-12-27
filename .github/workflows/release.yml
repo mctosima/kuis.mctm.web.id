@@ -128,7 +128,7 @@ jobs:
             [ "$started" -gt "$(sed -n 's/^released_at=//p' <<< "$last")" ] || rollback=false
           fi
           deploy/check-order.sh "$approved" "$COMMIT" "$rollback"
-      - uses: supabase/setup-cli@v3
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3, pinned because this job holds the signing key
         with:
           version: 3.8.0
       # Before the server, which may need them. Migrations only add, so the version that still runs keeps working.

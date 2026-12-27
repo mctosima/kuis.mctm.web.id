@@ -400,8 +400,8 @@ Needed once, before the first release (K-040):
 
 1. Add a file with `supabase migration new <name>` in `supabase/migrations/`. Never edit one that has been merged; add a new one.
 2. Every PR applies all migrations to an empty test database and runs `supabase/check.sql`.
-3. The next **Release** applies them after Martin's approval, before the new server starts. To apply them without a release, start the
-   **Migrate database** workflow by hand on GitHub; it waits for the same approval.
+3. The next **Release** applies them after Martin's approval, before the new server starts. There is no separate workflow for it.
+4. When another PR with a newer migration was merged first, rename yours to a newer time. GitHub checks this.
 
 A migration must also work with the server version that is still running: add first, remove in a later release. This works the same from the
 Mac and from a Claude project, which needs no database password.
