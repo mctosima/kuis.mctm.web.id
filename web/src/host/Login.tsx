@@ -1,4 +1,4 @@
-import { createContext, Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { call, offlineText, type Problem } from '../api';
 import { Logo } from '../Logo';
@@ -7,6 +7,7 @@ import { cn } from '../shared';
 import { id } from '../strings';
 import { saved } from '../useGame';
 import { HostButton, HostLink, listAddress } from './HostButton';
+import { Hidden } from './hidden.ts';
 import { Modal } from './Modal';
 
 const t = id.login;
@@ -47,10 +48,8 @@ function finishLogin() {
   return change('/api/login', { id_token, state: fromGoogle.get('state') ?? '' });
 }
 
-/** Why the page is hidden after the browser's back button, or null when it is not. */
+/** Why the page is hidden, or null when it is not: after the browser's back button, and after a login or logout in another window. */
 type Away = 'checking' | 'logged_out' | Problem | null;
-/** Whether the children of Login are hidden now. */
-export const Hidden = createContext(false);
 
 /** Shows its children to a teacher who may host, and otherwise the way to log in. plain: without the account at the top. */
 export function Login({ plain, children }: { plain?: boolean; children: ReactNode }) {
@@ -59,65 +58,94 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
   const [busy, setBusy] = useState(false);
   const [away, setAway] = useState<Away>(null);
 
-  const load = useCallback(() => {
-    returned ??= finishLogin();
-    returned
-      .catch((p: Problem) => setProblem(p))
-      .then(() => call<Account>('/api/me'))
-      .then(setAccount, setProblem);
-  }, []);
-  useEffect(load, [load]);
-
   /** Whether the children are on the page. They stay there, hidden, until somebody else is known to be logged in, because they may hold unsaved text. */
   const open = account !== null && (!account.login || account.may_host === true);
   const turn = useRef(0);
-  const check = () => {
+  /** The login or logout that the last question to the server came after. Undefined until the first one, which waits for the answer from Google. */
+  const known = useRef<string | null>(undefined);
+  /** "Keluar" was pressed here, and its answer was lost. */
+  const leaving = useRef(false);
+  /** Asks who is logged in now. Only the answer to the last question counts. */
+  const ask = (signal?: AbortSignal) => {
     const mine = ++turn.current;
-    setAway('checking');
-    call<Account>('/api/me', 'GET', undefined, { signal: AbortSignal.timeout(8_000) }).then(
+    known.current = loginChange();
+    call<Account>('/api/me', 'GET', undefined, { signal }).then(
       (now) => {
         if (mine !== turn.current) return;
         const same = now.login === account?.login && now.user?.email === account.user?.email;
-        if (open && !same && now.login && !now.user) return setAway('logged_out');
+        const left = leaving.current;
+        leaving.current = false;
+        if (open && !same && now.login && !now.user) return left ? location.replace(listAddress) : setAway('logged_out');
         if (!open || !same) {
           setAccount(now);
-          setProblem(null);
+          // Not on the first load, where it may be why the login failed, nor when it says that "Keluar" did not work.
+          if (signal && !(left && same)) setProblem(null);
         }
         setAway(null);
       },
-      (p: Problem) => mine === turn.current && setAway(p),
+      (p: Problem) => {
+        if (mine !== turn.current) return;
+        if (!account) setProblem(p); // there is nothing to hide yet
+        setAway(account && p);
+      },
     );
   };
-  const focused = useRef<Element | null>(null);
+  const check = () => {
+    setAway('checking');
+    ask(AbortSignal.timeout(8_000));
+  };
   useEffect(() => {
+    returned ??= finishLogin();
+    returned.catch((p: Problem) => setProblem(p)).then(() => ask());
+  }, []);
+  const focused = useRef<Element | null>(null);
+  const hide = () => {
+    if (!away) focused.current = document.activeElement;
+    flushSync(() => setAway('checking'));
+  };
+  useEffect(() => {
+    // Somebody logged in or out in another window. This one may still show questions and answers of the teacher before.
+    const elsewhere = () => {
+      if (known.current === undefined || loginChange() === known.current) return false;
+      hide();
+      check();
+      return true;
+    };
     // The browser's back button can show this page exactly as it was left, with its answers, also after logging out.
     // So it is left hidden, and shown again once the server says who is logged in now.
     const left = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       turn.current++; // an answer that is still on its way is too old
-      if (!away) focused.current = document.activeElement;
-      flushSync(() => setAway('checking'));
+      hide();
     };
     const back = (e: PageTransitionEvent) => {
       setBusy(false);
       if (e.persisted) check();
+      else elsewhere();
     };
     const online = () => away && away !== 'checking' && away !== 'logged_out' && check();
-    const seen = () => !document.hidden && away && away !== 'checking' && check(); // perhaps back from logging in
+    const seen = () => {
+      if (document.hidden || elsewhere()) return; // a sleeping window can have missed the event
+      if (away && away !== 'checking') check(); // perhaps back from logging in
+    };
     window.addEventListener('pagehide', left);
     window.addEventListener('pageshow', back);
+    window.addEventListener('storage', elsewhere);
     window.addEventListener('online', online);
     document.addEventListener('visibilitychange', seen);
     return () => {
       window.removeEventListener('pagehide', left);
       window.removeEventListener('pageshow', back);
+      window.removeEventListener('storage', elsewhere);
       window.removeEventListener('online', online);
       document.removeEventListener('visibilitychange', seen);
     };
   });
   useLayoutEffect(() => {
-    if (away || !(focused.current instanceof HTMLElement)) return;
-    focused.current.focus({ preventScroll: true });
+    const before = focused.current;
+    if (away || !(before instanceof HTMLElement)) return;
+    // The window for questions from an AI is made again, so its fields are new.
+    (before.isConnected ? before : document.getElementById(before.id))?.focus({ preventScroll: true });
     focused.current = null;
   }, [away]);
 
@@ -130,7 +158,16 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
     });
   };
   const start = () => !busy && run(call<{ url: string }>('/api/login/start', 'POST').then(({ url }) => location.assign(url)));
-  const leave = () => !busy && run(change('/api/logout').then(() => location.replace(listAddress)));
+  /** Without an answer it may have worked, so this window hides like the others, which the browser tells about it. */
+  const unsure = (p: Problem) => {
+    if (p.kind === 'offline') {
+      leaving.current = true;
+      hide();
+      check();
+    }
+    throw p; // when the page comes back, it says why the teacher is still logged in
+  };
+  const leave = () => !busy && run(change('/api/logout').then(() => location.replace(listAddress), unsure));
 
   const alert = problem && (
     <p role="alert" className="mt-6 max-w-[40ch] text-xl font-semibold text-bad">
@@ -191,13 +228,13 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
     );
   };
   return (
-    <Hidden value={away !== null}>
+    <>
       {/* The browser makes an open dialog visible again by itself. */}
       <div inert={away !== null} className={cn(away !== null && 'invisible [&_dialog]:invisible')}>
-        {page()}
+        <Hidden value={away !== null}>{page()}</Hidden>
       </div>
       {away && <AwayScreen away={away} onCheck={check} />}
-    </Hidden>
+    </>
   );
 }
 

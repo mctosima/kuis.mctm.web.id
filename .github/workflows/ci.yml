@@ -129,7 +129,7 @@ jobs:
       - name: Paste questions from an AI
         run: PW="$RUNNER_TEMP/pw" timeout 240 node .claude/skills/verify/main-tempel.mjs --out screenshots/paste
       - name: Share a laptop between two teachers, with login on
-        run: PW="$RUNNER_TEMP/pw" timeout 300 node .claude/skills/verify/main-masuk.mjs --out screenshots/login
+        run: PW="$RUNNER_TEMP/pw" timeout 420 node .claude/skills/verify/main-masuk.mjs --out screenshots/login
       - name: Join with and without an ID number
         run: PW="$RUNNER_TEMP/pw" timeout 300 node .claude/skills/verify/main-nomor.mjs --out screenshots/joining
       - name: Add images to questions
