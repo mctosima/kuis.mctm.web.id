@@ -71,12 +71,16 @@ const forget = (room: Room) => {
 
 /**
  * The game whose final screen this window lost because nobody was logged in any more. The start page does not offer a finished game.
- * Kept until the server gives the game back to this window, because another teacher may log in first.
+ * Kept until the server lets this window have a game, that one or a newer one, because another teacher may log in first.
  */
 const AFTER_LOGIN = `${KEY}:after-login`;
 const isLost = (room: Room) => readRooms(savedHere.get(AFTER_LOGIN))[0]?.code === room.code;
 const regained = (room: Room) => isLost(room) && savedHere.set(AFTER_LOGIN, null);
-/** The last login or logout in this browser when the server refused that game to this page. After the next one, the page tries again by itself. */
+/**
+ * The last login or logout in this browser when the server refused that game to this page. After the next one, the page tries again by itself.
+ * NOBODY: it was refused because nobody was logged in, so it tries again as soon as somebody is, also when they already were by the time it heard of it.
+ */
+const NOBODY = '';
 let refusedAfter: string | null | undefined;
 const takeAfterLogin = () => {
   // Without either, the teacher chose to open the list. Once for each login, or a refused page would load again forever.
@@ -121,7 +125,7 @@ function Host() {
     mine: () => mine(room!),
     onState: ({ phase, host }) => {
       claim(room!, host?.claim);
-      regained(room!);
+      savedHere.set(AFTER_LOGIN, null);
       if (phase === 'finished') stopOffering(room!); // the claim stays, so this window can load its final screen again
       else saved.set(KEY, (chosen.current === room ? chooseRoom : keepRoom)(rooms(), room!));
       chosen.current = null;
@@ -137,11 +141,12 @@ function Host() {
     if (gone) forget(room!);
   }, [gone, room]);
 
-  const lostFinal = refused && stopped.reason === 'login_required' && state?.phase === 'finished';
+  const why = stopped?.reason;
+  const lostFinal = refused && why === 'login_required' && state?.phase === 'finished';
   useEffect(() => {
     if (lostFinal) savedHere.set(AFTER_LOGIN, room);
-    if (refused && isLost(room!)) refusedAfter = loginChange();
-  }, [lostFinal, refused, room]);
+    if (refused && isLost(room!)) refusedAfter = why === 'login_required' ? NOBODY : loginChange();
+  }, [lostFinal, refused, why, room]);
 
   const shown = room !== null && !gone && !refused;
   useEffect(() => {

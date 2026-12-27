@@ -256,6 +256,12 @@ await two.goto(`${base}/host?daftar`);
 await enter(two).waitFor();
 await logIn(one, B);
 ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).count()) === 0, 'but not over the list that the teacher opened');
+// Sesudah ruang baru dibuka di jendela ini, layar akhir yang lama tidak lagi menggantikan daftarnya.
+await openRoom(two);
+await logOut(two);
+email = B;
+await enter(two).click();
+ok((await seen(resume(two))) && (await two.waitForTimeout(500), await final(two).count()) === 0, 'nor over the list that offers a newer game');
 await openRoom(two);
 await playToEnd(two, await device(mobile));
 await expireBoth();
@@ -274,6 +280,28 @@ ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).co
 await logOut(two);
 await logIn(two, B);
 ok((await two.waitForTimeout(500), await game(two).count()) === 0, 'also after logging in again');
+
+// Jendela yang tertidur baru membaca penolakannya sesudah pengajarnya masuk lagi di jendela lain.
+await two.addInitScript(() => window.addEventListener('storage', (e) => window.sleeping && e.stopImmediatePropagation()));
+await openRoom(two);
+await playToEnd(two, await device(mobile));
+await laptop.clearCookies();
+await two.evaluate(() => {
+  const late = [], hold = (f) => (e) => (window.sleeping ? late.push(() => f(e)) : f(e));
+  window.sleeping = true;
+  window.WebSocket = class extends WebSocket {
+    set onmessage(f) { super.onmessage = hold(f); }
+    set onclose(f) { super.onclose = hold(f); }
+  };
+  window.late = late;
+  sockets.at(-1).close();
+});
+await two.waitForFunction(() => window.late.length > 0);
+await one.goto(`${base}/host?daftar`);
+await logIn(one, B);
+await two.evaluate(() => { window.sleeping = false; for (const go of window.late) go(); });
+ok(await seen(final(two)) && (await two.waitForTimeout(500), await two.evaluate(() => performance.getEntriesByType('navigation')[0].type === 'reload' && window.late === undefined)), 'a window that slept through the login gets its final screen back too');
+await two.goto(`${base}/host?daftar`); // alamat yang sama akan dianggap muat ulang
 
 // Pengajar yang sama masuk lagi: kuisnya menyambung sendiri.
 await openRoom(two);
