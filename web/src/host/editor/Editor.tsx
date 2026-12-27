@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, Plus, SlidersHorizontal, Smartphone, Undo2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, CircleAlert, ClipboardPaste, LoaderCircle, Plus, SlidersHorizontal, Smartphone, Undo2, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { call, type Problem } from '../../api';
 import { cn } from '../../shared';
@@ -10,10 +10,11 @@ import { useShownAgain } from '../useShownAgain';
 import { type Answer, Autosave } from './autosave.ts';
 import { copier } from './copy.ts';
 import { later, LeaveDialog, link, Opening, Scene, useLeaving } from './parts';
+import { type Held, PasteWindow } from './PasteWindow';
 import { PreviewColumn, PreviewDialog } from './PhonePreview';
 import { QuestionForm } from './QuestionForm';
 import { QuestionList } from './QuestionList';
-import { changeType, content, emptyQuestion, type Entry, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules } from './questions.ts';
+import { changeType, content, emptyQuestion, type Entry, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, sizeOf, type Rules } from './questions.ts';
 import { inTime, refusal, refusedHost } from './saving.ts';
 import { Message, Trouble } from './Trouble';
 import { useAutosave } from './useAutosave';
@@ -60,6 +61,8 @@ type Removed = { kind: 'question'; name: string; entry: Entry; index: number } |
 
 /** On a phone, the question that is open is remembered in the browser history, so the back button returns to the list. */
 const inHistory = (): number | undefined => history.state?.soal;
+/** So is the window for questions from an AI, or the back button would leave the editor with everything that was pasted. */
+const pasteInHistory = (): boolean => history.state?.tempel === true;
 const onPhone = () => matchMedia('(width < 48rem)').matches;
 
 function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
@@ -76,6 +79,10 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const [said, setSaid] = useState('');
   const [asking, setAsking] = useState(false);
   const [looking, setLooking] = useState(false);
+  const [pasting, setPasting] = useState(pasteInHistory); // a reload keeps the place in the history, so the window too
+  const [held, setHeld] = useState<Held>({ questions: 0, text: false });
+  /** The paste window went back in the history by itself. */
+  const wentBack = useRef(false);
   const [busy, setBusy] = useState<'copy' | 'newest' | null>(null);
   const [failed, setFailed] = useState<{ way: 'copy' | 'newest'; problem: Problem } | null>(null);
   const [copy] = useState(() => copier(inTime));
@@ -101,6 +108,8 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   useEffect(() => {
     const back = () => {
       history.replaceState(history.state, '', address(target.current)); // it can have become another quiz
+      if (wentBack.current) return void (wentBack.current = false);
+      if (pasting || pasteInHistory()) return setPasting(pasteInHistory());
       setLooking(false); // its question can go out of view
       const at = inHistory();
       if (at !== undefined && list.length > 0) {
@@ -121,7 +130,14 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     if (inside && index >= 0 && inHistory() !== undefined && inHistory() !== index) history.replaceState({ soal: index }, '');
   }, [inside, index]);
 
-  const { leaving, stay, leaveNow, link: way } = useLeaving(auto, dirty);
+  const { leaving, stay, leaveNow, link: way } = useLeaving(auto, dirty || held.questions > 0);
+  const losing = held.questions > 0 || (pasting && held.text);
+  useEffect(() => {
+    if (!losing) return;
+    const warn = (e: BeforeUnloadEvent) => auto.awake && e.preventDefault(); // asleep: the teacher has already chosen to leave
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [auto, losing]);
 
   // The settings can have been changed on their own page meanwhile. Only they are read again: the questions stay as they are on this page.
   const refresh = useCallback(() => {
@@ -171,6 +187,25 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     show(key);
     later('q-text');
   };
+  const openPaste = () => {
+    if (!pasteInHistory()) history.pushState({ ...history.state, tempel: true }, ''); // after a reload it still is there
+    setPasting(true);
+  };
+  const closePaste = () => {
+    setPasting(false);
+    if (!pasteInHistory()) return;
+    wentBack.current = true;
+    history.back();
+  };
+  /** Adds them at the end. The automatic saving does the rest, so the server checks them like any other question. */
+  const addPasted = (questions: Question[], waiting: number) => {
+    const made = questions.map((q): Entry => ({ key: ++lastKey, q }));
+    setList((all) => [...all.map((e) => ({ ...e, fresh: false })), ...made]);
+    setOpen(made[0].key);
+    setTold(t.paste.added(made.length, list.length + 1, waiting));
+    closePaste();
+    later(`row-${made[0].key}`);
+  };
   const reorder = (from: number, to: number) => {
     setList((all) => move(all, from, to));
     setTold('');
@@ -196,7 +231,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const home = last?.kind === 'option' ? list.find((e) => e.key === last.key) : undefined;
   const full = !last ? null
     : last.kind === 'question' ? (list.length >= rules.limits.questions ? t.undoFullQuestions : null)
-    : !home || home.q.options.length >= (rules.types[home.q.type]?.max ?? Infinity) ? t.undoFullOptions
+    : !home || home.q.options.length >= (sizeOf(rules, home.q.type)?.max ?? Infinity) ? t.undoFullOptions
     : null;
   const undo = () => {
     if (!last || full) return;
@@ -279,14 +314,24 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       {dirty ? t.saving : t.saved}
     </p>
   );
-  const addButton =
-    list.length < rules.limits.questions ? (
-      <HostButton primary onClick={add} className="w-full">
-        <Plus aria-hidden className="size-5" /> {t.add}
-      </HostButton>
-    ) : (
-      <p className="py-2 text-mute">{t.fullQuiz(rules.limits.questions)}</p>
-    );
+  const hasRoom = list.length < rules.limits.questions;
+  const addButton = (
+    <>
+      {hasRoom ? (
+        <HostButton primary onClick={add} className="w-full">
+          <Plus aria-hidden className="size-5" /> {t.add}
+        </HostButton>
+      ) : (
+        <p className="py-2 text-mute">{t.fullQuiz(rules.limits.questions)}</p>
+      )}
+      {/* A full quiz takes no more, but those that wait there must stay in reach. */}
+      {(hasRoom || held.questions > 0) && (
+        <HostButton onClick={openPaste} className="mt-2 w-full bg-tile hover:bg-cactus!">
+          <ClipboardPaste aria-hidden className="size-5" /> {t.paste.open}
+        </HostButton>
+      )}
+    </>
+  );
 
   const notice = last && (
     <Undo beside={list.length > 0} name={last.name} full={full} onUndo={undo}>
@@ -349,9 +394,14 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
         <main className="sky-ink mx-auto max-w-[90rem] px-4 pt-10 pb-60 md:px-6 md:pt-20">
           <h1 className="max-w-[20ch] text-4xl font-bold break-words text-balance md:text-5xl">{title}</h1>
           <p className="mt-4 max-w-[40ch] text-xl text-pretty">{t.empty}</p>
-          <HostButton primary id="first" onClick={add} className="mt-8 min-h-14 px-8 text-xl">
-            {t.writeFirst}
-          </HostButton>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <HostButton primary id="first" onClick={add} className="min-h-14 px-8 text-xl">
+              {t.writeFirst}
+            </HostButton>
+            <HostButton onClick={openPaste} className="min-h-14 px-8 text-xl ring-2 ring-accent">
+              <ClipboardPaste aria-hidden className="size-6" /> {t.paste.open}
+            </HostButton>
+          </div>
           {notice}
         </main>
       ) : (
@@ -446,8 +496,18 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
           }}
         />
       )}
+      {/* Out of the way while the login has ended: the page behind it says so, and what was pasted comes back after logging in again. */}
+      <PasteWindow
+        open={pasting && trouble !== 'login_required' && trouble !== 'not_host'}
+        rules={rules}
+        room={rules.limits.questions - list.length}
+        onClose={closePaste}
+        onAdd={addPasted}
+        onHold={setHeld}
+      />
       {asking && <Confirm title={t.newestTitle} body={t.newestBody} action={t.newestAction} onClose={() => setAsking(false)} onConfirm={openNewest} />}
       {leaving && trouble && <LeaveDialog onStay={stay} onLeave={leaveNow} />}
+      {leaving && !dirty && held.questions > 0 && <LeaveDialog title={t.paste.leaveTitle} body={t.paste.leaveBody(held.questions)} action={t.paste.leave} onStay={stay} onLeave={leaveNow} />}
     </div>
   );
 }

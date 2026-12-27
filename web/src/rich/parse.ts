@@ -1,5 +1,5 @@
 // Math and code in the text of questions, options, and explanations: docs/03-quizzes-and-questions.md#math-and-code.
-// Pure, so the editor, the screens of a game, and later the import of pasted questions all read a text the same way.
+// Pure, so the editor, the screens of a game, and the import of pasted questions all read a text the same way.
 // The server has the same rules, to shorten a text without cutting a formula: change server/internal/game/rich.go too, and add a case to cases.json.
 
 import { isLanguage } from './languages.ts';

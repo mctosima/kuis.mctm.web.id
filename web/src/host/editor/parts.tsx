@@ -120,7 +120,7 @@ export function useLeaving(auto: Autosave, unsaved: boolean) {
   };
 }
 
-export function LeaveDialog({ onStay, onLeave, title = t.leaveTitle, body = t.leaveBody }: { onStay: () => void; onLeave: () => void; title?: string; body?: string }) {
+export function LeaveDialog({ onStay, onLeave, title = t.leaveTitle, body = t.leaveBody, action = t.leave }: { onStay: () => void; onLeave: () => void; title?: string; body?: string; action?: string }) {
   return (
     <Modal label={title} alert onClose={onStay}>
       <h2 className="text-2xl font-bold text-balance">{title}</h2>
@@ -130,7 +130,7 @@ export function LeaveDialog({ onStay, onLeave, title = t.leaveTitle, body = t.le
           {t.stay}
         </HostButton>
         <HostButton onClick={onLeave} className="text-bad">
-          {t.leave}
+          {action}
         </HostButton>
       </div>
     </Modal>

@@ -39,6 +39,7 @@ that you know it?*
 - **Write without losing anything.** The question editor works on a laptop and on a phone, saves by itself, says which questions are unfinished,
   and never overwrites what was changed in another window. A phone preview shows each question as players will see it, while you type.
 - **Math and code.** Write LaTeX between dollar signs and code between backticks, in questions, answers, and explanations. Broken LaTeX never breaks a question.
+- **Let an AI write the first version.** Copy the prompt into any AI, paste its answer, and check each question before it joins the quiz. No API key or cost.
 - **Speed earns nothing by default.** Time only breaks ties, unless the quiz turns on a speed bonus.
 
 ## How a round works
@@ -117,7 +118,7 @@ Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.j
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
 - [x] **First private release:** database, Google login for hosts, and a site for the first tests
-- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen, and math and code (done), presets, paste questions from AI, images, ID numbers, betting with a balance
+- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen, math and code, and pasting questions from AI (done), presets, images, ID numbers, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** misconception map, exports, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access

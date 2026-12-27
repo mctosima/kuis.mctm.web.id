@@ -100,7 +100,7 @@ Never put any of these in the repo, in a Claude project, or in a cloud environme
 
 ## Math and code
 
-`web/src/rich`: `parse.ts` finds math and code in a text (plain functions, also for the import in K-018), and `RichText.tsx` shows it on every screen.
+`web/src/rich`: `parse.ts` finds math and code in a text (plain functions, also used to check [questions pasted from an AI](03-quizzes-and-questions.md#paste-from-ai)), and `RichText.tsx` shows it on every screen.
 
 - **Loaded only when used.** KaTeX with its style is one file, Shiki another, and each language its own. A quiz without them downloads none.
 - **Loaded before the clock runs.** Every `state` message has `uses` (`math`, `code`) for the whole quiz, so phones load the files and the usual fonts in the waiting room.
