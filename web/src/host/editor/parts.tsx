@@ -6,7 +6,7 @@ import { Desert } from '../../Desert';
 import { cn } from '../../shared';
 import { id } from '../../strings';
 import { HostButton, listAddress } from '../HostButton';
-import { Hidden } from '../Login';
+import { Hidden } from '../hidden.ts';
 import { Modal } from '../Modal';
 import type { Autosave } from './autosave.ts';
 
