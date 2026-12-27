@@ -8,7 +8,8 @@
 // masuk yang ditolak dan keluar tanpa internet tidak mengganggu kuis; layar akhir kembali sesudah masuk lagi;
 // editor soal, tempel dari AI, pengaturan, halaman mulai, dan "Kuis saya" juga tersembunyi, dan kembali utuh hanya untuk pengajar yang sama;
 // preset hilang dari halaman begitu pengajarnya keluar, juga namanya di pemberitahuan "Urungkan"; dan bila browser tidak memberi tahu halamannya,
-// server sendiri yang menjaga preset pengajar lain, dan gambar soal tidak ikut ke akun berikutnya.
+// server sendiri yang menjaga preset pengajar lain, dan gambar soal tidak ikut ke akun berikutnya;
+// gambar yang sedang diunggah atau gagal saat pengajarnya keluar tidak hilang, tidak terlihat, dan tidak masuk ke akun berikutnya.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -641,6 +642,135 @@ const silently = async (shared, who) => {
   await saved().catch(() => {});
   ok(Boolean((await read())[1][0].image), 'and an image that they add goes to their own account');
   for (let i = problems.length; i-- > before;) if (/status of (401|403|404|422)/.test(problems[i])) problems.splice(i, 1); // the refusals themselves
+  await shared.close();
+}
+
+// Gambar soal dan jendela yang tersembunyi (K-019b dan K-091): gambar yang sudah ada, yang masuk selagi tersembunyi, yang gagal, dan yang ditolak karena sudah keluar.
+{
+  const shared = await device({ viewport: { width: 1280, height: 860 } }), door = await open(shared, '/host');
+  await logIn(door, A);
+  const send = (method, path, data) => shared.request.fetch(base + path, { method, data }).then((r) => r.json());
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  const { id } = await send('POST', '/api/quizzes', { title: 'Gambar rahasia' }), { revision } = await send('GET', `/api/quizzes/${id}/questions`);
+  const { key } = await send('POST', '/api/images', png);
+  await send('PUT', `/api/quizzes/${id}/questions`, { revision, questions: ['Satu', 'Dua', 'Tiga', 'Empat'].map((text, i) => ({ type: 'true_false', text, options: ['Benar', 'Salah'], correct: 1, explanation: '', ...(i === 0 && { image: key }) })) });
+  const images = async () => (await send('GET', `/api/quizzes/${id}/questions`)).questions.map((q) => q.image);
+  const page = await open(shared, `/host?edit=${id}`), field = page.locator('#q-image'), again = field.getByRole('button', { name: 'Coba lagi' });
+  await button(page, 'Ganti gambar soal ini').waitFor();
+
+  /**
+   * Cara tiap unggahan berjalan: "putus" gagal, "sesudah" menunggu "go" sesudah server menerimanya, dan "sebelum" menunggu "go" sebelum dikirim, seperti foto
+   * besar yang masih diperkecil.
+   */
+  await page.evaluate(() => { const real = createImageBitmap; window.createImageBitmap = async (file) => { if (window.slow) { window.slow = false; await new Promise((r) => { window.shrunk = r; }); } return real(file); }; });
+  const turns = [], answers = [];
+  let asked = 0;
+  await page.route('**/api/images?*', async (route) => {
+    asked++;
+    const turn = turns.shift();
+    if (turn?.way === 'putus') return route.abort();
+    const response = await route.fetch();
+    answers.push([response.status(), await response.json()]);
+    if (turn?.way === 'sesudah') { turn.arrived(); await turn.held; }
+    await route.fulfill({ response }).catch(() => {}); // halamannya boleh sudah pergi
+  });
+  const upload = async (question, way) => {
+    const turn = { way }, before = asked;
+    turn.held = new Promise((r) => { turn.go = r; });
+    const stored = new Promise((r) => { turn.arrived = r; });
+    if (way === 'sebelum') { turn.go = () => page.evaluate(() => window.shrunk()); await page.evaluate(() => { window.slow = true; }); } else if (way) turns.push(turn);
+    await page.locator('ol button').nth(question - 1).click();
+    await page.getByText(`Soal ${question} dari 4`).first().waitFor();
+    await field.locator('input').setInputFiles({ name: 'titik.png', mimeType: 'image/png', buffer: png });
+    if (way === 'sebelum') await page.waitForFunction(() => window.shrunk);
+    else for (const end = Date.now() + 5000; asked === before && Date.now() < end;) await page.waitForTimeout(50);
+    if (way === 'sesudah') await stored;
+    if (way === 'putus') await again.waitFor();
+    return turn;
+  };
+  const warns = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  /** Tempel dan seret ke tempat yang sekarang terbuka di layar. */
+  const give = () => page.evaluate((b) => {
+    const data = new DataTransfer();
+    data.items.add(new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'titik.png', { type: 'image/png' }));
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    for (const [x, y] of [[640, 200], [640, 430], [640, 600]]) document.elementFromPoint(x, y)?.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  }, png.toString('base64'));
+  const trouble = () => canSee(page.getByText(/Gambar gagal|Gambar belum terunggah|Mengunggah/));
+  const secret = async () => (await canSee(page.locator('img[src*="/media/"], #q-image'))) || (await trouble());
+
+  await expecting('ERR_FAILED', () => expecting('401 (Unauthorized)', async () => {
+    const lands = await upload(2, 'sesudah');
+    await upload(3, 'putus');
+    const late = await upload(4, 'sebelum');
+    await logOut(door);
+    ok((await visible(awayTitle(page))) && !(await secret()), 'images: a logout elsewhere hides the image, the uploads, and what went wrong');
+    ok(await warns(), 'images: closing the hidden page warns about them');
+    lands.go();
+    const refusal = page.waitForResponse((r) => r.url().includes('/api/images') && r.status() === 401);
+    await late.go();
+    await refusal;
+    await page.waitForTimeout(500);
+    ok(!(await secret()) && (await warns()), 'images: also after one has landed and one was refused');
+    const before = asked;
+    await give();
+    await page.waitForTimeout(500);
+    ok(asked === before, 'images: nothing can be pasted or dropped into the hidden page');
+    await shot(page, 'gambar-tersembunyi');
+    await logIn(door, A);
+  }));
+  await awayTitle(page).waitFor({ state: 'detached' });
+  ok(await visible(button(page, 'Ganti gambar soal ini')), 'images: for the same teacher, the one that was refused goes again by itself');
+  ok(await page.waitForFunction(() => document.activeElement?.id === 'q-image', null, { timeout: 3000 }).then(() => true, () => false), 'images: and the keyboard stays at the image');
+  await page.locator('ol button').nth(2).click();
+  ok(await visible(again), 'images: the one that failed for another reason is still there');
+  await again.click().catch(() => {});
+  ok(await visible(button(page, 'Ganti gambar soal ini')), 'images: and can be tried again');
+  await page.locator('#status', { hasText: 'Tersimpan' }).waitFor({ timeout: 20_000 }).catch(() => {});
+  const all = await images();
+  ok(all[0] === key && all.every(Boolean) && new Set(all).size === 4, 'images: no image is lost');
+
+  // Masuknya kedaluwarsa, dan pengajarnya memakai tautan di samping gambarnya.
+  await expecting('401 (Unauthorized)', async () => {
+    await shared.clearCookies();
+    await upload(1);
+    const [tab] = await Promise.all([shared.waitForEvent('page'), field.getByRole('link').click()]);
+    email = A;
+    await enter(tab).click();
+    ok((await visible(button(page, 'Ganti gambar soal ini'))) && !(await trouble()), 'images: after logging in with the link beside it, an image that was refused goes again by itself');
+    ok(await page.waitForFunction(() => document.activeElement?.id === 'q-image', null, { timeout: 3000 }).then(() => true, () => false), 'images: and the keyboard is still at the image');
+    await tab.close();
+    await page.locator('#status', { hasText: 'Tersimpan' }).waitFor({ timeout: 20_000 }).catch(() => {});
+    const now = await images();
+    ok(Boolean(now[0]) && now[0] !== key, 'images: and is saved');
+    all[0] = now[0];
+  });
+
+  // Pengajar berikutnya: unggahan yang terlambat ditolak, dan yang sudah diterima server tetap milik pengajar pertama.
+  await expecting('ERR_FAILED', () => expecting('40', async () => {
+    const lands = await upload(2, 'sesudah');
+    await upload(3, 'putus');
+    const late = await upload(4, 'sebelum'), theirs = answers.at(-1)[1].key; // yang diterima server untuk soal 2
+    await logOut(door);
+    await visible(awayTitle(page));
+    await logIn(door, B);
+    await visible(page.getByText('Kuis ini tidak ada. Mungkin sudah dihapus.'));
+    lands.go();
+    await late.go(); // sampai ke server dengan akun yang sekarang masuk
+    await page.waitForTimeout(1000);
+    const [status, { error }] = answers.at(-1), before = asked;
+    ok(status === 403 && error === 'other_account', `images: an upload that is still waiting is refused for the next teacher (${status}, ${error})`);
+    await give();
+    await page.waitForTimeout(500);
+    ok(asked === before && !(await page.evaluate(() => /media\/|q-image|Gambar/.test(document.body.innerHTML))) && !(await warns()), 'images: they find no image, message, or place to paste one');
+    const own = await send('POST', '/api/quizzes', { title: 'Milik Budi' }), empty = await send('GET', `/api/quizzes/${own.id}/questions`);
+    const taken = await send('PUT', `/api/quizzes/${own.id}/questions`, { revision: empty.revision, questions: [{ type: 'true_false', text: 'x', options: ['Benar', 'Salah'], correct: 1, image: theirs }] });
+    ok(taken.issues?.[0].code === 'image_unknown', 'images: and the one that had arrived is not in their account');
+    await shot(page, 'gambar-pengajar-berikutnya');
+  }));
+  await logOut(door);
+  await logIn(door, A);
+  ok(JSON.stringify(await images()) === JSON.stringify(all), 'images: the quiz of the first teacher is as it was last saved');
   await shared.close();
 }
 

@@ -1,11 +1,12 @@
 import { Check, ChevronLeft, ChevronRight, CircleAlert, ClipboardPaste, LoaderCircle, Plus, SlidersHorizontal, Smartphone, Undo2, X } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { apiOrigin, call, type Problem } from '../../api';
 import { cn } from '../../shared';
 import { id } from '../../strings';
 import type { QuizContent } from '../../types';
 import { HostButton, listAddress, settingsAddress } from '../HostButton';
+import { Hidden } from '../hidden.ts';
 import { Confirm } from '../Modal';
 import { useShownAgain } from '../useShownAgain';
 import { type Answer, Autosave } from './autosave.ts';
@@ -177,6 +178,13 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       return (await inTime<{ key: string }>(`/api/images?host=${host.current}`, 'POST', ready)).key;
     });
   };
+  // The page is hidden until the same teacher is logged in again.
+  const hidden = useContext(Hidden);
+  useEffect(() => {
+    if (hidden) return;
+    if (document.getElementById('q-image')?.contains(document.activeElement)) later('q-image'); // the link to log in goes away
+    uploads.loggedIn();
+  }, [hidden, uploads]);
   const receive = (event: { preventDefault: () => void }, file?: File) => {
     if (!rules.images || !file || !entry) return;
     event.preventDefault();

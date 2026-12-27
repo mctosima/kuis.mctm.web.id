@@ -4,7 +4,7 @@ import { QuestionImage } from '../../player/Question';
 import { id } from '../../strings';
 import { HostButton, HostLink } from '../HostButton';
 import { Note } from './QuestionForm';
-import type { Upload } from './uploads.ts';
+import { refusedAccount, type Upload } from './uploads.ts';
 
 const t = id.editor.image;
 const button = 'px-3! text-accent';
@@ -28,7 +28,7 @@ export function ImageField({ src, upload, unknown, address, onFile, onCancel, on
   const input = useRef<HTMLInputElement>(null);
   const choose = () => input.current!.click();
   const failed = upload?.failed;
-  const login = failed && ['login_required', 'not_host', 'other_account'].includes(failed);
+  const login = failed && refusedAccount.includes(failed);
   return (
     <div id="q-image" role="group" aria-label={id.questionImage} tabIndex={-1} className="mt-3">
       {/* No HEIC here: an iPhone then hands over its photos as JPEG. */}

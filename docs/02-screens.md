@@ -97,6 +97,7 @@ How it works, at `/host?edit=12`:
   - While it is uploaded, the teacher can go on with this or another question. The status says "Mengunggah…", and leaving the page warns.
   - "Simpan sebagai kuis baru" keeps the images. When another account is logged in and the browser did not tell the page, everything except the images goes along, and the page says how many are missing (K-093).
   - When it fails, the question says why and what to do, and offers "Coba lagi" when that can help. The list and the status show it too, so it is noticed from another question.
+  - An image that was refused because the login had ended is sent again by itself once the same teacher is logged in again.
 - **The phone preview shows the open question as players see it,** while typing. It stands beside the question in windows of 1280 px and wider. In smaller ones
   "Lihat di HP" opens it, on a phone over the whole screen.
   - It is made of the same parts as the player's screen (`web/src/player/Question.tsx`), at a width of 360 px and as a whole made smaller, so lines break where they do on

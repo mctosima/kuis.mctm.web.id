@@ -62,3 +62,13 @@ test('a failure stays with its question, and can be tried again when that can he
   assert.equal(uploads.all.get(2)?.again, undefined);
   assert.deepEqual(landed, []);
 });
+
+test('after logging in again, only what was refused because of the account goes again', async () => {
+  const { uploads, send } = start();
+  const kinds = ['login_required', 'not_host', 'other_account', 'offline', 'image_type'];
+  const sent = kinds.map((_, i) => send(i));
+  await Promise.all(sent.map((one, i) => one.fail(kinds[i])));
+  sent.push(send(9)); // still on its way
+  uploads.loggedIn();
+  assert.deepEqual(sent.map((one) => one.times()), [2, 2, 2, 1, 1, 1]);
+});

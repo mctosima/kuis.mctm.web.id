@@ -7,8 +7,10 @@ export interface Upload {
   again?: () => void;
 }
 
+/** Solved once the teacher is logged in again. */
+export const refusedAccount = ['login_required', 'not_host', 'other_account'];
 /** Until something changes, trying again gives the same answer for every other problem. */
-const passing = ['offline', 'failed', 'login_required', 'not_host', 'not_teacher', 'other_account'];
+const passing = ['offline', 'failed', 'not_teacher', ...refusedAccount];
 
 /** One per question, which is known by its key, because it can move or be deleted meanwhile. */
 export class Uploads {
@@ -52,6 +54,11 @@ export class Uploads {
       const failed = (problem as { kind?: string }).kind ?? 'failed';
       this.#set(question, { failed, again: passing.includes(failed) ? () => void this.start(question, work) : undefined });
     }
+  }
+
+  /** The teacher is logged in again. */
+  loggedIn() {
+    for (const { failed, again } of this.#all.values()) if (failed && refusedAccount.includes(failed)) again?.();
   }
 
   cancel(question: number) {
