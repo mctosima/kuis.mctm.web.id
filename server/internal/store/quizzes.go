@@ -20,16 +20,16 @@ const owned = `source is null and host_id is not distinct from nullif($1::bigint
 // questionList is all questions of a row of kuis.quizzes, in order, as JSON.
 const questionList = `coalesce((
 	select jsonb_agg(jsonb_build_object('type', type, 'text', text, 'options', options, 'correct', correct,
-		'explanation', explanation, 'settings', settings) order by position)
+		'explanation', explanation, 'settings', settings, 'image', image) order by position)
 	from kuis.questions where quiz_id = quizzes.id), '[]')`
 
 // addQuestions stores the questions $2, made by jsonList, for the row of "quiz".
 const addQuestions = `
-	insert into kuis.questions (quiz_id, position, type, text, options, correct, explanation, settings)
-	select quiz.id, q.position, q.type, q.text, q.options, q.correct, q.explanation, coalesce(q.settings, '{}')
+	insert into kuis.questions (quiz_id, position, type, text, options, correct, explanation, settings, image)
+	select quiz.id, q.position, q.type, q.text, q.options, q.correct, q.explanation, coalesce(q.settings, '{}'), q.image
 	from quiz, rows from (jsonb_to_recordset($2::jsonb) as (type text, text text, options jsonb,
-		correct smallint, explanation text, settings jsonb)) with ordinality
-		as q (type, text, options, correct, explanation, settings, position)`
+		correct smallint, explanation text, settings jsonb, image text)) with ordinality
+		as q (type, text, options, correct, explanation, settings, image, position)`
 
 func jsonList(questions []settings.Question) ([]byte, error) {
 	if len(questions) == 0 {
@@ -139,10 +139,25 @@ func (s *Store) SaveQuestions(ctx context.Context, host, id int64, revision stri
 		batch.Queue(`select id from kuis.quizzes where id = $2 and `+owned+` for update`, host, id).
 			QueryRow(func(row pgx.Row) error { return row.Scan(new(int64)) })
 		batch.Queue(`select `+questionList+` from kuis.quizzes where id = $1`, id).QueryRow(read)
+		// When one is deleted between this and the insert, the database refuses the insert, and the browser tries again.
+		usable := map[string]bool{}
+		if keys := library.Images(questions); len(keys) > 0 {
+			batch.Queue(`select key from kuis.images where key = any($1) and stored_at is not null`, keys).Query(func(rows pgx.Rows) error {
+				var key string
+				_, err := pgx.ForEachRow(rows, []any{&key}, func() error {
+					usable[key] = true
+					return nil
+				})
+				return err
+			})
+		}
 		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 			return err
 		}
 		if err := library.MaySave(now, revision, sent); err != nil {
+			return err
+		}
+		if err := library.Missing(questions, func(key string) bool { return usable[key] }); err != nil {
 			return err
 		}
 		batch = &pgx.Batch{}

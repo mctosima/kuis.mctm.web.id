@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -62,6 +63,43 @@ var (
 	ErrTooMany  = errors.New("the quiz has too many questions")
 )
 
+// MissingImages are the keys of images that cannot be used, because they are not stored, or not completely.
+type MissingImages []string
+
+func (MissingImages) Error() string { return "a question has an image that is not stored" }
+
+// Images lists the keys of the images of these questions.
+func Images(questions []settings.Question) []string {
+	var keys []string
+	for _, q := range questions {
+		if q.Image != "" {
+			keys = append(keys, q.Image)
+		}
+	}
+	return keys
+}
+
+// Missing returns MissingImages unless every image of the questions can be used. It does not matter which host sent
+// an image: its key cannot be guessed, so whoever has it can see the image already.
+func Missing(questions []settings.Question, usable func(key string) bool) error {
+	missing := slices.DeleteFunc(Images(questions), usable)
+	if len(missing) > 0 {
+		return MissingImages(missing)
+	}
+	return nil
+}
+
+// Issues names the questions with these images.
+func (m MissingImages) Issues(questions []settings.Question) []Issue {
+	issues := []Issue{}
+	for i, q := range questions {
+		if q.Image != "" && slices.Contains(m, q.Image) {
+			issues = append(issues, Issue{Question: i + 1, Problem: settings.Problem{Code: "image_missing"}})
+		}
+	}
+	return issues
+}
+
 // Library stores quizzes and presets. Every method works only on those of the given
 // host, which is a user id, or 0 when login is off.
 type Library interface {
@@ -74,7 +112,8 @@ type Library interface {
 	// SaveQuestions replaces all questions, or none. It returns ErrChanged unless
 	// they still are what revision stands for; saving what is already there is
 	// always fine, so a save can be repeated. The questions must have passed
-	// CleanQuestions and CheckQuestions. It returns the new revision.
+	// CleanQuestions and CheckQuestions. It returns the new revision, or
+	// MissingImages when a question has an image that cannot be used.
 	SaveQuestions(ctx context.Context, host, id int64, revision string, questions []settings.Question) (string, error)
 	// SaveSettings stores what ChangeSettings returns for the settings that are stored now, or nothing.
 	SaveSettings(ctx context.Context, host, id int64, revision string, sent settings.Values) (SavedSettings, error)

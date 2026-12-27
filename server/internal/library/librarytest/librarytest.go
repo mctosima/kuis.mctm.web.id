@@ -17,8 +17,9 @@ import (
 	"kuis/internal/settings"
 )
 
-// Run needs two hosts without quizzes or presets. It leaves none behind.
-func Run(t *testing.T, lib library.Library, host, other int64) {
+// Run needs two hosts without quizzes or presets, the key of an image that is stored, and one of an image that is not
+// stored completely. It leaves no quizzes or presets behind.
+func Run(t *testing.T, lib library.Library, host, other int64, image, halfway string) {
 	ctx := t.Context()
 	must := func(err error) {
 		t.Helper()
@@ -76,6 +77,7 @@ func Run(t *testing.T, lib library.Library, host, other int64) {
 	}
 
 	saveQuestions(t, lib, host, id)
+	saveImages(t, lib, host, image, halfway)
 	saveSettings(t, lib, host, id)
 
 	// Another host cannot see, change, or delete it.
@@ -238,6 +240,72 @@ func saveQuestions(t *testing.T, lib library.Library, host, id int64) {
 	}
 	if save(now, before.Questions) != first {
 		t.Error("the old questions got a new revision")
+	}
+}
+
+// saveImages leaves nothing behind.
+func saveImages(t *testing.T, lib library.Library, host int64, image, halfway string) {
+	ctx := t.Context()
+	id, err := lib.AddQuiz(ctx, host, game.Quiz{Title: "Bergambar"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := settings.Question{Type: "true_false", Text: "Tanpa gambar", Options: []string{"Benar", "Salah"}, Correct: 1}
+	with := func(key string) settings.Question {
+		q := plain
+		q.Text, q.Image = "Dengan gambar", key
+		return q
+	}
+	empty, err := library.Revision(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Nothing is stored when one image cannot be used.
+	questions := []settings.Question{with(image), with(halfway), plain, with("unknown.png")}
+	_, err = lib.SaveQuestions(ctx, host, id, empty, questions)
+	var missing library.MissingImages
+	if !errors.As(err, &missing) {
+		t.Fatalf("images that are not stored: %v", err)
+	}
+	if got := fmt.Sprint(missing.Issues(questions)); got != fmt.Sprint(library.MissingImages{halfway, "unknown.png"}.Issues(questions)) || len(missing) != 2 {
+		t.Errorf("missing %q: %s", missing, got)
+	}
+	if q, err := lib.Quiz(ctx, host, id); err != nil || len(q.Questions) != 0 {
+		t.Errorf("a refused save stored %+v, %v", q.Questions, err)
+	}
+	// Two questions can have the same one, and a copy of the quiz has them too.
+	questions = []settings.Question{with(image), plain, with(image)}
+	revision, err := lib.SaveQuestions(ctx, host, id, empty, questions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.SaveQuestions(ctx, host, id, "old", []settings.Question{with("unknown.png")}); !errors.Is(err, library.ErrChanged) {
+		t.Errorf("an old window with a missing image: %v, want ErrChanged", err)
+	}
+	q, err := lib.Quiz(ctx, host, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied, err := lib.AddQuiz(ctx, host, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, one := range []int64{id, copied} {
+		q, err := lib.Quiz(ctx, host, one)
+		if err != nil || len(q.Questions) != 3 || q.Questions[0].Image != image || q.Questions[1].Image != "" || q.Questions[2].Image != image {
+			t.Errorf("quiz %d has %+v, %v", one, q.Questions, err)
+		}
+	}
+	if _, err := lib.SaveQuestions(ctx, host, id, revision, []settings.Question{plain}); err != nil {
+		t.Error(err)
+	}
+	if q, err := lib.Quiz(ctx, host, id); err != nil || q.Questions[0].Image != "" {
+		t.Errorf("the image was not taken away: %+v, %v", q.Questions, err)
+	}
+	for _, one := range []int64{id, copied} {
+		if err := lib.DeleteQuiz(ctx, host, one); err != nil {
+			t.Error(err)
+		}
 	}
 }
 

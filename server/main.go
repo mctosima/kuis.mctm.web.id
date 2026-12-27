@@ -61,7 +61,8 @@ func main() {
 		log.Fatalf("database: %v", err)
 	}
 	var rec game.Recorder // stays nil without a database
-	var quizzes library.Library = library.NewMemory()
+	memory := library.NewMemory()
+	var quizzes library.Library = memory
 	if db != nil {
 		rec, quizzes = db, db
 	}
@@ -76,6 +77,9 @@ func main() {
 	pictures, err := openImages(db)
 	if err != nil {
 		log.Fatalf("images: %v", err)
+	}
+	if own, ok := pictures.(*images.Memory); ok {
+		memory.HasImage = own.Has
 	}
 	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port, quizzes: quizzes, login: accounts, images: pictures, limits: newLimits(defaultRates, *cloudflare)}
 	if _, err := s.sample(); err != nil {
@@ -165,7 +169,7 @@ func (s *server) routes(web string) http.Handler {
 	api.HandleFunc("PUT /api/quizzes/{id}/questions", s.hostOnly(s.bounded(maxQuestionsBody, 0, s.saveQuestions)))
 	api.HandleFunc("GET /api/quizzes/{id}/settings", s.hostOnly(s.bounded(0, maxSettingsBody, s.settings)))
 	api.HandleFunc("PUT /api/quizzes/{id}/settings", s.hostOnly(s.bounded(maxSettingsBody, 0, s.saveSettings)))
-	api.HandleFunc("POST /api/images", s.hostOnly(s.addImage))
+	api.HandleFunc("POST /api/images", readToTheEnd(s.hostOnly(sameHost(s.addImage))))
 	api.HandleFunc("GET /api/presets", s.hostOnly(s.bounded(0, maxPresetsAnswer, sameHost(s.presets))))
 	api.HandleFunc("POST /api/presets", s.hostOnly(s.bounded(maxSettingsBody, 0, sameHost(s.addPreset))))
 	api.HandleFunc("PUT /api/presets/{id}", s.hostOnly(s.bounded(maxSettingsBody, 0, sameHost(s.replacePreset))))
@@ -197,7 +201,7 @@ func (s *server) routes(web string) http.Handler {
 	mux.Handle("GET /", http.FileServer(http.Dir(web)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: "+imageSite+"; connect-src 'self' ws: wss:; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		mux.ServeHTTP(w, r)

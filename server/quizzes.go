@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"kuis/internal/game"
+	"kuis/internal/images"
 	"kuis/internal/library"
 	"kuis/internal/settings"
 )
@@ -259,12 +260,22 @@ func (s *server) questions(w http.ResponseWriter, r *http.Request, host int64) {
 		"title": q.Title, "revision": revision, "questions": q.Questions, "issues": library.Issues(q.Questions),
 		"settings": settings.Known(q.Settings), // only to take along in a copy
 		"limits":   library.MaxContent, "types": settings.Types,
+		"host": host, // the page names it when it sends an image
+	}
+	if s.images != nil {
+		answer["images"] = imageRules{images.Max, s.images.URL("")}
 	}
 	// A value that cannot be used must not keep the host from the questions, nor hide the other rules.
 	if rules, err := settings.Resolve(settings.Usable(q.Settings)); err == nil {
 		answer["phone"] = phoneRules{rules.TimeLimit, rules.Multiplier, rules.QuestionOnPhone}
 	}
 	reply(w, http.StatusOK, answer)
+}
+
+// imageRules are what an image has to be, and where it is: its address is base and then its key.
+type imageRules struct {
+	images.Limits
+	Base string `json:"base"`
 }
 
 // phoneRules are the rules of a quiz that change how a question looks on a phone. A question can have its own time limit and multiplier.
@@ -302,6 +313,11 @@ func (s *server) saveQuestions(w http.ResponseWriter, r *http.Request, host int6
 	var revision string
 	if err == nil {
 		revision, err = s.quizzes.SaveQuestions(r.Context(), host, id, ask.Revision, *ask.Questions)
+	}
+	var missing library.MissingImages
+	if errors.As(err, &missing) {
+		reply(w, http.StatusUnprocessableEntity, map[string]any{"error": "questions_invalid", "issues": append(issues, missing.Issues(*ask.Questions)...)})
+		return
 	}
 	if err != nil {
 		refuse(w, "save questions", err)

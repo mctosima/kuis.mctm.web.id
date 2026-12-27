@@ -13,12 +13,15 @@ import (
 	"kuis/internal/store"
 )
 
+// imageSite is where browsers load the images of a release. The site itself allows it in web/public/_headers.
+const imageSite = "https://kuis-media.mctm.web.id"
+
 // openImages decides where images go. Without the R2 settings, a server with a database has none: they
 // would be gone after a restart, while the quizzes stay.
 func openImages(db *store.Store) (images.Store, error) {
 	cfg := images.Config{
 		AccountID: os.Getenv("R2_ACCOUNT_ID"), AccessKeyID: os.Getenv("R2_ACCESS_KEY_ID"), SecretAccessKey: os.Getenv("R2_SECRET_ACCESS_KEY"),
-		PublicURL: cmp.Or(os.Getenv("R2_PUBLIC_URL"), "https://kuis-media.mctm.web.id"),
+		PublicURL: cmp.Or(os.Getenv("R2_PUBLIC_URL"), imageSite),
 	}
 	switch {
 	case cfg.AccountID != "" || cfg.AccessKeyID != "" || cfg.SecretAccessKey != "":
@@ -43,7 +46,6 @@ func openImages(db *store.Store) (images.Store, error) {
 // at most quizSlots images are in memory, and quizSlotsPerHost of one host.
 func (s *server) addImage(w http.ResponseWriter, r *http.Request, host int64) {
 	if s.images == nil {
-		skipBody(r)
 		reply(w, http.StatusNotImplemented, map[string]string{"error": "images_off"})
 		return
 	}
@@ -53,7 +55,6 @@ func (s *server) addImage(w http.ResponseWriter, r *http.Request, host int64) {
 	case err == nil:
 		reply(w, http.StatusCreated, map[string]any{"key": img.Key, "url": s.images.URL(img.Key), "width": img.Width, "height": img.Height})
 	case errors.Is(err, images.ErrTooLarge):
-		skipBody(r)
 		refuse(http.StatusRequestEntityTooLarge, "image_too_large")
 	case errors.Is(err, images.ErrType):
 		refuse(http.StatusUnsupportedMediaType, "image_type")
@@ -90,7 +91,11 @@ func (s *server) storeImage(r *http.Request, host int64) (images.Image, error) {
 	return img, s.images.Add(ctx, host, img, raw)
 }
 
-// skipBody reads what a browser still sends: one that is cut off reports a lost connection instead of the answer.
-func skipBody(r *http.Request) {
-	_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 4*int64(images.Max.Bytes)))
+// readToTheEnd reads what a browser still sends after the answer is known, such as that nobody is logged in: one that is cut
+// off reports a lost connection instead of the answer.
+func readToTheEnd(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		next(w, r)
+		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 4*int64(images.Max.Bytes)))
+	}
 }

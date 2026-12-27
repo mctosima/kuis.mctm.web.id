@@ -9,6 +9,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 
 	"kuis/internal/game"
+	"kuis/internal/images"
 	"kuis/internal/library"
 	"kuis/internal/login"
 )
@@ -28,7 +29,9 @@ func TestServeLoginForBrowsers(t *testing.T) {
 	}, &hosts{Memory: login.NewMemory()})
 	limits := game.DefaultLimits
 	limits.KeepFinished = 0 // but nothing ticks here by itself, see /test/tick
-	s := &server{hub: game.NewHub(limits, nil), quizFile: "sample-quiz.json", quizzes: library.NewMemory(), publicURL: site, port: port, login: l}
+	pictures, quizzes := images.NewMemory(), library.NewMemory()
+	quizzes.HasImage = pictures.Has
+	s := &server{hub: game.NewHub(limits, nil), quizFile: "sample-quiz.json", quizzes: quizzes, images: pictures, publicURL: site, port: port, login: l}
 	pages := s.routes("../web/dist")
 	mux := http.NewServeMux()
 	mux.Handle("/", pages)

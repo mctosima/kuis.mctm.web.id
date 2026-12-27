@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"kuis/internal/game"
+	"kuis/internal/images"
 	"kuis/internal/library"
 	"kuis/internal/library/librarytest"
 	"kuis/internal/settings"
@@ -18,12 +19,18 @@ func TestQuizLibrary(t *testing.T) {
 		return one[int64](t, db, `insert into kuis.users (google_sub, email, name) values ($1, $1, $1) returning id`, sub)
 	}
 	host, other := user("library-a"), user("library-b")
-	librarytest.Run(t, s, host, other)
+	const image, halfway = "library-stored.png", "library-halfway.png"
+	t.Cleanup(func() { _, _ = db.Exec(context.Background(), `delete from kuis.images where key like 'library-%'`) })
+	if _, err := db.Exec(t.Context(), `insert into kuis.images (key, host_id, type, bytes, width, height, stored_at)
+		values ($1, $3, 'image/png', 1, 1, 1, now()), ($2, $3, 'image/png', 1, 1, 1, null)`, image, halfway, host); err != nil {
+		t.Fatal(err)
+	}
+	librarytest.Run(t, s, host, other, image, halfway)
 	if one[bool](t, db, `select exists (select from kuis.quizzes where source is null and host_id is null) or exists (select from kuis.presets where host_id is null)`) {
 		t.Skip("someone tried the app with this database, and their quizzes and presets are not for a test to delete")
 	}
-	newGame(t, s)                  // stores a quiz file, which belongs to nobody
-	librarytest.Run(t, s, 0, host) // 0 is the computer that runs the server, when login is off
+	newGame(t, s)                                  // stores a quiz file, which belongs to nobody
+	librarytest.Run(t, s, 0, host, image, halfway) // 0 is the computer that runs the server, when login is off
 }
 
 // Editing or deleting a quiz must not touch the games that were played with it.
@@ -73,6 +80,38 @@ func TestGameOutlivesItsQuiz(t *testing.T) {
 	}
 	if n := one[int](t, db, `select count(*) from kuis.questions where quiz_id = $1`, q.ID); n != 0 {
 		t.Errorf("%d questions left behind", n)
+	}
+}
+
+// The check of a save and the deleting of unused images (K-019d) can happen at the same moment. Then the database refuses one of them.
+func TestDatabaseKeepsUsedImages(t *testing.T) {
+	s, db := testStore(t)
+	defer closeStore(t, s)
+	const key = "used-image.png"
+	id, err := s.AddQuiz(t.Context(), 0, game.Quiz{Title: "Bergambar"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = s.DeleteQuiz(context.Background(), 0, id)
+		_, _ = db.Exec(context.Background(), `delete from kuis.images where key = $1`, key)
+	})
+	add := func() error {
+		_, err := s.desk.Exec(t.Context(), `insert into kuis.questions (quiz_id, position, type, text, options, correct, explanation, settings, image)
+			values ($1, 1, 'true_false', '', '[]', 0, '', '{}', $2)`, id, key)
+		return err
+	}
+	if add() == nil {
+		t.Error("a question has an image that nobody knows")
+	}
+	if err := s.ReserveImage(t.Context(), 0, images.Image{Key: key, Type: "image/png", Bytes: 1, Width: 1, Height: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := add(); err != nil {
+		t.Fatal(err)
+	}
+	if s.ForgetImage(t.Context(), key) == nil {
+		t.Error("an image was deleted while a question has it")
 	}
 }
 

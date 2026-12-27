@@ -60,10 +60,16 @@ func playWith(t *testing.T, rec Recorder, overrides string, names ...string) *ta
 	if err != nil {
 		t.Fatal(err)
 	}
+	return playQuiz(t, rec, q, names...)
+}
+
+func playQuiz(t *testing.T, rec Recorder, q Quiz, names ...string) *table {
+	t.Helper()
 	limits := DefaultLimits
 	limits.MaxPlayers = 5
 	tb := &table{t: t, hub: NewHub(limits, rec), clock: time.Unix(1000, 0), owner: 5, host: &fakeConn{}, conns: map[string]*fakeConn{}, ses: map[string]*Session{}}
 	tb.hub.now = func() time.Time { return tb.clock }
+	var err error
 	tb.code, tb.token, err = tb.hub.Create(t.Context(), q, tb.owner)
 	if err != nil {
 		t.Fatal(err)
@@ -278,6 +284,49 @@ func TestAnswerNeverLeaksBeforeReveal(t *testing.T) {
 		if tb.host.last.Host.Leaderboard != nil {
 			t.Error("leaderboard gives the answer away")
 		}
+	}
+}
+
+// Images are not in the game yet (K-019c). Until then nobody gets an address, or the one of a coming question would show it early.
+func TestImageIsNeverSent(t *testing.T) {
+	const key = "gambar-rahasia.png"
+	q := Quiz{Title: "Uji", Settings: settings.Values{"reveal.correct_answer": json.RawMessage(`"at_end"`)}}
+	for _, text := range []string{"Satu", "Dua"} {
+		q.Questions = append(q.Questions, settings.Question{Type: "true_false", Text: text, Options: []string{"Benar", "Salah"}, Correct: 1, Image: key})
+	}
+	rec := &fakeRecorder{}
+	tb := playQuiz(t, rec, q, "Ani", "Budi")
+	var sent []string
+	look := func() {
+		for _, c := range tb.conns {
+			sent = append(sent, c.all...)
+		}
+		sent = append(sent, tb.host.all...)
+	}
+	tb.press("start", "skip_warmup")
+	tb.pick("Ani", 0, 2)
+	tb.pick("Budi", 1, 2)
+	tb.press("close", "discuss")
+	look()
+	tb.interrupt() // also after a restart, with the game as it was saved
+	tb.press("revote", "close", "reveal", "next")
+	tb.pick("Ani", 0, 2)
+	tb.press("close", "reveal", "next")
+	tb.phase(finished)
+	tb.total("Ani", 1500)
+	look()
+	if all := strings.Join(sent, "\n"); strings.Contains(all, key) || strings.Contains(all, `"image"`) || !strings.Contains(all, "Dua") || !strings.Contains(all, `"key"`) {
+		t.Errorf("an image was sent, or the game was not played to its end: %.300s", all)
+	}
+	if it := rec.game.Items; it[len(it)-1].Question.Image != key {
+		t.Errorf("the saved game does not know its image: %+v", it)
+	}
+}
+
+func TestQuizFileHasNoImages(t *testing.T) {
+	q, err := ParseQuiz([]byte(`{"title":"Uji","questions":[{"type":"true_false","text":"Satu","options":["Benar","Salah"],"correct":1,"image":"x.png"}]}`))
+	if err != nil || q.Questions[0].Image != "" {
+		t.Errorf("%+v, %v", q, err)
 	}
 }
 

@@ -41,6 +41,14 @@ func (m *Memory) Add(_ context.Context, host int64, img Image, raw []byte) error
 	return nil
 }
 
+// Has tells whether an image is stored.
+func (m *Memory) Has(key string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.images[key]
+	return ok
+}
+
 // URL is an address on this server.
 func (m *Memory) URL(key string) string { return "/media/" + key }
 

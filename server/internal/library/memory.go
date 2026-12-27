@@ -11,6 +11,9 @@ import (
 
 // Memory keeps quizzes and presets until the server stops, for development without a database.
 type Memory struct {
+	// HasImage tells whether an image can be used. Without it, none can.
+	HasImage func(key string) bool
+
 	mu     sync.Mutex
 	lastID int64
 	hosts  map[int64][]game.Quiz // oldest first
@@ -90,6 +93,9 @@ func (m *Memory) SaveQuestions(_ context.Context, host, id int64, revision strin
 		return "", err
 	}
 	if err := MaySave(stored, revision, sent); err != nil {
+		return "", err
+	}
+	if err := Missing(questions, func(key string) bool { return m.HasImage != nil && m.HasImage(key) }); err != nil {
 		return "", err
 	}
 	m.hosts[host][i].Questions = questions

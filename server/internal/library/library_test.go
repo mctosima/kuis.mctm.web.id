@@ -12,7 +12,27 @@ import (
 	"kuis/internal/settings"
 )
 
-func TestMemory(t *testing.T) { librarytest.Run(t, library.NewMemory(), 1, 2) }
+func TestMemory(t *testing.T) {
+	m := library.NewMemory()
+	m.HasImage = func(key string) bool { return key == "stored.png" }
+	librarytest.Run(t, m, 1, 2, "stored.png", "halfway.png")
+}
+
+func TestMissingImages(t *testing.T) {
+	questions := []settings.Question{{Image: "a"}, {}, {Image: "b"}, {Image: "c"}, {Image: "b"}}
+	err := library.Missing(questions, func(key string) bool { return key == "a" })
+	var missing library.MissingImages
+	if !errors.As(err, &missing) {
+		t.Fatal(err)
+	}
+	list, _ := json.Marshal(missing.Issues(questions))
+	if want := `[{"question":3,"code":"image_missing"},{"question":4,"code":"image_missing"},{"question":5,"code":"image_missing"}]`; string(list) != want {
+		t.Errorf("%s, want %s", list, want)
+	}
+	if err := library.Missing(questions[:2], func(key string) bool { return key == "a" }); err != nil {
+		t.Error(err)
+	}
+}
 
 func TestCleanTitle(t *testing.T) {
 	long := strings.Repeat("é", library.MaxTitle)
@@ -63,9 +83,9 @@ func TestCheckQuestions(t *testing.T) {
 }
 
 func TestCleanQuestions(t *testing.T) {
-	questions := []settings.Question{{Text: " a\x00\n\tb ", Options: []string{"\x00c "}, Explanation: "\x00"}, {}}
+	questions := []settings.Question{{Text: " a\x00\n\tb ", Options: []string{"\x00c "}, Explanation: "\x00", Image: "a\x00"}, {}}
 	library.CleanQuestions(questions)
-	if q := questions[0]; q.Text != " a\n\tb " || q.Options[0] != "c " || q.Explanation != "" || questions[1].Options == nil {
+	if q := questions[0]; q.Text != " a\n\tb " || q.Options[0] != "c " || q.Explanation != "" || q.Image != "a" || questions[1].Options == nil {
 		t.Errorf("%+v", q)
 	}
 }

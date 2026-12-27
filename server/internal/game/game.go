@@ -40,6 +40,9 @@ func ParseQuiz(raw []byte) (Quiz, error) {
 	if err := json.Unmarshal(raw, &q); err != nil {
 		return q, err
 	}
+	for i := range q.Questions {
+		q.Questions[i].Image = "" // a file cannot bring its images along, and a copy of it could not be stored
+	}
 	return q, q.Check()
 }
 

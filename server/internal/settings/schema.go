@@ -272,6 +272,7 @@ func inspect(d Definition, raw json.RawMessage) (json.RawMessage, []Problem) {
 		}
 		v.Clean()
 		v.Settings = nil // it is played with the settings of the quiz
+		v.Image = ""     // only the questions of a quiz have one
 		for _, p := range v.Problems() {
 			bad(p, p.detail)
 		}
