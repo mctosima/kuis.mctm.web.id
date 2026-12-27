@@ -157,9 +157,9 @@ func checkTLS(c *pgx.ConnConfig) error {
 // checkRole makes sure that the tables exist and that the server does not run
 // with a role that could change or drop them.
 func checkRole(ctx context.Context, pool *pgxpool.Pool) error {
-	var migrated, powerful bool // migrated: the column of the newest migration that this version needs is there
+	var migrated, powerful bool // migrated: what the newest migrations add is there
 	err := pool.QueryRow(ctx, `
-		select exists (select from pg_attribute where attrelid = to_regclass('kuis.players') and attname = 'student_id'),
+		select exists (select from pg_attribute where attrelid = to_regclass('kuis.players') and attname = 'student_id') and to_regclass('kuis.presets') is not null,
 			rolsuper or rolcreaterole or coalesce(has_schema_privilege(to_regnamespace('kuis')::oid, 'create'), false)
 		from pg_roles where rolname = current_user`).Scan(&migrated, &powerful)
 	switch {

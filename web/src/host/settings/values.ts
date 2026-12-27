@@ -21,6 +21,48 @@ export function without(values: Values, ...keys: string[]): Values {
 export const change = (values: Values, def: Definition, value: unknown): Values =>
   same(value, def.default) ? without(values, def.key) : { ...values, [def.key]: value };
 
+/** The host's own words. A preset changes them only when it has its own. */
+const words = ['text', 'question'];
+
+/** The values of a quiz after applying a preset: every other setting is what the preset says, or else the default. */
+export function applyPreset(values: Values, settings: Definition[], preset: Values): Values {
+  const from = ({ key, type }: Definition) => (key in preset ? preset : words.includes(type) && key in values ? values : null);
+  return Object.fromEntries(
+    settings.flatMap((def) => {
+      const source = from(def);
+      return source ? [[def.key, source[def.key]]] : [];
+    }),
+  );
+}
+
+/** A text as the server stores it: oneLine in server/internal/settings/schema.go. Not \s, which counts other characters as spaces. */
+const oneLine = (text: string) => {
+  const line = text.replace(/[^\p{L}\p{M}\p{N}\p{P}\p{S}\p{White_Space}\u200c\u200d]/gu, '').replace(/\p{White_Space}+/gu, ' ').replace(/^ | $/g, '');
+  return /[^ \u200c\u200d]/.test(line) ? line : '';
+};
+
+/** The values as the server would store them, only for comparing: what the host is typing stays as it is. In a question, spaces matter. */
+function asStored(values: Values, settings: Definition[]): Values {
+  const clean = (type: string | undefined, value: unknown) => {
+    if (type === 'text' && typeof value === 'string') return oneLine(value);
+    if (type === 'levels' && Array.isArray(value)) return value.map((l) => (typeof l?.label === 'string' ? { ...l, label: oneLine(l.label) } : l));
+    return value;
+  };
+  return Object.fromEntries(
+    Object.entries(values).flatMap(([key, value]) => {
+      const def = settings.find((d) => d.key === key), now = clean(def?.type, value);
+      return def && same(now, def.default) ? [] : [[key, now]];
+    }),
+  );
+}
+
+/** Whether applying it would change nothing. */
+export const isActive = (values: Values, settings: Definition[], preset: Values) =>
+  same(asStored(applyPreset(values, settings, preset), settings), asStored(values, settings));
+
+/** Whether it holds exactly these values, also the host's own words. Otherwise replacing it makes sense, even while it is active. */
+export const isStored = (values: Values, settings: Definition[], preset: Values) => same(asStored(preset, settings), asStored(values, settings));
+
 /** What was typed as a whole number, or the text itself when it is none. The server says what is wrong with that. */
 export function parseNumber(text: string): number | string {
   const plain = text.trim().replace(/^[−–]/, '-').replace(/^\+/, '');

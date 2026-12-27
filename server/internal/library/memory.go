@@ -9,14 +9,18 @@ import (
 	"kuis/internal/settings"
 )
 
-// Memory keeps quizzes until the server stops, for development without a database.
+// Memory keeps quizzes and presets until the server stops, for development without a database.
 type Memory struct {
 	mu     sync.Mutex
 	lastID int64
 	hosts  map[int64][]game.Quiz // oldest first
+
+	presets map[int64][]Preset // oldest first
 }
 
-func NewMemory() *Memory { return &Memory{hosts: map[int64][]game.Quiz{}} }
+func NewMemory() *Memory {
+	return &Memory{hosts: map[int64][]game.Quiz{}, presets: map[int64][]Preset{}}
+}
 
 // find needs the lock.
 func (m *Memory) find(host, id int64) (int, error) {
@@ -116,4 +120,70 @@ func (m *Memory) DeleteQuiz(_ context.Context, host, id int64) error {
 	}
 	m.hosts[host] = slices.Delete(m.hosts[host], i, i+1)
 	return nil
+}
+
+func (m *Memory) Presets(_ context.Context, host int64) ([]Preset, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]Preset{}, m.presets[host]...), nil
+}
+
+func (m *Memory) AddPreset(_ context.Context, host int64, p Preset) (Preset, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p, err := AddTo(m.presets[host], p)
+	if err != nil {
+		return Preset{}, err
+	}
+	if p.ID == 0 {
+		m.lastID++
+		p.ID = m.lastID
+		m.presets[host] = append(m.presets[host], p)
+	}
+	m.putPreset(host, p)
+	return p, nil
+}
+
+func (m *Memory) ChangePreset(_ context.Context, host, id int64, change PresetChange) (Preset, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p, err := ChangeIn(m.presets[host], id, change)
+	if err != nil {
+		return Preset{}, err
+	}
+	m.putPreset(host, p)
+	return p, nil
+}
+
+// putPreset needs the lock.
+func (m *Memory) putPreset(host int64, p Preset) {
+	for i, other := range m.presets[host] {
+		if other.ID == p.ID {
+			m.presets[host][i] = p
+		} else if p.ForNew {
+			m.presets[host][i].ForNew = false
+		}
+	}
+}
+
+func (m *Memory) DeletePreset(_ context.Context, host, id int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i := slices.IndexFunc(m.presets[host], func(p Preset) bool { return p.ID == id })
+	if i < 0 {
+		return ErrNoPreset
+	}
+	m.presets[host] = slices.Delete(m.presets[host], i, i+1)
+	return nil
+}
+
+func (m *Memory) ForNewQuizzes(_ context.Context, host int64) (settings.Values, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range m.presets[host] {
+		if p.ForNew {
+			return p.Values, nil
+		}
+	}
+	return nil, nil
 }

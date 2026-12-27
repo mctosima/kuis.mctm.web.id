@@ -95,7 +95,8 @@ What is marked (`web/src/host/editor/review.ts`):
 ## Quiz settings
 
 All settings, ranges, defaults, and presets are in [09-configuration.md](09-configuration.md). Some can also be overridden
-for a single question, such as time limit, points, and whether confidence is asked.
+for a single question, such as time limit, points, and whether confidence is asked. A new quiz starts with the Khuizzz defaults, or with the
+[preset](09-configuration.md#presets) that the host marked for new quizzes.
 
 ## Sharing
 
