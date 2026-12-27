@@ -23,7 +23,7 @@ git worktree list --porcelain | sed -n 's/^worktree //p' | tail -n +2 | while IF
   [ ! -f "$g/locked" ] || { keep "locked"; continue; }
   if [ -z "$only" ] && [ -n "$(find "$g/logs/HEAD" -mmin -60 2>/dev/null)" ]; then keep "worked on just now (name the folder when it is finished)"; continue; fi
   if awk -v w="$w" '$0==w || index($0, w "/")==1 {f=1} END {exit !f}' <<<"$in_use"; then keep "in use"; continue; fi
-  local_files="$(status "$w" --ignored=traditional | sed -n 's/^!! //p' | grep -vE '(^|/)(node_modules|dist|build|\.next|\.venv|__pycache__|\.pytest_cache|\.ruff_cache|coverage|test-results|playwright-report)/$|(^|/)\.DS_Store$' || true)"
+  local_files="$(git -C "$w" -c status.showUntrackedFiles=normal status --porcelain --untracked-files=normal --ignored=traditional | sed -n 's/^!! //p' | grep -vE '(^|/)(node_modules|dist|build|\.next|\.venv|__pycache__|\.pytest_cache|\.ruff_cache|coverage|test-results|playwright-report|bin)/$|(^|/)\.DS_Store$' || true)"
   [ -z "$local_files" ] || { keep "local files: $(tr '\n' ' ' <<<"$local_files")"; continue; }
   pr="$(gh pr list --state merged --head "$b" --json number,headRefOid --jq ".[]|select(.headRefOid==\"$sha\")|.number" </dev/null | head -1)"
   [ -n "$pr" ] || { keep "its PR is not merged at this commit"; continue; }
