@@ -37,7 +37,8 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
   worked on in one place at a time.
 - **Never commit to `main`.** One branch and one PR for each small feature or group of small fixes. GitHub refuses direct changes and PRs with failing checks.
 - **Never open or merge a PR yourself.** Push nothing first (except a work branch during `/handover`): give Martin one `!` command that pushes the branch and opens the PR, with the
-  text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass.
+  text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass. For changes to docs only,
+  one command opens the PR and merges it once the checks pass.
 - **In the cloud** (Claude project or web), Martin presses **Create PR** instead of running a `!` command, and `CLAUDE.local.md` is not available:
   [differences](docs/10-development.md#working-in-the-cloud).
 - **The main session does the work itself.** It uses a subagent only when that helps: [who does the work](docs/10-development.md#who-does-the-work).
