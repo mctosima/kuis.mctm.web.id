@@ -11,15 +11,19 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
 const (
 	bucket = "kuis-media"
-	// Shorter than the time that a host waits, so that there is time left to write down the result.
+	// For sending one file, within the time that the caller gives for the whole of Add.
 	putTimeout = 7 * time.Second
+	// For writing down the result, on top of the caller's time, which may be used up by then.
+	resultTimeout = 3 * time.Second
 )
 
 // Index knows every image in the bucket.
@@ -69,7 +73,10 @@ func (s *R2) Add(ctx context.Context, host int64, img Image, raw []byte) error {
 	if err := s.index.ReserveImage(ctx, host, img); err != nil {
 		return err
 	}
-	if err := s.put(ctx, img, raw); err != nil {
+	err := s.put(ctx, img, raw)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), resultTimeout)
+	defer cancel()
+	if err != nil {
 		var no refused
 		if errors.As(err, &no) {
 			err = errors.Join(err, s.index.ForgetImage(ctx, img.Key))
@@ -79,10 +86,13 @@ func (s *R2) Add(ctx context.Context, host int64, img Image, raw []byte) error {
 	return s.index.ImageStored(ctx, img.Key)
 }
 
-// refused means that R2 answered that it did not store the image.
+// refused means that the image is certainly not in the bucket: R2 said so, or could not be reached at all.
 type refused struct{ error }
 
 func (s *R2) put(ctx context.Context, img Image, raw []byte) error {
+	// Atomic, because the hook may run in another goroutine.
+	var connected atomic.Bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected.Store(true) }})
 	r, err := http.NewRequestWithContext(ctx, http.MethodPut, s.endpoint+"/"+bucket+"/"+img.Key, bytes.NewReader(raw))
 	if err != nil {
 		return refused{errors.New("R2_ACCOUNT_ID does not make a valid address")}
@@ -96,7 +106,12 @@ func (s *R2) put(ctx context.Context, img Image, raw []byte) error {
 		if errors.As(err, &full) {
 			err = full.Err // the address says nothing about what went wrong
 		}
-		return fmt.Errorf("send an image to R2: %w", err)
+		// Errors about DNS and certificates name the host, which contains the account id.
+		err = errors.New("send an image to R2: " + strings.ReplaceAll(err.Error(), s.AccountID, "<account>"))
+		if !connected.Load() {
+			return refused{err}
+		}
+		return err
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusOK {

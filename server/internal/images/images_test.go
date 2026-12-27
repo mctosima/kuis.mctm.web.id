@@ -10,6 +10,8 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -127,13 +129,13 @@ func (d *diary) ReserveImage(context.Context, int64, Image) error {
 	d.steps = append(d.steps, "reserve")
 	return d.full
 }
-func (d *diary) ImageStored(context.Context, string) error {
+func (d *diary) ImageStored(ctx context.Context, _ string) error {
 	d.steps = append(d.steps, "stored")
-	return d.unsaved
+	return errors.Join(d.unsaved, ctx.Err())
 }
-func (d *diary) ForgetImage(context.Context, string) error {
+func (d *diary) ForgetImage(ctx context.Context, _ string) error {
 	d.steps = append(d.steps, "forget")
-	return nil
+	return ctx.Err()
 }
 
 func TestR2(t *testing.T) {
@@ -199,5 +201,101 @@ func TestR2(t *testing.T) {
 				t.Error(got)
 			}
 		})
+	}
+}
+
+// Without a connection the image is certainly not in the bucket, so its row must not stay.
+func TestR2CannotBeReached(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("a request arrived") }))
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	srv.StartTLS()
+	defer srv.Close()
+	closed := httptest.NewServer(nil)
+	closed.Close()
+	trusted := srv.Client().Transport.(*http.Transport).TLSClientConfig
+	for name, c := range map[string]struct {
+		dial func(ctx context.Context, network, address string) (net.Conn, error)
+		says string
+	}{
+		"refused": {func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, network, closed.Listener.Addr().String())
+		}, "connection refused"},
+		"no DNS": {func(_ context.Context, _, address string) (net.Conn, error) {
+			host, _, _ := net.SplitHostPort(address)
+			return nil, &net.OpError{Op: "dial", Net: "tcp", Err: &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}}
+		}, "no such host"},
+		"wrong certificate": {func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, network, srv.Listener.Addr().String())
+		}, "certificate is valid for"},
+		"no answer": {func(ctx context.Context, _, _ string) (net.Conn, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}, "deadline exceeded"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := &diary{}
+			s, err := NewR2(Config{"my-account", "my-key-id", "my-secret", "https://media.test"}, d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.client.Transport = &http.Transport{DialContext: c.dial, TLSClientConfig: trusted.Clone()}
+			if name == "no answer" {
+				s.client.Timeout = 100 * time.Millisecond
+			}
+			err = s.Add(t.Context(), 1, Image{Key: "abc.png", Type: "image/png"}, picturePNG)
+			if got := strings.Join(d.steps, " "); got != "reserve forget" {
+				t.Errorf("%s, want reserve forget", got)
+			}
+			if err == nil || !strings.Contains(err.Error(), c.says) || strings.Contains(err.Error(), "my-") {
+				t.Errorf("error %v, want %q without the account", err, c.says)
+			}
+		})
+	}
+}
+
+// R2 speaks HTTP/2, where Go reports the connection in another place.
+func TestR2LosesTheAnswerOverHTTP2(t *testing.T) {
+	d := &diary{}
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		if r.ProtoMajor != 2 {
+			t.Error(r.Proto)
+		}
+		panic(http.ErrAbortHandler)
+	}))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	defer srv.Close()
+	s := &R2{Config{AccountID: "my-account"}, d, srv.URL, srv.Client()}
+	err := s.Add(t.Context(), 1, Image{Key: "abc.png", Type: "image/png"}, picturePNG)
+	if got := strings.Join(d.steps, " "); err == nil || got != "reserve" {
+		t.Errorf("%s, %v", got, err)
+	}
+}
+
+// late lets the time of the caller run out as soon as R2 has answered.
+type late struct{ timeUp func() }
+
+func (l late) RoundTrip(r *http.Request) (*http.Response, error) {
+	defer l.timeUp()
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+func TestResultIsWrittenAfterTheTimeIsUp(t *testing.T) {
+	for status, c := range map[int]struct{ steps, says string }{
+		200: {"reserve stored", ""},
+		403: {"reserve forget", "403"},
+	} {
+		d := &diary{}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+		ctx, cancel := context.WithCancel(t.Context())
+		s := &R2{Config{AccountID: "my-account"}, d, srv.URL, &http.Client{Transport: late{cancel}}}
+		err := s.Add(ctx, 1, Image{Key: "abc.png", Type: "image/png"}, picturePNG)
+		srv.Close()
+		if got := strings.Join(d.steps, " "); got != c.steps || ctx.Err() == nil {
+			t.Errorf("%d: %s, want %s", status, got, c.steps)
+		}
+		if (err != nil) != (c.says != "") || err != nil && (!strings.Contains(err.Error(), c.says) || errors.Is(err, context.Canceled)) {
+			t.Errorf("%d: %v", status, err)
+		}
 	}
 }

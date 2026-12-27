@@ -297,7 +297,7 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
   phone must not get the address of a coming question (K-019c).
 - **An image never changes,** so browsers keep it for a year.
 - **The row comes first, then the file.** `kuis.images` gets a row without `stored_at`, the file goes to R2, and then `stored_at` is set. The host gets the key only after that. When R2 refuses
-  the file, the row is removed. When it is not certain whether the file arrived, the row stays without `stored_at`, so nothing in the bucket is ever unknown. **A question may only
+  the file or cannot be reached at all, the row is removed. When it is not certain whether the file arrived, the row stays without `stored_at`, so nothing in the bucket is ever unknown. **A question may only
   use an image with `stored_at`.** Rows without it count toward the limits until K-019d cleans them up.
 - **Limits:** 1000 images per host, and 2 GB for all hosts together. One image is let in at a time, so uploads at the same moment cannot pass a limit together.
 - **Uploads never hold up quizzes or a game.** They do not use the slots of [`bounded`](#memory), because sending a file to R2 can take seconds. They have 3 slots of their own, 2 for one
