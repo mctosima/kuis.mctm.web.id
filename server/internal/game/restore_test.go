@@ -390,6 +390,22 @@ func TestGameWithOldSettingsIsReopened(t *testing.T) {
 	}
 }
 
+// A game that was opened before a setting existed goes on without that feature.
+func TestGameFromBeforeIDNumbersIsReopened(t *testing.T) {
+	tb, rec := playRecorded(t, `{}`, "Ani")
+	s, _ := rec.LoadGames(t.Context(), tb.clock)
+	for _, key := range []string{"join.student_id", "join.student_id_label", "join.student_id_hint"} {
+		if _, ok := s[0].Settings[key]; !ok {
+			t.Fatalf("%s is not stored with the game", key)
+		}
+		delete(s[0].Settings, key)
+	}
+	g, err := restoreGame(s[0], tb.clock, tb.hub.limits)
+	if err != nil || g.rules.StudentID != "off" {
+		t.Errorf("not reopened, or with an ID number: %v", err)
+	}
+}
+
 func TestRestoreReportsAnUnreachableDatabase(t *testing.T) {
 	if _, err := NewHub(DefaultLimits, &fakeRecorder{err: fmt.Errorf("down")}).Restore(t.Context()); err == nil || !strings.Contains(err.Error(), "down") {
 		t.Errorf("err %v", err)

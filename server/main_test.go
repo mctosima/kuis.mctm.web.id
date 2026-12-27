@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"kuis/internal/game"
 	"kuis/internal/library"
+	"kuis/internal/settings"
 )
 
 func testServer(t *testing.T) *httptest.Server {
@@ -106,6 +108,49 @@ func TestSocketRoundTrip(t *testing.T) {
 	expect(host, `"connected":false`)
 	expect(dial(`{"type":"join","code":"000000","name":"X"}`), `"not_found"`)
 	expect(dial(`{"type":"host","code":"`+g.Code+`","token":"bad"}`), `"session_expired"`)
+}
+
+func TestSocketAsksForAnIDNumber(t *testing.T) {
+	out := catchLog(t)
+	hub := game.NewHub(game.DefaultLimits, nil)
+	s := &server{hub: hub, quizFile: "sample-quiz.json", quizzes: library.NewMemory(), publicURL: "http://join.test", port: "0", limits: newLimits(defaultRates, false)}
+	srv := httptest.NewServer(s.routes(t.TempDir()))
+	defer srv.Close()
+	quiz, err := s.sample()
+	if err != nil {
+		t.Fatal(err)
+	}
+	quiz.Settings = settings.Values{"join.student_id": json.RawMessage(`"required"`), "join.student_id_label": json.RawMessage(`"NIM"`)}
+	code, _, err := hub.Create(t.Context(), quiz, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		more map[string]string
+		want string
+	}{
+		{nil, `{"type":"error","error":"student_id_needed","required":true,"label":"NIM","hint":"Misalnya NIM atau nomor induk siswa","max":40}`},
+		{map[string]string{"student_id": " "}, `"error":"student_id_missing"`},
+		{map[string]string{"student_id": "0012-RAHASIA"}, `"type":"joined"`},
+	} {
+		message := map[string]string{"type": "join", "code": code, "name": "Ani"}
+		maps.Copy(message, c.more)
+		conn, _, err := websocket.Dial(t.Context(), srv.URL+"/ws", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(message)
+		if err := conn.Write(t.Context(), websocket.MessageText, raw); err != nil {
+			t.Fatal(err)
+		}
+		if _, raw, err = conn.Read(t.Context()); err != nil || !strings.Contains(string(raw), c.want) {
+			t.Errorf("%v: %s, %v, want %s", c.more, raw, err, c.want)
+		}
+		conn.CloseNow()
+	}
+	if strings.Contains(out.String(), "RAHASIA") {
+		t.Error("the ID number is in the log")
+	}
 }
 
 func TestSocketOrigins(t *testing.T) {

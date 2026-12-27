@@ -15,7 +15,7 @@ The detailed work items are in the [backlog](BACKLOG.md).
 - Games live in memory, so restarting the server ends them. Phase 2 saves them in the database and continues them after a restart.
 - Without Google login, which came in phase 2, only the computer that runs the server can open the teacher page.
 - Settings can be changed only in `server/sample-quiz.json`; a duplicate in "Kuis saya" keeps the ones it was copied with. Questions got an editor in phase 2. These keys are not in `defaults.json` yet: `bluff.*`, `filter.*`,
-  `report.*`, `sound.enabled`, `join.identity`, `join.student_id*`, `wager.*`, `power_ups.*`, `join.login`, `join.email_domains`, `guest_data_days`.
+  `report.*`, `sound.enabled`, `join.identity`, `wager.*`, `power_ups.*`, `join.login`, `join.email_domains`, `guest_data_days`.
 
 The first release moved from phase 5 to right after login (Martin, 2026-12-24), so the app can be tried from the tablet and real phones.
 
