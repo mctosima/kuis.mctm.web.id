@@ -18,6 +18,8 @@ description: Mengantar perubahan Khuizzz dari commit sampai benar-benar tayang, 
 Ada beberapa PR yang siap: gabungkan langkahnya dalam satu skrip di `.git/pr/` supaya Martin cukup menjalankan satu perintah `!`. Skrip itu
 hanya boleh menggabungkan PR yang CI-nya lolos, dan berhenti bila ada yang gagal. GitHub menghapus cabangnya sendiri sesudah merge.
 
+Perubahan dokumen saja: satu skrip yang mem-push, membuka PR, menunggu tesnya lolos, lalu menggabungkannya pada commit yang disiapkan.
+
 Di cloud (Claude project atau web), siapkan cabangnya dan tulis teks PR di jawaban; Martin menekan **Create PR** dan merge di GitHub.
 
 Kata "lanjut", "oke", "bagus", atau CI yang hijau bukan perintah merge atau deploy. Ragu: tanya lewat AskUserQuestion.
@@ -34,15 +36,15 @@ Kata "lanjut", "oke", "bagus", atau CI yang hijau bukan perintah merge atau depl
 Wajib untuk setiap PR yang mengubah kode. Aturan lengkap: `docs/10-development.md`, bagian "Code review".
 
 1. Baca ulasan dan komentar di PR. Codex atau Copilot selesai memeriksa: tangani temuannya.
-2. Keduanya gagal, kena limit, atau tidak menjawab dalam 15 menit: pemeriksa terpisah yang tidak menulis kodenya menjalankan skill `code-review` dengan argumen `high origin/main...HEAD`.
+2. Keduanya gagal, kena limit, atau tidak menjawab dalam 15 menit: pemeriksa terpisah yang tidak menulis kodenya menjalankan skill `code-review` dengan argumen `high origin/main...HEAD`, atau `low` untuk perubahan kecil berisiko rendah (tabel di dokumen itu).
 3. Buktikan tiap temuan, perbaiki yang benar di PR yang sama, jalankan `verify` lagi, dan periksa ulang perbaikan yang mengubah cara kerja.
 4. Lapor ke Martin: siapa yang memeriksa, temuannya, dan yang sengaja tidak diperbaiki. Baru sesudah itu katakan PR boleh di-merge.
 
 ## 3. Kirim
 
-1. Cek `README.md` dan tangkapan layarnya, `docs/BACKLOG.md`, dan `docs/CHANGELOG.md`, lalu commit di cabang untuk repo **publik** `mctosima/kuis.mctm.web.id`. Catatan pribadi hanya di `CLAUDE.local.md`.
+1. Cek `README.md` dan tangkapan layarnya, `docs/CHANGELOG.md`, dan `docs/BACKLOG.md` (sekali per kumpulan PR), lalu commit di cabang untuk repo **publik** `mctosima/kuis.mctm.web.id`. Catatan pribadi hanya di `CLAUDE.local.md`.
 2. **Deploy berjalan dari GitHub** (`docs/06-technical.md`, bagian "Deployment"). Sesudah merge ke `main` dan CI lolos, **Release** membangun sekali lalu menunggu
-   Martin menekan Approve. Kumpulkan beberapa PR untuk satu rilis, kecuali perbaikan mendesak. Bila ada migrasi baru, **Migrate database** disetujui lebih dulu.
+   Martin menekan Approve. Kumpulkan beberapa PR untuk satu rilis, kecuali perbaikan mendesak. Migrasi baru dipasang oleh rilis yang sama, jadi satu persetujuan cukup.
    Beri Martin tautan rilisnya; jangan menyetujuinya sendiri.
 
 ## 4. Buktikan sudah tayang

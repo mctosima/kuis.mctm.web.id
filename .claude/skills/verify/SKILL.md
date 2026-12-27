@@ -29,10 +29,12 @@ Bila Martin meminta tidak diverifikasi sekarang, lewati dan tulis "belum diverif
 - Rumus dan kode: `main-rumus.mjs`, dengan cara yang sama (sekitar 1,5 menit).
 - Tempel dari AI: `main-tempel.mjs`, dengan cara yang sama (kurang dari 1 menit).
 - Masuk sebagai peserta, dengan dan tanpa nomor ID: `main-nomor.mjs`, dengan cara yang sama (kurang dari 1 menit).
-- GitHub menjalankan `main-kuis.mjs`, `main-editor.mjs`, `main-pengaturan.mjs`, `main-rumus.mjs`, `main-tempel.mjs`, `main-masuk.mjs`, `main-nomor.mjs`, dan `cek-layar.mjs` untuk setiap PR (tes bernama `game`) dan menyimpan tangkapan layarnya 7 hari di
-  halaman tes. Bila Chrome tidak ada di cloud, andalkan tes itu dan katakan terus terang. Alur baru yang penting ditambahkan ke `main-kuis.mjs`.
+- **Jalankan hanya skrip dan tes yang terkait dengan perubahannya.** GitHub menjalankan semuanya untuk setiap PR yang mengubah kode (tes bernama
+  `browser` dan `game`), beberapa bagian sekaligus, dan menyimpan tangkapan layarnya 7 hari di halaman tes. Tulis di teks PR mana yang hanya
+  diuji di GitHub. Bila Chrome tidak ada di cloud, andalkan tes itu dan katakan terus terang.
+- Skrip baru ditambahkan ke bagian yang paling singkat di `.github/workflows/ci.yml`. Alur baru yang penting ditambahkan ke `main-kuis.mjs`.
 - Fitur yang bisa dimatikan dicoba dalam keadaan hidup **dan** mati.
-- Tes: `go test -race ./...` di `server/` dan `npm test` di `web/`. Jangan menjalankan uji beban.
+- Tes: `go test -race ./...` di `server/` bila server berubah, dan `npm test` di `web/` bila tampilan berubah. Jangan menjalankan uji beban.
 
 ## 3. Periksa layar ponsel dan desktop
 
@@ -62,7 +64,7 @@ Belum ada catatan kesalahan dari Martin di repo ini. Yang paling berisiko menuru
 - Ulangi verifikasi bila kode berubah sesudah verifikasi terakhir. Perintah PR hanya diberikan bila semuanya lolos.
 - Tulis hasilnya di bagian "Verified with /verify" pada teks PR, termasuk yang belum dicoba.
 - Cek daftar "Definition of done" di `docs/10-development.md`: tes untuk perbaikan bug, setelan untuk fitur opsional, `docs/`,
-  `README.md`, `BACKLOG.md`, `CHANGELOG.md`.
+  `README.md`, `CHANGELOG.md`, dan `BACKLOG.md` (sekali per kumpulan PR).
 
 ## 6. Lapor
 
