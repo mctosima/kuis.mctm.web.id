@@ -93,7 +93,7 @@ func TestDatabaseKeepsUsedImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_ = s.DeleteQuiz(context.Background(), 0, id)
+		_, _ = db.Exec(context.Background(), `delete from kuis.quizzes where id = $1`, id) // the store is closed by now
 		_, _ = db.Exec(context.Background(), `delete from kuis.images where key = $1`, key)
 	})
 	add := func() error {
