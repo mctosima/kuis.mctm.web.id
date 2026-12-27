@@ -20,11 +20,24 @@ export function QuestionHeader({ children, multiplier, deadline, still }: { chil
   );
 }
 
+/**
+ * The space is there before the image is, so nothing moves under a finger when it arrives. Behind the image it is white, also in dark mode, because
+ * a drawing without a background mostly has dark lines.
+ */
+export function QuestionImage({ src, className }: { src: string; className?: string }) {
+  return (
+    <div className={cn('flex h-52 items-center', className)}>
+      <img src={src} alt={id.questionImage} className="max-h-full max-w-full rounded-xl bg-white text-cactus" />
+    </div>
+  );
+}
+
 /** lettersOnly: the question is only on the screen of the class. */
-export function QuestionBody({ text, options, lettersOnly, onPick }: { text: ReactNode; options: ReactNode[]; lettersOnly: boolean; onPick?: (option: number) => void }) {
+export function QuestionBody({ text, image, options, lettersOnly, onPick }: { text: ReactNode; image?: string; options: ReactNode[]; lettersOnly: boolean; onPick?: (option: number) => void }) {
   return (
     <section className="flex flex-1 flex-col">
       <h1 className="my-6 text-2xl font-bold break-words text-balance">{lettersOnly ? id.player.pickLetter : text}</h1>
+      {image && !lettersOnly && <QuestionImage key={image} src={image} className="mb-6" />}
       <ul className={cn('mt-auto grid gap-3', lettersOnly ? 'grid-cols-2' : 'grid-cols-1')}>
         {options.map((option, i) => (
           <li key={i}>

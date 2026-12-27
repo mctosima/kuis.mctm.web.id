@@ -11,13 +11,15 @@ export interface Question {
   /** 1 is the first option; 0 means that none is marked yet. */
   correct: number;
   explanation: string;
+  /** The key of its image. */
+  image?: string;
   /** Not shown by the editor, and always sent back, like every field that this page does not know. */
   settings?: Record<string, unknown>;
 }
 
 export type Issue = Omit<Reported, 'question'>;
-/** How long a quiz may be, which types there are, and how phones show it. The server decides it. */
-export type Rules = Pick<QuizContent, 'limits' | 'types' | 'phone'>;
+/** How long a quiz may be, which types there are, how phones show it, and where images go. The server decides it. */
+export type Rules = Pick<QuizContent, 'limits' | 'types' | 'phone' | 'host' | 'images'>;
 
 /** The types that this page can offer, in this order. */
 export const offered = ['multiple_choice', 'true_false'];
@@ -111,6 +113,11 @@ export function restoreOption<Q extends Question>(q: Q, index: number, text: str
   };
 }
 
+/** Without a key, the question has no image, and is again as if it never had one. */
+export function setImage({ image: _, ...rest }: Question, image?: string): Question {
+  return image ? { ...rest, image } : rest;
+}
+
 export function removeSetting<Q extends Question>(q: Q, name: string): Q {
   const gone = settingKeys(q, name);
   const { settings, ...rest } = q;
@@ -142,7 +149,7 @@ export function changeType(entry: Entry, type: string, rules: Rules): Entry {
 }
 
 /** Only untouched questions: they are not saved yet. */
-export const isBlank = (q: Question) => !q.text.trim() && !q.explanation.trim() && q.correct === 0 && q.options.every((o) => !o.trim());
+export const isBlank = (q: Question) => !q.image && !q.text.trim() && !q.explanation.trim() && q.correct === 0 && q.options.every((o) => !o.trim());
 
 /** What is wrong, said beside its field. */
 export function explain(issue: Issue, q: Question, rules: Rules): string {

@@ -25,7 +25,7 @@ Bila Martin meminta tidak diverifikasi sekarang, lewati dan tulis "belum diverif
 - Mainkan satu kuis penuh dengan satu guru dan paling sedikit dua pemain di tab terpisah: masuk, menjawab, diskusi, memilih ulang, papan skor.
 - Cara cepat: `main-kuis.mjs` di folder skill ini memainkan satu kuis penuh dengan satu guru dan lima pemain, dan memeriksa pesan
   WebSocket. Cara pakainya ada di awal berkas. Alur baru yang belum tercakup tetap dicoba sendiri, atau tambahkan ke skrip itu.
-- Editor soal: `main-editor.mjs`, dijalankan dengan cara yang sama (sekitar 4 menit).
+- Editor soal: `main-editor.mjs`, dijalankan dengan cara yang sama (sekitar 5 menit).
 - Pengaturan kuis: `main-pengaturan.mjs`, dijalankan dengan cara yang sama (sekitar 4 menit). Servernya harus belum punya preset sendiri.
 - Login dan laptop yang dipakai bergantian: `main-masuk.mjs` (sekitar 1,5 menit). Skrip ini menyalakan servernya sendiri, dengan pengganti Google.
 - Rumus dan kode: `main-rumus.mjs`, dengan cara yang sama (sekitar 1,5 menit).

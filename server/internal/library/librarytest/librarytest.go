@@ -39,7 +39,7 @@ func Run(t *testing.T, lib library.Library, host, other int64) {
 		return list
 	}
 	full := game.Quiz{Title: "Dua soal", Source: "ignored.json", Settings: settings.Values{"time_limit": json.RawMessage("null")}, Questions: []settings.Question{
-		{Type: "multiple_choice", Text: "Satu\n\"é\"", Options: []string{"a", "b", "c"}, Correct: 3, Explanation: "Karena.", Settings: settings.Values{"time_limit": json.RawMessage("40")}},
+		{Type: "multiple_choice", Text: "Satu\n\"é\"", Options: []string{"a", "b", "c"}, Correct: 3, Explanation: "Karena.", Image: "abc.png", Settings: settings.Values{"time_limit": json.RawMessage("40")}},
 		{Type: "true_false", Text: "Dua", Options: []string{"Benar", "Salah"}, Correct: 1},
 	}}
 

@@ -29,6 +29,7 @@ type Question struct {
 	Options     []string `json:"options"`
 	Correct     int      `json:"correct"`
 	Explanation string   `json:"explanation"`
+	Image       string   `json:"image,omitempty"` // the key of a stored image
 	Settings    Values   `json:"settings,omitempty"`
 }
 
@@ -218,6 +219,7 @@ func (q *Question) Clean() {
 	}
 	clean(&q.Text)
 	clean(&q.Explanation)
+	clean(&q.Image)
 	for i := range q.Options {
 		clean(&q.Options[i])
 	}

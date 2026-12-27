@@ -121,7 +121,7 @@ jobs:
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://localhost:3109/
           PW="$RUNNER_TEMP/pw" timeout 300 node .claude/skills/verify/main-kuis.mjs --out screenshots/game
       - name: Write a quiz in the question editor
-        run: PW="$RUNNER_TEMP/pw" timeout 480 node .claude/skills/verify/main-editor.mjs --out screenshots/editor
+        run: PW="$RUNNER_TEMP/pw" timeout 600 node .claude/skills/verify/main-editor.mjs --out screenshots/editor
       - name: Change the settings of a quiz
         run: PW="$RUNNER_TEMP/pw" timeout 420 node .claude/skills/verify/main-pengaturan.mjs --out screenshots/settings
       - name: Play a quiz with math and code

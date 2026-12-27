@@ -55,6 +55,12 @@ type Store interface {
 	URL(key string) string
 }
 
+// Owners knows whose images are stored, also while images are off.
+type Owners interface {
+	// OwnImages returns those of the keys that a question of this host may use.
+	OwnImages(ctx context.Context, host int64, keys []string) ([]string, error)
+}
+
 // Check looks only at the bytes, never at what the browser says about them, and gives the image a new key. It reads
 // only the start of the file: decoding all of it would take many times its size in memory.
 //

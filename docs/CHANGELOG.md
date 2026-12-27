@@ -32,6 +32,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - After logging out, a settings page that is still open hides them, and the next teacher on the same laptop cannot see or change them there.
 - Math and code in questions, options, and explanations (K-020): `$x^2$`, `$$…$$`, and Markdown backticks with colors for 21 programming languages. They show on phones,
   the projector, and in the editor's preview, and prices such as $5 stay text. The editor explains how to write them and says when a formula cannot be shown.
+- A question can have one image, in the question editor (K-019b): choose a photo or drawing, or paste or drop it. The browser makes it small and removes hidden data, such as where a photo was taken.
+  It can be replaced and removed, and the phone preview shows it. **The game does not show images yet** (K-019c), and until then images stay turned off on the real site.
 - "Tempel dari AI" in the question editor (K-018): copy a prompt for any AI, paste its answer, check every question, and add the good ones. Questions with a mistake say why and can be fixed
   there, formulas that lost their backslashes can be repaired, and an answer that was cut off keeps its complete questions. Nothing is saved before the teacher adds it.
 - A quiz can ask players for an ID number, such as a NIM, separate from their name (K-025). The teacher chooses off, optional, or required in the settings, and can change what it is

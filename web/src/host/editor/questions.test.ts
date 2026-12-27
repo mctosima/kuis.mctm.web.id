@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeType, check, content, emptyQuestion, type Entry, explain, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules, summary } from './questions.ts';
+import { changeType, check, content, emptyQuestion, type Entry, explain, inQuestion, isBlank, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules, setImage, summary } from './questions.ts';
 
 const rules: Rules = {
   limits: { questions: 100, text: 2000, option: 300, explanation: 2000 },
@@ -131,4 +131,11 @@ test('a phone shows a question by its own rules, then by those of the quiz', () 
 test('without the rules of the quiz, a phone shows only what is known', () => {
   assert.deepEqual(phoneRules({ ...q(1), settings: undefined }, [], rules), { time_limit: null, multiplier: 1, question_on_phone: true });
   assert.deepEqual(phoneRules(q(1), [], rules), { time_limit: 20, multiplier: 1, question_on_phone: true });
+});
+
+test('a question with only an image is not blank, and without one it is as before', () => {
+  const blank = emptyQuestion(rules);
+  const pictured = setImage(blank, 'a.png');
+  assert.deepEqual([isBlank(blank), isBlank(pictured), pictured.image], [true, false, 'a.png']);
+  assert.equal(JSON.stringify(setImage(pictured)), JSON.stringify(blank), 'no empty key is left');
 });

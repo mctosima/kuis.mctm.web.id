@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -17,6 +19,7 @@ import (
 	"kuis/internal/game"
 	"kuis/internal/images"
 	"kuis/internal/library"
+	"kuis/internal/settings"
 	"kuis/internal/store"
 )
 
@@ -186,6 +189,142 @@ func TestImageSettings(t *testing.T) {
 		got, err := openImages(c.db)
 		if (err == nil) != c.ok || (got != nil) != (c.url != "") || got != nil && got.URL("x") != c.url {
 			t.Errorf("%s: %v, %v", name, got, err)
+		}
+	}
+}
+
+// The editor of one teacher can still be open when the next one logs in on the same laptop. Whoever is refused hears why, also with a large
+// image that is still on its way.
+func TestImagesRefuseThePageOfAnotherHost(t *testing.T) {
+	srv, google := loginServer(t)
+	b := newTeacher(t, srv)
+	large := strings.Repeat("x", 4*images.Max.Bytes)
+	post := func(query string, status int, code string) {
+		t.Helper()
+		res, err := b.c.Post(srv.URL+"/api/images"+query, "image/jpeg", strings.NewReader(large))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if body, _ := io.ReadAll(res.Body); res.StatusCode != status || !strings.Contains(string(body), code) {
+			t.Errorf("%s: %d %s, want %d %s", query, res.StatusCode, body, status, code)
+		}
+	}
+	post("", 401, "login_required")
+	b.logIn(google, "admin@example.com")
+	quiz := b.send("POST", "/api/quizzes", ask{"title": "Milikku"}, 201, "id")
+	var page struct{ Host int64 }
+	_, text, _ := b.do("GET", fmt.Sprintf("/api/quizzes/%d/questions", quiz), nil)
+	if err := json.Unmarshal([]byte(text), &page); err != nil || page.Host == 0 {
+		t.Fatal(text, err)
+	}
+	post(fmt.Sprint("?host=", page.Host+1), 403, "other_account")
+	post(fmt.Sprint("?host=", page.Host), 501, "images_off") // past that check
+}
+
+func TestQuestionsUseOnlyOwnImages(t *testing.T) {
+	memory := images.NewMemory()
+	s := &server{quizzes: library.NewMemory(), images: memory, owners: memory}
+	raw := []byte(pngOf(t, 4, 3))
+	add := func(host int64) string {
+		t.Helper()
+		img, err := images.Check(raw)
+		if err == nil {
+			err = memory.Add(t.Context(), host, img, raw)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img.Key
+	}
+	mine, second, theirs := add(1), add(1), add(2)
+	id, err := s.quizzes.AddQuiz(t.Context(), 1, game.Quiz{Title: "Uji"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(handle hostHandler, id int64, body string) string {
+		w, r := httptest.NewRecorder(), httptest.NewRequest("POST", "/", strings.NewReader(body))
+		r.SetPathValue("id", fmt.Sprint(id))
+		handle(w, r, 1)
+		return fmt.Sprint(w.Code, " ", w.Body)
+	}
+	stored := func(id int64) (keys []string) {
+		t.Helper()
+		q, err := s.quizzes.Quiz(t.Context(), 1, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, one := range q.Questions {
+			keys = append(keys, one.Image)
+		}
+		return keys
+	}
+	save := func(keys ...string) string {
+		t.Helper()
+		q, err := s.quizzes.Quiz(t.Context(), 1, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		revision, err := library.Revision(q.Questions)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var questions []settings.Question
+		for _, key := range keys {
+			questions = append(questions, settings.Question{Type: "true_false", Text: "Uji", Options: []string{"Benar", "Salah"}, Correct: 1, Image: key})
+		}
+		body, _ := json.Marshal(ask{"revision": revision, "questions": questions})
+		return call(s.saveQuestions, id, string(body))
+	}
+	good := []string{mine, "", second, mine} // twice is fine
+	if got := save(good...); !strings.HasPrefix(got, "200 ") || !slices.Equal(stored(id), good) {
+		t.Errorf("own images: %s, %q", got, stored(id))
+	}
+	for _, bad := range []string{theirs, "made up", "../" + mine, strings.ToUpper(mine)} {
+		if got := save("", bad, mine); !strings.HasPrefix(got, "422 ") || !strings.Contains(got, `"error":"questions_invalid","issues":[{"question":2,"code":"image_unknown"}]`) {
+			t.Errorf("image %q: %s", bad, got)
+		}
+	}
+	if got := stored(id); !slices.Equal(got, good) {
+		t.Errorf("a refused save changed the images: %q", got)
+	}
+	if got := call(s.questions, id, ""); !strings.Contains(got, `"images":{"bytes":500000,"side":1600,"url":"/media/"}`) || !strings.Contains(got, `"image":"`+mine+`"`) || !strings.Contains(got, `"host":1`) {
+		t.Error(got)
+	}
+	if got := call(s.quizInfo, id, ""); strings.Contains(got, mine) {
+		t.Errorf("the start page, which may be on the projector, gets an image: %s", got)
+	}
+
+	// A copy keeps them.
+	call(s.addQuiz, 0, fmt.Sprintf(`{"title":"Salinan","from":%d}`, id))
+	if got := stored(id + 1); !slices.Equal(got, good) {
+		t.Errorf("the copy has %q", got)
+	}
+
+	// While images are off, those that are there stay.
+	s.images = nil
+	if got := save(mine, second); !strings.HasPrefix(got, "200 ") || !slices.Equal(stored(id), []string{mine, second}) {
+		t.Errorf("with images off: %s, %q", got, stored(id))
+	}
+	if got := call(s.questions, id, ""); strings.Contains(got, `"images"`) || !strings.Contains(got, mine) {
+		t.Errorf("with images off: %s", got)
+	}
+}
+
+func TestPagesMayShowImages(t *testing.T) {
+	r2, err := images.NewR2(images.Config{AccountID: "a", AccessKeyID: "b", SecretAccessKey: "c", PublicURL: "https://media.test/kuis"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for want, store := range map[string]images.Store{
+		"img-src 'self' data: https://media.test;": r2,
+		"img-src 'self' data:;":                    images.NewMemory(),
+		"img-src 'self' data:; ":                   nil,
+	} {
+		w := httptest.NewRecorder()
+		(&server{images: store}).routes(t.TempDir()).ServeHTTP(w, httptest.NewRequest("GET", "/version", nil))
+		if got := w.Header().Get("Content-Security-Policy"); !strings.Contains(got, want) {
+			t.Errorf("%s, want %s", got, want)
 		}
 	}
 }

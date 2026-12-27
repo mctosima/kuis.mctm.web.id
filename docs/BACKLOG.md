@@ -26,9 +26,8 @@ IDs are never reused.
 |---|---|---|---|---|---|
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready. Do K-091 first |
-| K-019a | Images in questions: the server accepts, checks, and stores an image | A host can upload a JPEG or PNG, it is stored in the `kuis-media` bucket, and the [limits](06-technical.md#images) are enforced. Teachers see nothing of it yet | P2 | M | In review |
-| K-019b | Images in questions: the editor | A question has an `image`. A teacher chooses one, the browser shrinks it, and it can be removed. The phone preview shows it, and errors are clear. The upload is also refused when another host is logged in by now, like `sameHost` for presets | P2 | M | Ready |
-| K-019c | Images in questions: the game | The image shows on phones, the projector, and in the recap. It is loaded early without telling which question comes next, and a tap enlarges it on a phone | P2 | M | Waiting (K-019b) |
+| K-019b | Images in questions: the editor | A question has an `image`. A teacher chooses one, the browser shrinks it, and it can be removed. The phone preview shows it, and errors are clear. The upload is also refused when another host is logged in by now, like `sameHost` for presets | P2 | M | In review |
+| K-019c | Images in questions: the game | The image shows on phones, the projector, and in the recap. It is loaded early without telling which question comes next, and a tap enlarges it on a phone | P2 | M | Ready, after K-019b. Martin [turns images on](06-technical.md#turning-images-on) only after its release |
 | K-019d | Images in questions: cleaning up | An image that no quiz and no game uses anymore is deleted from the bucket, also one whose upload stopped halfway, and then no longer counts toward the limits | P2 | S | Waiting (K-019b) |
 | K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default. The preset Santai uses generated nicknames | P2 | L | Ready |
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Ready |
@@ -83,5 +82,6 @@ Not planned until Martin approves them.
 | K-065 | Homework with a deadline | The largest gap compared with Kahoot and Wayground |
 | K-066 | Team mode | Large classes and training |
 | K-067 | Import questions from a spreadsheet | Existing question banks |
+| K-093 | A description of the image, written by the teacher | Players who cannot see the image hear only "Gambar soal" from their screen reader |
 
 More candidates are in the [Kahoot and Wayground review](research/2026-12-22-kahoot-wayground.md#candidates-for-later).

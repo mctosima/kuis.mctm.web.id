@@ -4,7 +4,7 @@
 // Yang diperiksa: buat kuis lalu menulis, simpan otomatis dan jedanya, urungkan, urutan, jawaban benar yang dihapus, kuis diubah atau dihapus di jendela
 // lain, simpan sebagai kuis baru, putus koneksi, sesi habis, jawaban server hilang, tombol kembali HP, ukuran tombol, dan jawaban benar tidak
 // tersimpan di browser atau diminta di luar editor, dua jari di pegangan geser, kuis yang sedang berjalan tidak diambil alih, tombol kembali saat putus, macet,
-// keluar akun, atau berganti akun, pemberitahuan "Kembalikan" yang tidak menutupi apa pun, dan pratinjau HP. Galat server yang sulit dibuat sungguhan (401, 413, 503) ditirukan di jaringan.
+// keluar akun, atau berganti akun, pemberitahuan "Kembalikan" yang tidak menutupi apa pun, pratinjau HP, dan gambar soal. Galat server yang sulit dibuat sungguhan (401, 413, 503) ditirukan di jaringan.
 // --tanpa-kontrak melewati pemeriksaan bertanda [kontrak], yang butuh "unfinished", "issues", dan "quiz_unfinished" dari server.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -494,6 +494,252 @@ await run('Pratinjau HP', async () => {
   await r.page.locator('ol button').nth(1).click();
   is('without rules from the server it still works', await see(r.page).then((x) => [x.bar, x.options.length]), ['Soal 2 dari 5 0:20', 2]);
   await r.page.close();
+});
+
+/** Data EXIF seperti dari HP: dipegang tegak (orientasi 6), merek kamera, dan lokasi GPS. */
+function exif() {
+  const text = 'KameraUji\0', b = Buffer.alloc(8 + 2 + 3 * 12 + 4 + 2 + 12 + 4 + text.length), gps = 50, at = gps + 18;
+  b.write('MM\0*', 0, 'latin1'); b.writeUInt32BE(8, 4); b.writeUInt16BE(3, 8);
+  const field = (o, tag, type, count) => { b.writeUInt16BE(tag, o); b.writeUInt16BE(type, o + 2); b.writeUInt32BE(count, o + 4); };
+  field(10, 0x010f, 2, text.length); b.writeUInt32BE(at, 18);
+  field(22, 0x0112, 3, 1); b.writeUInt16BE(6, 30);
+  field(34, 0x8825, 4, 1); b.writeUInt32BE(gps, 42);
+  b.writeUInt16BE(1, gps); field(gps + 2, 1, 2, 2); b.write('S\0', gps + 10, 'latin1');
+  b.write(text, at, 'latin1');
+  const head = Buffer.from([0xff, 0xe1, 0, 0]);
+  head.writeUInt16BE(b.length + 8, 2);
+  return Buffer.concat([head, Buffer.from('Exif\0\0', 'latin1'), b]);
+}
+
+await run('Gambar soal', async () => {
+  const id = await newQuiz('Gambar', complete), t = await screen(id);
+  /** Digambar di browser: foto dengan warna di keempat sudutnya dan bintik supaya berkasnya besar, atau gambar garis yang tembus pandang. */
+  const draw = async (kind, w, h) => Buffer.from(await t.page.evaluate(async ([kind, w, h]) => {
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), p = c.getContext('2d');
+    if (kind === 'foto') {
+      ['#c33', '#3c3', '#33c', '#cc3'].forEach((color, i) => { p.fillStyle = color; p.fillRect((i % 2) * w / 2, Math.floor(i / 2) * h / 2, w / 2, h / 2); });
+      const d = p.getImageData(0, 0, w, h);
+      for (let i = 0; i < d.data.length; i++) if (i % 4 < 3) d.data[i] += Math.random() * 90 - 45;
+      p.putImageData(d, 0, 0);
+    } else { p.lineWidth = w / 60; p.strokeStyle = '#123'; p.beginPath(); p.moveTo(w * 0.1, h * 0.9); p.lineTo(w * 0.5, h * 0.1); p.lineTo(w * 0.9, h * 0.9); p.closePath(); p.stroke(); }
+    const blob = await new Promise((done) => c.toBlob(done, kind === 'foto' ? 'image/jpeg' : 'image/png', 0.95));
+    let s = ''; for (const x of new Uint8Array(await blob.arrayBuffer())) s += String.fromCharCode(x);
+    return btoa(s);
+  }, [kind, w, h]), 'base64');
+  const raw = await draw('foto', 4000, 3000), photo = Buffer.concat([raw.subarray(0, 2), exif(), raw.subarray(2)]);
+  const file = (name, mimeType, buffer) => ({ name, mimeType, buffer });
+  const foto = file('foto.jpg', 'image/jpeg', photo), garis = file('segitiga.png', 'image/png', await draw('garis', 800, 600));
+  const input = t.page.locator('#q-image input'), keys = async () => (await stored(id)).map((x) => x.image ?? null);
+  /** Berkas yang tersimpan di server, dan yang terlihat di keempat sudutnya. */
+  const kept = async (key) => {
+    const res = await api.get(`${base}/media/${key}`), body = await res.body();
+    const seen = await t.page.evaluate(async (src) => {
+      const i = new Image(); i.src = src; await i.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }), p = c.getContext('2d');
+      p.drawImage(i, 0, 0);
+      const name = (x, y) => { const d = p.getImageData(x * c.width - 20, y * c.height - 20, 40, 40).data, m = [0, 1, 2].map((k) => { let n = 0; for (let j = k; j < d.length; j += 4) n += d[j]; return n / 1600 > 128 ? 1 : 0; }); return { '1,0,0': 'merah', '0,1,0': 'hijau', '0,0,1': 'biru', '1,1,0': 'kuning' }[m] ?? String(m); };
+      return { size: [i.naturalWidth, i.naturalHeight], corners: [name(0.25, 0.25), name(0.75, 0.25), name(0.25, 0.75), name(0.75, 0.75)], clear: p.getImageData(2, 2, 1, 1).data[3] === 0 };
+    }, `/media/${key}`);
+    return { type: res.headers()['content-type'], body, ...seen };
+  };
+  is('the photo is what a phone makes', [photo.length > 2_000_000, photo.includes('KameraUji'), await t.page.evaluate(async (b) => { const i = await createImageBitmap(new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))])); return [i.width, i.height]; }, photo.toString('base64'))], [true, true, [3000, 4000]]);
+  await t.shot('gambar-kosong');
+  const [chooser] = await Promise.all([t.page.waitForEvent('filechooser'), t.click('Tambah gambar')]);
+  await chooser.setFiles(foto);
+  await t.button('Ganti gambar soal ini').waitFor();
+  await t.saved();
+  let [first] = await keys(), one = await kept(first);
+  is('a large photo becomes small, upright, and tells nothing else', [one.type, one.size, one.corners, one.body.length <= 500_000, ['Exif', 'KameraUji', 'GPS'].some((x) => one.body.includes(x))], ['image/jpeg', [1200, 1600], ['biru', 'merah', 'kuning', 'hijau'], true, false]);
+  console.log(`     ${photo.length} -> ${one.body.length} byte`);
+  const boxes = () => t.page.locator('#q-image img, [data-preview]:visible img').evaluateAll((all) => all.map((e) => [e.getAttribute('src').split('/').at(-1), e.alt, e.naturalWidth > 0, e.offsetHeight <= 208]));
+  is('it shows in the field and in the preview', await soon(boxes, [[first, 'Gambar soal', true, true], [first, 'Gambar soal', true, true]]), [[first, 'Gambar soal', true, true], [first, 'Gambar soal', true, true]]);
+  await sleep(100);
+  await t.shot('gambar-laptop');
+  await input.setInputFiles(garis);
+  await t.see('Gambar soal 1 diganti.');
+  await t.saved();
+  const [second] = await keys();
+  one = await kept(second);
+  is('replaced by a drawing, which stays transparent', [second !== first, one.type, one.size, one.clear], [true, 'image/png', [800, 600], true]);
+  await t.click('Kembalikan');
+  await sleep(200);
+  await t.saved();
+  is('undo brings the old one back', await keys(), [first, null, null, null, null]);
+  await t.click('Hapus gambar soal ini');
+  is('removed, focus on undo', [await soon(t.focus, 'undo'), await t.button('Tambah gambar').isVisible()], ['undo', true]);
+  await sleep(200);
+  await t.saved();
+  is('and gone from the server', [await keys(), 'image' in (await stored(id))[0]], [[null, null, null, null, null], false]);
+  await t.click('Kembalikan');
+  await sleep(200);
+  await t.saved();
+  await t.page.reload();
+  await t.button('Ganti gambar soal ini').waitFor();
+  is('after a reload it is there', await soon(boxes, [[first, 'Gambar soal', true, true], [first, 'Gambar soal', true, true]]), [[first, 'Gambar soal', true, true], [first, 'Gambar soal', true, true]]);
+
+  // Berkas yang tidak bisa dibaca, dan jawaban server yang lain.
+  await t.page.locator('ol button').nth(1).click();
+  await input.setInputFiles(file('foto.heic', 'image/heic', Buffer.from('....ftypheic tidak bisa dibaca')));
+  await t.see('Browser ini tidak bisa membaca berkas itu.');
+  is('trying the same file again is not offered', [await t.button('Coba lagi').count(), await t.button('Pilih gambar lain').isVisible()], [0, true]);
+  await t.shot('gambar-galat');
+  const big = Buffer.from(garis.buffer);
+  big.writeUInt32BE(30_000, 16); big.writeUInt32BE(30_000, 20);
+  await input.setInputFiles(file('raksasa.png', 'image/png', big));
+  await t.see('Gambar ini terlalu besar untuk diolah browser.');
+  let reply = null, sent = 0;
+  await t.page.route('**/api/images?*', async (route) => {
+    sent++;
+    if (!reply) return route.fallback();
+    if (reply.wait) { const { wait } = reply; await wait; return route.fallback(); }
+    t.expected = true;
+    return reply === 'putus' ? route.abort('internetdisconnected') : route.fulfill({ status: reply.status, json: reply.body });
+  });
+  for (const [status, code, says] of [[415, 'image_type', 'Server hanya menerima'], [413, 'image_too_large', 'masih terlalu besar'], [422, 'image_dimensions', 'terlalu lebar'], [409, 'image_limit', 'sudah mencapai batas'],
+    [409, 'image_storage_full', 'sudah penuh'], [501, 'images_off', 'dimatikan di server'], [503, 'failed', 'server sedang sibuk'], [401, 'login_required', 'sesi masukmu sudah berakhir'], [403, 'not_host', 'belum bisa menambah gambar'], [403, 'other_account', 'Akun lain sedang masuk']]) {
+    reply = refuse(status, code);
+    await input.setInputFiles(garis);
+    await t.see(says);
+  }
+  reply = 'putus';
+  await input.setInputFiles(garis);
+  await t.see('Gambar belum terunggah karena server Khuizzz tidak menjawab.');
+  await t.page.locator('ol button').nth(3).click();
+  is('from another question the failure is still in view', [await t.page.locator('ol li').nth(1).getByText('Gambar gagal').isVisible(), await t.page.locator('header').getByRole('button', { name: 'Gambar gagal' }).isVisible()], [true, true]);
+  await t.page.locator('header').getByRole('button', { name: 'Gambar gagal' }).click();
+  is('and one click away', [await soon(t.focus, 'q-image'), await t.has('Soal 2 dari 5')], ['q-image', true]);
+  reply = null;
+  await t.click('Coba lagi');
+  await t.button('Ganti gambar soal ini').waitFor();
+  await t.saved();
+  is('trying again works', (await keys()).map(Boolean), [true, true, false, false, false]);
+
+  // Unggahan yang lambat, sementara soalnya dipindah, soal lain dibuka, dan yang satu dihapus.
+  const slow = () => { let go; reply = { wait: new Promise((done) => (go = done)) }; return go; };
+  const go = slow(), before = sent;
+  await t.page.locator('ol button').nth(2).click();
+  await input.setInputFiles(garis);
+  is('the status does not say that all is saved', await soon(t.status, 'Mengunggah…'), 'Mengunggah…');
+  await t.shot('gambar-mengunggah');
+  await t.click('Turun, geser soal ini ke bawah');
+  await t.page.locator('ol button').nth(4).click();
+  await input.setInputFiles(garis);
+  await t.click('Hapus soal ini');
+  while (sent < before + 2) await sleep(50);
+  await t.page.locator('ol button').nth(0).click();
+  await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+  await t.see('Masih ada gambar yang belum terunggah');
+  await t.shot('gambar-keluar');
+  await t.click('Tetap di sini');
+  await t.page.evaluate((to) => { location.href = to; }, `${base}/host`);
+  await sleep(500);
+  is('closing the page warns too', t.dialogs, ['beforeunload']);
+  await t.page.goto(`${base}/host?edit=${id}`);
+  await t.see('Soal 1 dari 4');
+  go();
+  t.dialogs.length = 0;
+  const go2 = slow(), was = sent;
+  await t.page.locator('ol button').nth(2).click();
+  await input.setInputFiles(garis);
+  await t.click('Naik, geser soal ini ke atas');
+  await t.page.locator('ol button').nth(3).click();
+  const gone = await t.value('q-text');
+  await input.setInputFiles(garis);
+  while (sent < was + 2) await sleep(50);
+  await t.click('Hapus soal ini');
+  await t.page.locator('ol button').nth(0).click();
+  const texts = await t.rows();
+  go2();
+  await t.saved();
+  const mine = async () => (await stored(id)).map((x) => [x.text, Boolean(x.image)]);
+  is('a slow image lands on its own question', await mine(), texts.map((text, i) => [text, i < 2 || text === complete[1].text]));
+  await t.click('Kembalikan');
+  await sleep(300);
+  await t.saved();
+  is('and a question that was deleted meanwhile has it when it comes back', (await mine()).at(-1), [gone, true]);
+  reply = null;
+
+  // Batal, tempel, dan seret.
+  const go3 = slow();
+  await t.page.locator('ol button').nth(2).click();
+  const had = await t.page.locator('#q-image img').count(), images = await keys();
+  await input.setInputFiles(garis);
+  await t.click('Batal');
+  go3();
+  await sleep(600);
+  is('a cancelled image never lands', [await t.page.locator('#q-image img').count(), await keys()], [had, images]);
+  reply = null;
+  const give = (type, text) => t.page.evaluate(([type, b, text]) => {
+    const data = new DataTransfer();
+    data.items.add(new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'gambar.png', { type: 'image/png' }));
+    if (text) data.setData('text/plain', text);
+    return document.querySelector('#q-text').dispatchEvent(type === 'paste' ? new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }) : new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+  }, [type, garis.buffer.toString('base64'), text]);
+  is('text with a picture of itself is pasted as text', [await give('paste', 'sel'), await t.page.locator('#status', { hasText: 'Mengunggah' }).count()], [true, 0]);
+  for (const way of ['paste', 'drop']) {
+    const last = await t.page.locator('#q-image img').getAttribute('src').catch(() => null);
+    is(`${way}: the browser does nothing else with it`, await give(way), false);
+    is(`${way}: it becomes the image`, await soon(async () => { const now = await t.page.locator('#q-image img').getAttribute('src'); return now !== last; }, true));
+  }
+  await t.saved();
+
+  // Salinan, dan gambar yang tidak dikenal server.
+  const all = await keys(), copied = await send('POST', '/api/quizzes', { title: `Salinan gambar ${stamp}`, from: id });
+  made.push(copied.id);
+  is('a duplicate keeps the images', (await stored(copied.id)).map((x) => x.image ?? null), all);
+  await send('PUT', `/api/quizzes/${id}/questions`, { revision: (await send('GET', `/api/quizzes/${id}/questions`)).revision, questions: complete });
+  t.expected = true;
+  await t.page.locator('#q-explanation').fill('Punyaku');
+  await t.see('Kuis ini sudah diubah di jendela lain.', 9000);
+  await t.click('Simpan sebagai kuis baru');
+  await t.see('Tulisanmu sekarang ada di kuis baru');
+  const copy = Number(new URL(t.page.url()).searchParams.get('edit'));
+  made.push(copy);
+  is('so does "Simpan sebagai kuis baru"', (await stored(copy)).map((x) => x.image ?? null), all);
+  await t.page.close();
+
+  const u = await screen(null);
+  let off = false;
+  await u.page.route(`**/api/quizzes/${copy}/questions`, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const res = await route.fetch(), { images, ...body } = await res.json();
+    if (!off) body.questions[0].image = 'tidakada.png';
+    return route.fulfill({ response: res, json: off ? body : { ...body, images } });
+  });
+  u.expected = true; // 404 dan 422
+  await u.open(`/host?edit=${copy}`);
+  await u.page.locator('ol button').nth(1).click();
+  await u.page.locator('#q-explanation').fill('Lain');
+  await u.see('Perlu diperbaiki: gambar', 9000);
+  await u.click('Perbaiki soal 1');
+  is('an image that the server does not know can be removed', [await soon(u.focus, 'q-image'), await u.has('Server tidak mengenali gambar ini.')], ['q-image', true]);
+  await u.shot('gambar-tidak-dikenal');
+  await u.click('Hapus gambar soal ini');
+  await u.saved();
+  is('then everything is saved', [(await stored(copy))[0].image, (await stored(copy))[1].explanation], [undefined, 'Lain']);
+  off = true;
+  await u.page.reload();
+  await u.page.locator('ol button').nth(1).click();
+  is('without images there is no field, only a note', [await u.page.locator('#q-image').count(), await u.has('Soal ini punya gambar.')], [0, true]);
+  const there = (await stored(copy))[1].image;
+  await u.page.locator('#q-explanation').fill('Tetap');
+  await u.saved();
+  is('and a save keeps the image', [(await stored(copy))[1].image, (await stored(copy))[1].explanation], [there, 'Tetap']);
+  await u.page.close();
+
+  const p = await screen(copy, 'phone');
+  await p.page.locator('ol button').nth(1).click();
+  await p.button('Ganti gambar soal ini').waitFor();
+  await soon(() => p.page.locator('#q-image img').evaluate((e) => e.naturalWidth > 0), true);
+  await p.page.locator('#q-image').scrollIntoViewIfNeeded();
+  await sleep(200);
+  await p.shot('hp-gambar');
+  is('phone: targets of 44 px, no sideways scroll', await p.page.evaluate(() => [[...document.querySelectorAll('#q-image button')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).length, document.documentElement.scrollWidth]), [0, 360]);
+  await p.click('Lihat di HP');
+  await sleep(300);
+  is('phone: the preview has it too', await p.page.locator('[data-preview]:visible img').evaluate((e) => [e.naturalWidth > 0, e.offsetHeight <= 208]), [true, true]);
+  await p.shot('hp-gambar-pratinjau');
+  await p.page.close();
 });
 
 await run('Kuis yang sedang berjalan tidak diambil alih', async () => {

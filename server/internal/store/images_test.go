@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 
@@ -67,6 +68,17 @@ func TestImageLimits(t *testing.T) {
 	}
 	if err := s.ImageStored(t.Context(), "other"); err != nil || !one[bool](t, db, `select stored_at is not null from kuis.images where key = 'other'`) {
 		t.Errorf("not marked as stored: %v", err)
+	}
+	if err := s.ReserveImage(t.Context(), other, image("halfway")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(t.Context(), `insert into kuis.images (key, type, bytes, width, height, stored_at) values ('nobody', 'image/png', 1, 1, 1, now())`); err != nil {
+		t.Fatal(err)
+	}
+	for owner, want := range map[int64]string{other: "other", host: "", 0: "nobody"} { // never one that did not arrive
+		if got, err := s.OwnImages(t.Context(), owner, []string{"other", "halfway", "nobody", "made up"}); err != nil || strings.Join(got, " ") != want {
+			t.Errorf("host %d may use %q, %v, want %q", owner, got, err, want)
+		}
 	}
 	if err := s.ForgetImage(t.Context(), "other"); err != nil || one[bool](t, db, `select exists (select from kuis.images where key = 'other')`) {
 		t.Errorf("not forgotten: %v", err)

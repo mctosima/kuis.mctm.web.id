@@ -13,7 +13,7 @@ const t = words.editor;
 /** Problems with a place of their own. Anything else, from a newer server, is said at the top. */
 const placed = [
   'text_missing', 'text_too_long', 'explanation_too_long', 'correct_missing', 'correct_invalid', 'options_too_few', 'options_too_many',
-  'type_unknown', 'setting_invalid', 'option_empty', 'option_too_long',
+  'type_unknown', 'setting_invalid', 'option_empty', 'option_too_long', 'image_unknown',
 ];
 
 /** The two types look like one switch. */
@@ -82,6 +82,8 @@ interface Props {
   lostCorrect: boolean;
   /** Opens the phone preview, where it does not stand beside the question. */
   preview?: ReactNode;
+  /** The field for its image, where a question can have one. */
+  image?: ReactNode;
   onChange: (next: Question) => void;
   onType: (type: string) => void;
   onRemoveOption: (index: number) => void;
@@ -94,7 +96,7 @@ interface Props {
   prefix?: string;
 }
 
-export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, preview, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete, alone, prefix = 'q' }: Props) {
+export function QuestionForm({ question: q, rules, problems, index, total, quiet, lostCorrect, preview, image, onChange, onType, onRemoveOption, onRemoveSetting, onMove, onDelete, alone, prefix = 'q' }: Props) {
   const { limits, types } = rules;
   const issues = problems.filter((i) => !quiet || !isDraft(i));
   const find = (codes: string[], option?: number) => issues.find((i) => codes.includes(i.code) && i.option === option);
@@ -222,6 +224,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
         </div>
       )}
       <RichHelp />
+      {image}
 
       <fieldset id={`${prefix}-options`} tabIndex={-1} className="mt-6 min-w-0" aria-describedby={[(correctIssue || lostCorrect) && `${prefix}-correct-note`, countIssue && `${prefix}-count-note`].filter(Boolean).join(' ') || undefined}>
         <legend className="sr-only">{t.options}</legend>

@@ -259,6 +259,10 @@ func (s *server) questions(w http.ResponseWriter, r *http.Request, host int64) {
 		"title": q.Title, "revision": revision, "questions": q.Questions, "issues": library.Issues(q.Questions),
 		"settings": settings.Known(q.Settings), // only to take along in a copy
 		"limits":   library.MaxContent, "types": settings.Types,
+		"host": host, // the page names it when it adds an image
+	}
+	if on := s.editorImages(); on != nil {
+		answer["images"] = on
 	}
 	// A value that cannot be used must not keep the host from the questions, nor hide the other rules.
 	if rules, err := settings.Resolve(settings.Usable(q.Settings)); err == nil {
@@ -294,6 +298,11 @@ func (s *server) saveQuestions(w http.ResponseWriter, r *http.Request, host int6
 	if err == nil {
 		library.CleanQuestions(*ask.Questions)
 		issues, ok, err = library.CheckQuestions(*ask.Questions)
+	}
+	if err == nil && ok {
+		var unknown []library.Issue
+		unknown, err = s.unknownImages(r.Context(), host, *ask.Questions)
+		issues, ok = append(issues, unknown...), len(unknown) == 0
 	}
 	if err == nil && !ok {
 		reply(w, http.StatusUnprocessableEntity, map[string]any{"error": "questions_invalid", "issues": issues})

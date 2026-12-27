@@ -12,7 +12,8 @@ import (
 const maxPresetsAnswer = library.MaxPresets * maxSettingsBody
 
 // sameHost refuses a request from the page of another host. A settings page can still be open when the next teacher logs in on the same
-// laptop. It names the host whose quiz it shows, so it never gets, changes, or adds to the presets of whoever is logged in now.
+// laptop. It names the host whose quiz it shows, so it never gets, changes, or adds to the presets of whoever is logged in now. An editor
+// does the same when it sends an image.
 func sameHost(next hostHandler) hostHandler {
 	return func(w http.ResponseWriter, r *http.Request, host int64) {
 		if of := r.URL.Query().Get("host"); of != "" && of != strconv.FormatInt(host, 10) {
