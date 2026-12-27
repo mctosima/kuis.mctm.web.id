@@ -4,7 +4,7 @@ import { RichText } from '../../rich/RichText';
 import { cn, Letter } from '../../shared';
 import { id } from '../../strings';
 import { HostButton } from '../HostButton';
-import { Hidden } from '../Login';
+import { Hidden } from '../hidden.ts';
 import { Modal } from '../Modal';
 import { later } from './parts';
 import { type Answer, readAnswer } from './paste.ts';

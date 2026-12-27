@@ -1,17 +1,22 @@
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useContext, useLayoutEffect, useRef } from 'react';
 import { cn } from '../shared';
 import { id } from '../strings';
 import { HostButton } from './HostButton';
+import { Hidden } from './hidden.ts';
 
 const t = id.host;
 
 /** Native modal: the browser traps focus, closes on Escape and restores focus. full: covers the whole page. sheet: for more content, from the bottom edge on phones. */
 export function Modal({ label, alert, full, sheet, onClose, children }: { label: string; alert?: boolean; full?: boolean; sheet?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const hidden = useContext(Hidden);
+  // One that comes up while the page is hidden waits: it would take the keyboard and the mouse away from the screen in front of the page.
+  useLayoutEffect(() => {
+    if (!hidden && !ref.current!.open) ref.current!.showModal();
+  }, [hidden]);
   // Not useEffect: it cleans up when the dialog has left the page, too late to restore focus.
   useLayoutEffect(() => {
     const dialog = ref.current!;
-    dialog.showModal();
     return () => dialog.close();
   }, []);
   return (
@@ -27,7 +32,7 @@ export function Modal({ label, alert, full, sheet, onClose, children }: { label:
       onClose={(event) => {
         // The browser closes it on a second Escape without asking. Open it again and let the parent decide.
         event.stopPropagation();
-        if (!ref.current || ref.current.open) return; // closed by the effect above
+        if (!ref.current || ref.current.open || hidden) return; // closed by the effect above, or not opened yet
         ref.current.showModal();
         onClose();
       }}

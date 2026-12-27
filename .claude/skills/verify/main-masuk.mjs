@@ -5,7 +5,10 @@
 // Yang diperiksa: keluar di satu jendela menutup kuis di jendela lain, juga layar akhirnya; muat ulang, tombol kembali, dan /host?lanjut tidak membukanya
 // lagi; pengajar berikutnya tidak ditawari dan ditolak; pengajar pertama bisa melanjutkan sesudah masuk lagi, juga bila pengajar berikutnya membuka ruang
 // sendiri; layar akhir yang sudah ditutup server dan jendela yang masuknya sudah kedaluwarsa juga tertutup;
-// preset tersembunyi begitu pengajarnya keluar, juga namanya di pemberitahuan "Urungkan", dan halaman yang tertinggal tidak menyentuh preset pengajar berikutnya; masuk yang ditolak dan keluar tanpa internet tidak mengganggu kuis; layar akhir kembali sesudah masuk lagi.
+// masuk yang ditolak dan keluar tanpa internet tidak mengganggu kuis; layar akhir kembali sesudah masuk lagi;
+// editor soal, tempel dari AI, pengaturan, laporan, halaman mulai, dan "Kuis saya" juga tersembunyi, dan kembali utuh hanya untuk pengajar yang sama;
+// preset hilang dari halaman begitu pengajarnya keluar, juga namanya di pemberitahuan "Urungkan"; dan bila browser tidak memberi tahu halamannya,
+// server sendiri yang menjaga preset pengajar lain.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -48,12 +51,14 @@ const laptop = await device({ viewport: { width: 1280, height: 800 } });
 const open = async (context, path) => {
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && problems.push(`${m.text()} (${m.location().url})`));
   page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => { const m = JSON.parse(payload); if (m.type === 'error') page.refused = m.error; if (m.type === 'state') page.states = (page.states ?? 0) + 1; }));
   await page.goto(base + path);
   return page;
 };
 const seen = (l) => l.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+const canSee = (l) => l.evaluateAll((all) => all.some((e) => e.checkVisibility({ visibilityProperty: true })));
+const visible = (l) => l.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false);
 const button = (p, name) => p.getByRole('button', { name, exact: true });
 const enter = (p) => button(p, 'Masuk dengan Google');
 const list = (p) => p.getByRole('heading', { name: 'Kuis saya' });
@@ -69,7 +74,7 @@ const refused = async (p, go, why, shows, m) => {
 };
 const shot = (p, name) => p.screenshot({ path: join(out, `${name}.png`) });
 
-const A = 'ani@example.com', B = 'budi@example.com';
+const A = 'ani@example.com', B = 'budi@example.com', GUEST = 'tamu@example.com';
 const openRoom = async (p) => {
   await p.goto(`${base}/host?kuis=0`);
   await button(p, 'Buka ruang tunggu').click();
@@ -166,9 +171,8 @@ const before = problems.length;
 await laptop.route('**/api/logout', async (route) => { await route.fetch(); await route.abort(); });
 await button(one, 'Keluar').click();
 ok((await seen(enter(two))) && (await game(two).count()) === 0, 'and closes after logging out, also when the answer to that is lost');
+ok((await seen(enter(one))) && (await list(one).count()) === 0, 'and the window where "Keluar" was pressed ends at the login page too');
 await laptop.unroute('**/api/logout');
-await one.goto(`${base}/host?daftar`);
-await enter(one).waitFor();
 for (let i = problems.length; i-- > before;) if (problems[i].includes('ERR_FAILED')) problems.splice(i, 1); // the lost answer itself
 
 // Masuk yang sudah kedaluwarsa: jendela yang terhubung berjalan terus, sampai ada yang masuk di laptop yang sama.
@@ -209,7 +213,9 @@ await expecting('ERR_INTERNET_DISCONNECTED', async () => {
   await button(one, 'Keluar').click();
   await one.getByRole('alert').waitFor();
   ok(await stays(two), 'logging out without internet leaves the game on the screen');
+  ok((await visible(button(one, 'Coba lagi'))) && !(await canSee(list(one))), 'but hides the quizzes where "Keluar" was pressed');
   await laptop.setOffline(false);
+  ok((await visible(list(one))) && (await canSee(one.getByRole('alert'))) && (await button(one, 'Keluar').getAttribute('aria-disabled')) === 'false', 'which come back with the internet, and say that it did not work');
   await two.waitForFunction(() => window.same !== true, null, { timeout: 15_000 }).catch(() => {});
   ok(await seen(button(two, 'Tutup ruang')), 'and the game is there when the internet is back');
 });
@@ -236,7 +242,68 @@ for (const [who, m] of [[B, 'the final screen comes back after logging in again'
   if (who === A) ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).count()) === 0 && two.states === 0 && two.refused === 'not_yours', `${m} (${two.refused})`);
 }
 await logOut(two);
+email = B;
+await enter(two).click();
+ok(await seen(final(two)), 'and its own teacher still gets it back after that');
+
+// Sama, tetapi masuk lagi di jendela lain: halaman masuk di jendela ini berganti sendiri menjadi layar akhirnya.
+const expireBoth = async () => { await expireAtEnd(); await one.goto(`${base}/host?daftar`); await enter(one).waitFor(); };
+await openRoom(two);
+await playToEnd(two, await device(mobile));
+await expireBoth();
+await logIn(one, B);
+ok(await seen(final(two)), 'the final screen also comes back after logging in again in another window');
+await expireBoth();
+await two.goto(`${base}/host?daftar`);
+await enter(two).waitFor();
+await logIn(one, B);
+ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).count()) === 0, 'but not over the list that the teacher opened');
+// Sesudah ruang baru dibuka di jendela ini, layar akhir yang lama tidak lagi menggantikan daftarnya.
+await openRoom(two);
+await logOut(two);
+email = B;
+await enter(two).click();
+ok((await seen(resume(two))) && (await two.waitForTimeout(500), await final(two).count()) === 0, 'nor over the list that offers a newer game');
+await openRoom(two);
+await playToEnd(two, await device(mobile));
+await expireBoth();
+two.refused = null; two.states = 0;
+await two.evaluate(() => new MutationObserver(() => document.querySelector('[data-game]') && sessionStorage.setItem('flash', 'yes')).observe(document.body, { childList: true, subtree: true }));
+await logIn(one, A);
+await two.waitForFunction(() => performance.getEntriesByType('navigation')[0].type === 'reload');
+ok((await seen(button(two, 'Buka ruang tunggu'))) && (await two.evaluate(() => sessionStorage.getItem('flash') === null)) && (await two.waitForTimeout(500), await game(two).count()) === 0 && two.states === 0 && two.refused === 'not_yours', `nor for another teacher (${two.refused})`);
+await same(two);
+await logOut(one);
+ok(await two.evaluate(() => window.same === true), 'whose window does not keep loading again');
+await logIn(one, B);
+ok(await seen(final(two)), 'and its own teacher gets it back when they log in there next');
+await two.goto(`${base}/host?daftar`);
+ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).count()) === 0, 'and a list opened after that stays a list');
+await logOut(two);
 await logIn(two, B);
+ok((await two.waitForTimeout(500), await game(two).count()) === 0, 'also after logging in again');
+
+// Jendela yang tertidur baru membaca penolakannya sesudah pengajarnya masuk lagi di jendela lain.
+await two.addInitScript(() => window.addEventListener('storage', (e) => window.sleeping && e.stopImmediatePropagation()));
+await openRoom(two);
+await playToEnd(two, await device(mobile));
+await laptop.clearCookies();
+await two.evaluate(() => {
+  const late = [], hold = (f) => (e) => (window.sleeping ? late.push(() => f(e)) : f(e));
+  window.sleeping = true;
+  window.WebSocket = class extends WebSocket {
+    set onmessage(f) { super.onmessage = hold(f); }
+    set onclose(f) { super.onclose = hold(f); }
+  };
+  window.late = late;
+  sockets.at(-1).close();
+});
+await two.waitForFunction(() => window.late.length > 0);
+await one.goto(`${base}/host?daftar`);
+await logIn(one, B);
+await two.evaluate(() => { window.sleeping = false; for (const go of window.late) go(); });
+ok(await seen(final(two)) && (await two.waitForTimeout(500), await two.evaluate(() => performance.getEntriesByType('navigation')[0].type === 'reload' && window.late === undefined)), 'a window that slept through the login gets its final screen back too');
+await two.goto(`${base}/host?daftar`); // alamat yang sama akan dianggap muat ulang
 
 // Pengajar yang sama masuk lagi: kuisnya menyambung sendiri.
 await openRoom(two);
@@ -259,6 +326,178 @@ await logIn(next, B);
 ok((await next.evaluate(() => AbortSignal.any === undefined)) && (await seen(button(left, 'Buka ruang tunggu'))) && (await game(left).count()) === 0, 'an older browser also closes the game when the next teacher logs in');
 await older.close();
 
+// Jendela tanpa kuis yang berjalan (K-091): soal, pengaturan, dan daftar kuis juga tersembunyi sesudah "Keluar" di jendela lain, tanpa kehilangan tulisan.
+const awayTitle = (p) => p.getByText('Masuk lagi untuk membuka halaman ini', { exact: true });
+const goOn = (p) => button(p, 'Sudah masuk, lanjutkan');
+const aReport = {
+  id: 7, title: 'Laporan rahasia', opened_at: '2026-12-27T03:00:00Z', changed: [], id_label: 'NIM', grade_round: 'last', warmup: false, total: 1, letters: true, incomplete: false,
+  questions: [{ number: 1, text: 'Soal rahasia?', options: ['Ya', 'Tidak'], correct: 0, multiplier: 1, secret: false, rounds: [{ counts: [1, 0], answered: 1, percent: 100 }] }],
+  players: [{ name: 'Peserta rahasia', student_id: 'NIM-RAHASIA-007', correct: 1, blank: 0, points: 1000, marks: ['+'] }],
+};
+const send = (p, method, path, body) => p.evaluate(async ([method, path, body]) => (await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })).json(), [method, path, body]);
+for (const [name, options] of [['laptop', { viewport: { width: 1280, height: 800 } }], ['hp', mobile]]) {
+  const shared = await device(options);
+  // Jendela yang tertidur tidak menerima kabar dari jendela lain. Dipasang sebelum halamannya, supaya mendahului halamannya.
+  await shared.addInitScript(() => window.addEventListener('storage', (e) => window.sleeping && e.stopImmediatePropagation()));
+  const door = await open(shared, '/host');
+  await logIn(door, A);
+  const { id } = await send(door, 'POST', '/api/quizzes', { title: 'Kuis rahasia' });
+  const { revision } = await send(door, 'GET', `/api/quizzes/${id}/questions`);
+  await send(door, 'PUT', `/api/quizzes/${id}/questions`, { revision, questions: [{ type: 'multiple_choice', text: 'Soal rahasia?', options: ['Benar sekali', 'Salah sekali'], correct: 1 }] });
+  const stored = async () => (await send(door, 'GET', `/api/quizzes/${id}/questions`)).questions?.[0].text;
+
+  const text = (p) => p.locator('#q-text');
+  const editor = await open(shared, `/host?edit=${id}`);
+  if (name === 'hp') await editor.locator('[id^=row-]').first().click();
+  await text(editor).waitFor();
+  const paste = await open(shared, `/host?edit=${id}`);
+  await button(paste, 'Tempel dari AI').first().click();
+  await paste.locator('#paste-answer').fill('jawaban AI rahasia');
+  const settings = await open(shared, `/host?atur=${id}`);
+  await settings.locator('#more').click();
+  await settings.locator('#search').fill('waktu');
+  const start = await open(shared, `/host?kuis=${id}`);
+  await button(start, 'Buka ruang tunggu').waitFor();
+  const quizzes = await open(shared, '/host?daftar');
+  await quizzes.getByText('Kuis rahasia').first().waitFor();
+  await button(quizzes, 'Buat kuis').click();
+  await quizzes.locator('#quiz-title').fill('Judul yang belum disimpan');
+  // Laporan butuh database, yang tidak ada di server uji ini, jadi jawabannya dibuat di sini: hanya pemilik kuisnya yang mendapatkannya.
+  await shared.route('**/api/reports/7', (route) => (email === A ? route.fulfill({ json: aReport }) : route.fulfill({ status: 404, json: { error: 'report_not_found' } })));
+  const report = await open(shared, '/host?laporan=7');
+  await report.getByText('Per peserta', { exact: true }).click();
+  await report.getByText('Peserta rahasia').waitFor();
+  const asleep = await open(shared, `/host?atur=${id}`);
+  await asleep.locator('#title').waitFor();
+  await asleep.evaluate(() => { window.sleeping = true; });
+  const windows = { editor: [editor, text(editor)], paste: [paste, paste.locator('#paste-answer')], settings: [settings, settings.locator('#search')], start: [start, button(start, 'Buka ruang tunggu')], 'Kuis saya': [quizzes, quizzes.locator('#quiz-title')], report: [report, report.getByText('Peserta rahasia')] };
+  for (const [p] of Object.values(windows)) await p.evaluate(() => { window.same = true; });
+
+  await expecting('401 (Unauthorized)', async () => {
+    // Tersimpan tidak bisa lagi: tulisan ini hanya ada di layar.
+    await editor.route(`**/api/quizzes/${id}/questions`, (route) => (route.request().method() === 'PUT' ? route.abort() : route.continue()));
+    await expecting('ERR_FAILED', async () => {
+      await text(editor).fill('Soal rahasia yang belum tersimpan?');
+      await editor.waitForTimeout(3000);
+    });
+    await editor.unroute(`**/api/quizzes/${id}/questions`);
+    await logOut(door);
+    for (const [where, [p, secret]] of Object.entries(windows)) {
+      ok((await visible(awayTitle(p))) && !(await canSee(secret)) && !(await canSee(p.getByText(/rahasia/i))), `${name}: logging out in another window hides ${where}`);
+    }
+    await shot(editor, `${name}-editor-sesudah-keluar`);
+    ok((await editor.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) && (await canSee(goOn(editor))), `${name}: and the page in front of it fits`);
+    await goOn(editor).click();
+    ok((await visible(awayTitle(editor))) && !(await canSee(text(editor))), `${name}: "Sudah masuk, lanjutkan" does not open it without a login`);
+    ok(await canSee(asleep.locator('#title')), `${name}: a sleeping window has not heard of it`);
+    await asleep.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    ok((await visible(awayTitle(asleep))) && !(await canSee(asleep.locator('#title'))), `${name}: but hides as soon as it is looked at`);
+    await asleep.close();
+    await logIn(door, A); // the editor may still try to save until then
+  });
+  for (const [where, [p, secret]] of Object.entries(windows)) {
+    ok((await visible(secret)) && (await p.evaluate(() => window.same === true)), `${name}: ${where} comes back by itself for the same teacher`);
+  }
+  ok((await text(editor).inputValue()) === 'Soal rahasia yang belum tersimpan?', `${name}: with the unsaved text`);
+  ok((await paste.locator('#paste-answer').inputValue()) === 'jawaban AI rahasia', `${name}: with what was pasted`);
+  ok((await settings.locator('#search').inputValue()) === 'waktu', `${name}: with what was searched for`);
+  ok((await quizzes.locator('#quiz-title').inputValue()) === 'Judul yang belum disimpan', `${name}: with the open dialog`);
+  for (const [where, p, field] of [['editor', editor, 'q-text'], ['paste', paste, 'paste-answer'], ['Kuis saya', quizzes, 'quiz-title']]) {
+    ok(await p.waitForFunction((f) => document.activeElement?.id === f, field, { timeout: 3000 }).then(() => true, () => false), `${name}: and the cursor is back in the field (${where})`);
+  }
+  await editor.locator('#status').getByText('Tersimpan').waitFor({ timeout: 20_000 }).catch(() => {});
+  ok((await stored()) === 'Soal rahasia yang belum tersimpan?', `${name}: and the text is saved after all`);
+  await shot(editor, `${name}-editor-kembali`);
+
+  // Masuk yang ditolak tidak menyembunyikan apa pun.
+  await expecting('400 (Bad Request)', async () => {
+    let asked = 0;
+    const count = (r) => r.url().endsWith('/api/me') && asked++;
+    settings.on('request', count);
+    await door.goto(`${base}/masuk#id_token=palsu&state=palsu`);
+    await door.getByRole('alert').waitFor();
+    await settings.waitForTimeout(500);
+    ok(asked === 0 && (await canSee(settings.locator('#search'))), `${name}: a refused login leaves the other windows alone`);
+    settings.off('request', count);
+  });
+
+  // Tanpa internet: tetap tersembunyi, dan kembali sendiri. "Keluar" ini tidak sampai ke server.
+  await door.goto(`${base}/host?daftar`);
+  await button(door, 'Keluar').waitFor();
+  await expecting('ERR_INTERNET_DISCONNECTED', async () => {
+    await shared.setOffline(true);
+    await button(door, 'Keluar').click();
+    ok((await visible(button(editor, 'Coba lagi'))) && !(await canSee(text(editor))), `${name}: without internet it stays hidden and offers to try again`);
+    await shot(editor, `${name}-editor-tanpa-internet`);
+    await shared.setOffline(false);
+  });
+  ok(await visible(text(editor)), `${name}: and comes back with the internet`);
+
+  // Dialog yang baru muncul selagi halaman tersembunyi tidak boleh menghalangi layar di depannya.
+  await expecting('401 (Unauthorized)', async () => {
+    let answer;
+    const held = new Promise((r) => { answer = r; });
+    let arrived;
+    const sent = new Promise((r) => { arrived = r; });
+    await editor.route(`**/api/quizzes/${id}/questions`, async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      arrived();
+      await held;
+      await route.continue();
+    });
+    await text(editor).fill('Soal rahasia yang ketiga?');
+    if (name === 'hp') { await button(editor, 'Semua soal').click(); }
+    await editor.getByRole('link', { name: 'Kuis saya' }).first().click();
+    await sent;
+    await logOut(door);
+    await visible(awayTitle(editor));
+    const refusedSave = editor.waitForResponse((r) => r.request().method() === 'PUT');
+    answer();
+    await refusedSave;
+    await editor.locator('[role=alertdialog]').waitFor({ state: 'attached' });
+    ok(!(await canSee(editor.locator('[role=alertdialog]'))) && (await goOn(editor).click({ timeout: 3000 }).then(() => true, () => false)), `${name}: a dialog that comes up behind it does not get in the way`);
+    await visible(awayTitle(editor));
+    await editor.unroute(`**/api/quizzes/${id}/questions`);
+  });
+
+  // Pengajar berikutnya: tidak ada yang tersisa, juga tidak di dalam halaman yang tersembunyi, dan tulisannya tidak tersimpan ke akunnya.
+  // 403: halaman pengaturan yang tersembunyi menanyakan presetnya, dan server menolak akun lain.
+  await expecting('403 (Forbidden)', () => expecting('404 (Not Found)', async () => {
+    await logIn(door, B);
+    for (const [where, [p]] of Object.entries(windows)) {
+      await awayTitle(p).waitFor({ state: 'detached' });
+      await p.waitForTimeout(300);
+      const rest = await p.evaluate(() => document.body.innerText + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join() + document.body.innerHTML);
+      ok(!/rahasia|belum disimpan/i.test(rest), `${name}: the next teacher finds nothing in ${where}`);
+    }
+    const { quizzes: own } = await send(door, 'GET', '/api/quizzes');
+    ok(own.every((q) => !/rahasia/i.test(q.title)) && (await stored()) === undefined, `${name}: nor in their own quizzes`);
+    await shot(editor, `${name}-editor-pengajar-berikutnya`);
+  }));
+  await logOut(door);
+  await logIn(door, A);
+  ok((await stored()) === 'Soal rahasia yang belum tersimpan?', `${name}: and the quiz of the first teacher is as it was last saved`);
+  await shared.close();
+}
+
+// Akun yang belum boleh membuka kuis: "Keluar" yang gagal juga mengatakan sebabnya.
+const guest = await device({ viewport: { width: 1280, height: 800 } });
+// Server uji ini mengizinkan semua akun, jadi jawabannya diubah di sini.
+await guest.route('**/api/me', async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...(await response.json()), may_host: false } }); });
+const visitor = await open(guest, '/host');
+email = GUEST;
+await enter(visitor).click();
+await visible(button(visitor, 'Keluar'));
+await expecting('ERR_FAILED', async () => {
+  await guest.route('**/api/logout', (route) => route.abort());
+  const asked = visitor.waitForResponse((r) => r.url().endsWith('/api/me'));
+  await button(visitor, 'Keluar').click();
+  await asked;
+  await visitor.waitForTimeout(300);
+  ok((await canSee(button(visitor, 'Keluar'))) && (await canSee(visitor.getByRole('alert'))), 'an account that may not host is told that "Keluar" did not work');
+});
+await guest.close();
+
 // Preset: halaman pengaturan yang ditinggal terbuka tidak menampilkan preset siapa pun sesudah keluar, dan tidak menyimpan ke akun pengajar berikutnya.
 {
   const shared = await device({ viewport: { width: 1280, height: 860 } }), mine = await open(shared, '/host'), other = await open(shared, '/host');
@@ -268,37 +507,61 @@ await older.close();
   const line = (p) => p.locator('[data-preset] > p').innerText(), sheet = (p) => p.locator('dialog');
   const shows = (p, text) => seen(p.locator('[data-preset] > p', { hasText: text }));
   await logIn(mine, A);
-  const quizzes = [await quizOf('Milik Ani'), await quizOf('Milik Ani 2')];
+  const quizzes = []; // sebelum ada preset untuk kuis baru, jadi semuanya masih bawaan
+  for (let i = 1; i <= 4; i++) quizzes.push(await quizOf(`Milik Ani ${i}`));
   await send('POST', '/api/presets', { name: 'Rahasia Ani', values: { time_limit: 40 }, for_new: true });
   const notice = (p) => p.locator('[data-undo] [role=status]').innerText(), copied = await open(shared, '/host?daftar');
-  for (const [i, p] of [mine, copied].entries()) {
-    await p.goto(`${base}/host?atur=${quizzes[i]}`);
+  const applied = async (p, quiz) => {
+    await p.goto(`${base}/host?atur=${quiz}`);
     await button(p, 'Pilih preset').click();
     await button(p, 'Pakai preset Rahasia Ani').click();
     await p.locator('#status', { hasText: 'Tersimpan' }).waitFor();
-  }
+  };
+  await applied(mine, quizzes[0]);
+  await applied(copied, quizzes[1]);
   ok((await notice(mine)) === 'Preset “Rahasia Ani” dipakai.', 'applying a preset says its name');
   await button(mine, 'Pilih preset').click();
   await mine.locator('#preset-name').fill('Ketikan Ani');
   ok((await line(mine)) === 'Preset: Rahasia Ani', 'a teacher sees the own preset');
 
-  await other.goto(`${base}/host?daftar`);
   const before = problems.length;
-  await button(other, 'Keluar').click();
-  await enter(other).waitFor();
-  ok((await shows(mine, 'kamu sudah keluar')) && (await sheet(mine).count()) === 0 && !(await mine.content()).includes('Rahasia Ani'), 'logging out in another window hides the presets');
-  ok((await notice(mine)) === 'Preset dipakai.', 'also in the notice with "Urungkan"');
-  const way = (p, name) => p.locator('[data-preset]').getByRole('link', { name, exact: true });
-  ok((await way(mine, 'Masuk di tab baru').getAttribute('href')) === `/host?atur=${quizzes[0]}`, 'the way to log in leads back to this quiz');
+  await logOut(other);
+  // Seluruh halaman tersembunyi (K-091), dan presetnya juga tidak lagi ada di dalamnya.
+  const inside = (p, text) => p.locator('[data-preset] > p', { hasText: text }).waitFor({ state: 'attached', timeout: 10_000 }).then(() => true, () => false);
+  ok((await visible(awayTitle(mine))) && !(await canSee(mine.locator('[data-preset]'))), 'logging out in another window hides the presets with the page');
+  ok((await inside(mine, 'kamu sudah keluar')) && (await mine.locator('#preset-name').count()) === 0 && !(await mine.content()).includes('Rahasia Ani'), 'and nothing of them stays inside the hidden page');
+  ok((await mine.locator('[data-undo] [role=status]').textContent()) === 'Preset dipakai.', 'also in the notice with "Urungkan"');
+  ok((await mine.locator('[data-preset] a').getAttribute('href')) === `/host?atur=${quizzes[0]}`, 'the way to log in leads back to this quiz');
   await shot(mine, 'preset-sesudah-keluar');
   await logIn(other, A);
-  ok((await seen(sheet(mine))) && (await mine.locator('#preset-name').inputValue()) === 'Ketikan Ani' && (await line(mine)) === 'Preset: Rahasia Ani', 'they come back for the same teacher, with what was typed');
+  ok((await seen(mine.locator('#preset-name'))) && (await mine.locator('#preset-name').inputValue()) === 'Ketikan Ani' && (await line(mine)) === 'Preset: Rahasia Ani', 'they come back for the same teacher, with what was typed');
   ok((await notice(mine)) === 'Preset “Rahasia Ani” dipakai.', 'and so does the name in the notice');
+  ok(await mine.evaluate(() => document.querySelector('dialog[open]').contains(document.activeElement)), 'and the keyboard is in the dialog again');
 
-  await other.goto(`${base}/host?daftar`);
-  await button(other, 'Keluar').click();
+  await logOut(other);
   await logIn(other, B);
-  ok((await shows(mine, 'akun lain sedang masuk')) && !(await mine.content()).includes('Rahasia Ani'), 'the next teacher does not see them');
+  for (const p of [mine, copied]) {
+    ok((await visible(p.getByText('Kuis ini tidak ada. Mungkin sudah dihapus.'))) && (await p.locator('[data-preset], [data-undo], dialog').count()) === 0 && !/Rahasia Ani|Ketikan Ani/.test(await p.content()), 'the next teacher finds nothing of them');
+  }
+
+  // Browser yang tidak memberi tahu jendela lain: halamannya tetap terbuka, dan server sendiri yang menjaga presetnya.
+  const silently = async (who) => {
+    await shared.clearCookies();
+    const token = await shared.request.post(`${base}/api/login/start`).then((r) => r.json()).then(({ url }) => new URL(url).searchParams);
+    const id_token = await fetch(`${base}/test/google?${new URLSearchParams({ email: who, nonce: token.get('nonce') })}`).then((r) => r.text());
+    ok((await shared.request.post(`${base}/api/login`, { data: { id_token, state: token.get('state') } })).ok(), 'somebody else logs in without a sign to the other windows');
+  };
+  const way = (p, name) => p.locator('[data-preset]').getByRole('link', { name, exact: true });
+  await logOut(other);
+  await logIn(other, A);
+  await applied(mine, quizzes[2]);
+  await applied(copied, quizzes[3]);
+  await silently(B);
+  for (const p of [mine, copied]) {
+    await button(p, 'Pilih preset').click();
+    ok((await shows(p, 'akun lain sedang masuk')) && (await sheet(p).count()) === 0 && !(await p.content()).includes('Rahasia Ani'), 'the server does not show them to the next teacher either');
+  }
+  ok((await notice(mine)) === 'Preset dipakai.', 'nor does the notice name one');
   await mine.setViewportSize({ width: 360, height: 780 });
   await shot(mine, 'preset-akun-lain-hp');
   ok(await mine.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'and the page fits a phone');
@@ -324,14 +587,11 @@ await older.close();
   const fresh = await send('GET', `/api/quizzes/${await quizOf('Milik Budi')}/settings`);
   ok(Object.keys(fresh.values).length === 0, 'and a new quiz of theirs does not start with the preset of the teacher before');
 
-  // Browser yang tidak memberi tahu jendela lain: server sendiri yang menolak.
+  // Juga untuk simpan yang sudah diketik.
   await other.goto(`${base}/host?atur=${await quizOf('Milik Budi 2')}`);
   await button(other, 'Pilih preset').click();
   await other.locator('#preset-name').fill('Titipan Budi');
-  await shared.clearCookies();
-  const token = await shared.request.post(`${base}/api/login/start`).then((r) => r.json()).then(({ url }) => new URL(url).searchParams);
-  const id_token = await fetch(`${base}/test/google?${new URLSearchParams({ email: A, nonce: token.get('nonce') })}`).then((r) => r.text());
-  ok((await shared.request.post(`${base}/api/login`, { data: { id_token, state: token.get('state') } })).ok(), 'somebody else logs in without a sign to the other windows');
+  await silently(A);
   await button(other, 'Simpan preset').click();
   ok((await shows(other, 'akun lain sedang masuk')) && (await sheet(other).count()) === 0, 'a save from the page of another teacher is refused');
   ok(JSON.stringify(await own()) === '["Rahasia Ani"]', 'and nothing was added to the presets of the one who is logged in');

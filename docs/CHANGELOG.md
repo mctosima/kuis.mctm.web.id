@@ -80,6 +80,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   says what to do, and unsaved text is kept until the same teacher is back (K-075).
 - After logging out, a running game or its final screen closes in every window of that browser, and the next teacher on the same laptop cannot continue
   it. The teacher who opened it can, after logging in again. A failed login, or "Keluar" without internet, does not disturb the game (K-085).
+- After logging out in one window, the other open windows no longer show quizzes, questions, answers, or settings. The same teacher finds everything as it was after logging in again,
+  also unsaved text, and another teacher finds nothing of it (K-091).
 - When one of two running games is over, the start page offers the other one, also when its window was closed (part of K-082).
 - A teacher who sends many large quizzes at once no longer makes all other teachers wait (K-084).
 - A quiz file with a text that is too long is refused by the server too, not only by the start page (K-075).
