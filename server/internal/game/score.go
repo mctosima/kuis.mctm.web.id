@@ -88,6 +88,27 @@ func (it *item) lastAnswer(p *player) *answer {
 	return it.rounds[len(it.rounds)-1].answers[p]
 }
 
+// graded reports whether a question counts as correct for a player in the report. It never changes points. Whoever did
+// not answer in the round that counts is not correct.
+func (it *item) graded(p *player, gradeRound string) bool {
+	switch gradeRound {
+	case "first":
+		return len(it.rounds) > 0 && it.correct(it.rounds[0].answers[p])
+	case "best":
+		return slices.ContainsFunc(it.rounds, func(r *round) bool { return it.correct(r.answers[p]) })
+	}
+	return it.correct(it.lastAnswer(p))
+}
+
+// distribution counts the answers of a round, by display position on the projector.
+func (it *item) distribution(r *round) []int {
+	counts := make([]int, len(it.order))
+	for _, a := range r.answers {
+		counts[slices.Index(it.order, a.option)]++
+	}
+	return counts
+}
+
 // percentCorrect covers only players who answered in the round.
 func (it *item) percentCorrect(r *round) (percent float64, answered int) {
 	right := 0

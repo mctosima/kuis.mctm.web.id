@@ -35,7 +35,8 @@ type server struct {
 	publicURL string
 	port      string
 	quizzes   library.Library
-	login     *login.Login // nil when Google login is off
+	reports   library.Reports // nil without a database
+	login     *login.Login    // nil when Google login is off
 	memory    quizMemory
 	windows   windows
 	limits    *limits // nil means the default ones, without Cloudflare
@@ -71,6 +72,9 @@ func main() {
 		log.Fatalf("login: %v", err)
 	}
 	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port, quizzes: quizzes, login: accounts, limits: newLimits(defaultRates, *cloudflare)}
+	if db != nil {
+		s.reports = db
+	}
 	if _, err := s.sample(); err != nil {
 		log.Fatalf("%s: %v", *quiz, err)
 	}
@@ -163,6 +167,8 @@ func (s *server) routes(web string) http.Handler {
 	api.HandleFunc("PUT /api/presets/{id}", s.hostOnly(s.bounded(maxSettingsBody, 0, sameHost(s.replacePreset))))
 	api.HandleFunc("PATCH /api/presets/{id}", s.hostOnly(s.bounded(maxQuizBody, maxSettingsBody, sameHost(s.editPreset))))
 	api.HandleFunc("DELETE /api/presets/{id}", s.hostOnly(sameHost(s.deletePreset)))
+	api.HandleFunc("GET /api/reports", s.hostOnly(s.listReports))
+	api.HandleFunc("GET /api/reports/{id}", s.hostOnly(s.bounded(0, maxReport, s.report)))
 	api.HandleFunc("POST /api/games", s.hostOnly(s.bounded(maxQuizBody, 0, s.createGame)))
 	api.HandleFunc("POST /api/games/check", s.hostOnly(s.checkGame))
 	if s.login != nil {

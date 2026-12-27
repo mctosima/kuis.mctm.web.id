@@ -26,7 +26,7 @@ IDs are never reused.
 |---|---|---|---|---|---|
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready. Do K-091 first |
-| K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset: [how it works](09-configuration.md#presets) | P1 | M | In review |
+| K-033 | Report per question and per player, with CSV export | A teacher opens the report of any finished game, with the ID numbers, and downloads it: [how it works](04-reports.md#the-report). Moved forward from phase 4 | P1 | M | In review |
 | K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Ready. Split it before work starts |
 | K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default. The preset Santai uses generated nicknames | P2 | L | Ready |
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Ready |
@@ -42,7 +42,6 @@ IDs are never reused.
 | K-031 | Hide a bluff and use backup distractors | 3 | P1 | M |
 | K-027 | Power-ups, off by default: [design](01-gameplay.md#power-ups) | 3 | P3 | L |
 | K-032 | Misconception map | 4 | P1 | M |
-| K-033 | Report per question and per player, with CSV export. It must show the [ID number](04-reports.md#id-number) of each player; then the help text of `join.student_id` and the data page `/privasi` change too | 4 | P1 | M |
 | K-034 | Follow-up quiz from difficult questions | 4 | P2 | M |
 | K-035 | Player profile, history, and account deletion | 4 | P2 | M |
 | K-036 | Automatic deletion of old guest data, and the data page `/privasi` says so | 4 | P1 | S |

@@ -31,7 +31,8 @@ Bila Martin meminta tidak diverifikasi sekarang, lewati dan tulis "belum diverif
 - Rumus dan kode: `main-rumus.mjs`, dengan cara yang sama (sekitar 1,5 menit).
 - Tempel dari AI: `main-tempel.mjs`, dengan cara yang sama (kurang dari 1 menit).
 - Masuk sebagai peserta, dengan dan tanpa nomor ID: `main-nomor.mjs`, dengan cara yang sama (kurang dari 1 menit).
-- GitHub menjalankan `main-kuis.mjs`, `main-editor.mjs`, `main-pengaturan.mjs`, `main-rumus.mjs`, `main-tempel.mjs`, `main-masuk.mjs`, `main-nomor.mjs`, dan `cek-layar.mjs` untuk setiap PR (tes bernama `game`) dan menyimpan tangkapan layarnya 7 hari di
+- Laporan dan berkas CSV: `main-laporan.mjs` (kurang dari 1 menit). Servernya harus menyala dengan database (`KUIS_DB_URL`), dengan semua migrasi di `supabase/`.
+- GitHub menjalankan `main-kuis.mjs`, `main-editor.mjs`, `main-pengaturan.mjs`, `main-rumus.mjs`, `main-tempel.mjs`, `main-masuk.mjs`, `main-nomor.mjs`, dan `cek-layar.mjs` untuk setiap PR (tes bernama `game`), serta `main-laporan.mjs` (tes bernama `database`), dan menyimpan tangkapan layarnya 7 hari di
   halaman tes. Bila Chrome tidak ada di cloud, andalkan tes itu dan katakan terus terang. Alur baru yang penting ditambahkan ke `main-kuis.mjs`.
 - Fitur yang bisa dimatikan dicoba dalam keadaan hidup **dan** mati.
 - Tes: `go test -race ./...` di `server/` dan `npm test` di `web/`. Jangan menjalankan uji beban.

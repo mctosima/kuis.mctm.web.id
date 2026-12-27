@@ -57,7 +57,7 @@ func (s *server) quiz(ctx context.Context, host, id int64) (game.Quiz, error) {
 // broken is a mistake in the quiz itself, which the host can read and fix.
 type broken struct{ error }
 
-// refuse answers a request about a quiz or a preset that did not work.
+// refuse answers a request about a quiz, a preset, or a report that did not work.
 func refuse(w http.ResponseWriter, what string, err error) {
 	var wrong broken
 	var refused library.Refused
@@ -74,6 +74,8 @@ func refuse(w http.ResponseWriter, what string, err error) {
 		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "question_limit"})
 	case errors.Is(err, library.ErrNoPreset):
 		reply(w, http.StatusNotFound, map[string]string{"error": "preset_not_found"})
+	case errors.Is(err, library.ErrNoReport):
+		reply(w, http.StatusNotFound, map[string]string{"error": "report_not_found"})
 	case errors.Is(err, library.ErrPresetsFull):
 		reply(w, http.StatusConflict, map[string]string{"error": "preset_limit"})
 	case errors.Is(err, library.ErrPresetName):

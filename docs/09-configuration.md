@@ -166,6 +166,8 @@ With `join.student_id` off, its label and hint do nothing. What happens to the n
 | `report.sure_level` | which confidence levels count as "sure" | highest level |
 | `report.grade_round` | first, last, best round for the number correct | last |
 
+Only `report.grade_round` is built. It does nothing without a revote, and never changes points: [what counts](04-reports.md#the-report).
+
 ## Presets
 
 A preset only fills in settings; everything stays editable. The built-in ones are in `defaults.json` under `presets` (`key`, `label`, `help`, and `values`, only what differs

@@ -50,6 +50,7 @@ type SavedGame struct {
 	Settings      settings.Values // resolved when the game was opened
 	Items         []ItemRecord
 	Progress      ProgressRecord
+	OpenedAt      time.Time
 	FinishedAt    time.Time     // zero while the game runs
 	Idle          time.Duration // since the last button, player, or answer that was stored
 	Players       []PlayerRecord
@@ -60,7 +61,7 @@ type PlayerRecord struct {
 	ID        string
 	TokenHash []byte
 	Name      string
-	StudentID string // only on its way to the database: LoadGames leaves it out, because no game needs it
+	StudentID string // only on its way to the database and to the report: LoadGames leaves it out, because no game needs it
 }
 
 type AnswerRecord struct {

@@ -430,19 +430,19 @@ func queueQuizFile(batch *pgx.Batch, q game.Quiz) error {
 func (s *Store) LoadGames(ctx context.Context, finishedAfter time.Time) (list []game.SavedGame, err error) {
 	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err = pgx.BeginTxFunc(ctx, s.pool, snapshot, func(tx pgx.Tx) error {
-		list, err = loadGames(ctx, tx, finishedAfter)
+		list, err = loadGames(ctx, tx, `finished_at is null or finished_at > $1`, finishedAfter)
 		return err
 	})
 	return list, err
 }
 
-func loadGames(ctx context.Context, tx pgx.Tx, finishedAfter time.Time) ([]game.SavedGame, error) {
+func loadGames(ctx context.Context, tx pgx.Tx, which string, args ...any) ([]game.SavedGame, error) {
 	rows, err := tx.Query(ctx, `
-		select id, title, code, coalesce(host_id, 0), host_token_hash, settings, items, phase, item, locked, progress, finished_at,
+		select id, title, code, coalesce(host_id, 0), host_token_hash, settings, items, phase, item, locked, progress, created_at, finished_at,
 			extract(epoch from now() - greatest(updated_at, -- by the database's clock alone
 				(select max(joined_at) from kuis.players where game_id = games.id),
 				(select max(saved_at) from kuis.answers where game_id = games.id)))::float8
-		from kuis.games where finished_at is null or finished_at > $1 order by id`, finishedAfter)
+		from kuis.games where `+which+` order by id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +454,7 @@ func loadGames(ctx context.Context, tx pgx.Tx, finishedAfter time.Time) ([]game.
 		var finishedAt *time.Time
 		var idle float64
 		if err := rows.Scan(&g.ID, &g.Title, &g.Code, &g.Host, &g.HostTokenHash, &values, &items,
-			&g.Progress.Phase, &g.Progress.Item, &g.Progress.Locked, &progress, &finishedAt, &idle); err != nil {
+			&g.Progress.Phase, &g.Progress.Item, &g.Progress.Locked, &progress, &g.OpenedAt, &finishedAt, &idle); err != nil {
 			rows.Close()
 			return nil, err
 		}

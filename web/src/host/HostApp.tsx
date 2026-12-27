@@ -17,6 +17,7 @@ import { useShownAgain } from './useShownAgain';
 
 const Editor = lazy(() => import('./editor/Editor'));
 const Settings = lazy(() => import('./settings/Settings'));
+const Reports = lazy(() => import('./report/Reports'));
 
 const KEY = 'kuis:host';
 /** The server's answers when this window may not have its game: nobody is logged in, or somebody else. */
@@ -27,6 +28,9 @@ const quiz = new URLSearchParams(location.search).get('kuis');
 const edit = location.pathname === '/host' ? new URLSearchParams(location.search).get('edit') : null;
 /** The quiz whose settings are changed, /host?atur=12. */
 const adjust = location.pathname === '/host' ? new URLSearchParams(location.search).get('atur') : null;
+
+/** The finished game in the address, /host?laporan=12, or an empty text for the list, /host?laporan. */
+const report = location.pathname === '/host' ? new URLSearchParams(location.search).get('laporan') : null;
 
 /** The room is kept with the page in the window's history, so a reload and the back button find it again. */
 const ofWindow = {
@@ -91,8 +95,9 @@ async function reachable(signal: AbortSignal) {
 // The teacher chose to go on with the game that was offered, which is the first one.
 if (location.pathname + location.search === resumeAddress) take(rooms()[0] ?? null, '/host');
 
-/** The editor and the settings come first, so opening them never takes over a game that is running in another window. */
+/** These come first, so opening them never takes over a game that is running in another window. */
 export default function HostApp() {
+  if (report !== null) return <Login>{report === '' ? <Reports /> : <Reports game={report} />}</Login>;
   if (edit === null && adjust === null) return <Host />;
   return (
     <Login plain>
