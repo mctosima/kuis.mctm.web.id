@@ -1,6 +1,6 @@
 ---
 name: kirim
-description: Mengantar perubahan Khuizzz dari commit sampai benar-benar tayang, lalu menutup sesi tanpa sisa. Pakai saat Martin berkata "commit", "push", "PR", "merge", "deploy", "rilis", "tayangkan", "kirim", "ship", atau bertanya "sudah di-commit, merge, dan deploy?", "ada yang belum beres?", "saya mau tutup sesi".
+description: Mengantar perubahan Khuizzz dari commit sampai benar-benar tayang, lalu menutup sesi tanpa sisa. Pakai saat Martin berkata "commit", "push", "PR", "merge", "deploy", "rilis", "tayangkan", "kirim", atau bertanya "sudah di-commit, merge, dan deploy?", "ada yang belum beres?", "saya mau tutup sesi". Aturannya juga berlaku untuk PR yang dibuat lewat /ship.
 ---
 
 # Kirim: Khuizzz
@@ -11,16 +11,15 @@ description: Mengantar perubahan Khuizzz dari commit sampai benar-benar tayang, 
 |---|---|
 | "commit" | Commit di cabang sendiri, bukan di `main`, jangan push |
 | "commit push" | Commit dan push cabang itu. Belum ada yang tayang di tahap ini |
-| "deploy", "tayangkan" | Lihat bagian 3: rilis dibangun sendiri sesudah merge dan menunggu persetujuan Martin di GitHub |
-| "PR" | Satu cabang per fitur kecil, jalankan `verify`, tulis teks PR di `.git/pr/<cabang>.md`, lalu beri Martin satu perintah `!` untuk push dan membuka PR. **Jangan menjalankan `gh pr create` atau `gh pr merge` sendiri** |
-| "merge" | Pastikan CI lolos dan pemeriksaan kode selesai (bagian 2a), lalu beri Martin perintah `!` untuk merge, dengan `--merge` |
+| "PR" | Satu cabang per fitur kecil, jalankan `verify`, push, buka PR, review (bagian 2a), sampai CI lolos. Lapor, lalu berhenti |
+| `/ship` | Diketik Martin sendiri: hasil yang sama, ditambah pemantauan PR. Tidak melakukan merge |
+| "merge" | Pastikan CI lolos dan review selesai untuk commit terakhir, lalu `gh pr merge <nomor> --merge --match-head-commit <sha>` |
+| "tayangkan" | Merge PR yang dibahas, tunggu **Release**, sebutkan isi lain yang ikut tayang, lalu beri Martin tautan untuk menekan Approve (bagian 3) |
+| "deploy" | Beri Martin tautan rilis `main` yang sedang menunggu. PR yang masih terbuka tidak ikut |
 
-Ada beberapa PR yang siap: gabungkan langkahnya dalam satu skrip di `.git/pr/` supaya Martin cukup menjalankan satu perintah `!`. Skrip itu
-hanya boleh menggabungkan PR yang CI-nya lolos, dan berhenti bila ada yang gagal. GitHub menghapus cabangnya sendiri sesudah merge.
+Satu perintah hanya untuk PR yang sedang dibahas. Paling banyak 3 PR terbuka; sudah tiga, selesaikan salah satunya dulu.
 
-Perubahan dokumen saja: satu skrip yang mem-push, membuka PR, menunggu tesnya lolos, lalu menggabungkannya pada commit yang disiapkan.
-
-Di cloud (Claude project atau web), siapkan cabangnya dan tulis teks PR di jawaban; Martin menekan **Create PR** dan merge di GitHub.
+Di cloud (Claude project atau web): bila agen tidak bisa membuka PR, Martin menekan **Create PR**.
 
 Kata "lanjut", "oke", "bagus", atau CI yang hijau bukan perintah merge atau deploy. Ragu: tanya lewat AskUserQuestion.
 
@@ -35,8 +34,8 @@ Kata "lanjut", "oke", "bagus", atau CI yang hijau bukan perintah merge atau depl
 
 Wajib untuk setiap PR yang mengubah kode. Aturan lengkap: `docs/10-development.md`, bagian "Code review".
 
-1. Baca ulasan dan komentar di PR. Codex atau Copilot selesai memeriksa: tangani temuannya.
-2. Keduanya gagal, kena limit, atau tidak menjawab dalam 15 menit: pemeriksa terpisah yang tidak menulis kodenya menjalankan skill `code-review` dengan argumen `high origin/main...HEAD`, atau `low` untuk perubahan kecil berisiko rendah (tabel di dokumen itu).
+1. Claude lain yang tidak menulis kodenya menjalankan skill `code-review` pada seluruh PR lewat subagen baru, dengan kedalaman dari tabel di dokumen itu (`high`, atau `low` untuk perubahan kecil berisiko rendah). Bila `/ship` sudah menjalankannya untuk commit terakhir, jangan diulang.
+2. Baca juga komentar di PR, tetapi jangan menunggu Codex atau Copilot.
 3. Buktikan tiap temuan, perbaiki yang benar di PR yang sama, jalankan `verify` lagi, dan periksa ulang perbaikan yang mengubah cara kerja.
 4. Lapor ke Martin: siapa yang memeriksa, temuannya, dan yang sengaja tidak diperbaiki. Baru sesudah itu katakan PR boleh di-merge.
 
@@ -64,8 +63,8 @@ gh pr list --state open                                          # PR menggantun
 git worktree list                                                # folder kerja sisa
 ```
 
-- Hapus worktree dan cabang hanya bila PR-nya sudah merge, foldernya bersih, dan dibuat sesi ini. Milik sesi lain: laporkan
-  dulu isinya, jangan dihapus. Jangan memakai `--force`.
+- Dari folder utama repo: `deploy/clean-worktrees.sh` menampilkan worktree yang selesai, milik sesi mana pun, dan `--delete` menghapusnya. Untuk PR
+  yang baru di-merge, sebut foldernya: `deploy/clean-worktrees.sh --delete .claude/worktrees/<nama>`. Yang dibiarkan skrip tidak dihapus paksa.
 - Perbarui bagian "Status" di `CLAUDE.md`.
 - Matikan server lokal yang dinyalakan sesi ini.
 

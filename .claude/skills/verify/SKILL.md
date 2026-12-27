@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Membuktikan perubahan di Khuizzz benar-benar jalan sebelum Martin melihatnya, dengan menyalakan aplikasinya, mencoba alur yang berubah, dan memeriksa tampilan ponsel serta desktop. Pakai sebelum menyatakan pekerjaan selesai, sebelum commit perubahan kode atau tampilan, selalu sebelum memberi Martin perintah PR, dan saat Martin berkata "cek", "coba dulu", "pastikan jalan", "masih error", "masih berantakan", atau "tidak muncul".
+description: Membuktikan perubahan di Khuizzz benar-benar jalan sebelum Martin melihatnya, dengan menyalakan aplikasinya, mencoba alur yang berubah, dan memeriksa tampilan ponsel serta desktop. Pakai sebelum menyatakan pekerjaan selesai, sebelum commit perubahan kode atau tampilan, selalu sebelum membuka PR, dan saat Martin berkata "cek", "coba dulu", "pastikan jalan", "masih error", "masih berantakan", atau "tidak muncul".
 ---
 
 # Verify: Khuizzz
@@ -61,7 +61,7 @@ Belum ada catatan kesalahan dari Martin di repo ini. Yang paling berisiko menuru
 
 ## 5. Sebelum PR
 
-- Ulangi verifikasi bila kode berubah sesudah verifikasi terakhir. Perintah PR hanya diberikan bila semuanya lolos.
+- Ulangi verifikasi bila kode berubah sesudah verifikasi terakhir. PR hanya dibuka bila semuanya lolos.
 - Tulis hasilnya di bagian "Verified with /verify" pada teks PR, termasuk yang belum dicoba.
 - Cek daftar "Definition of done" di `docs/10-development.md`: tes untuk perbaikan bug, setelan untuk fitur opsional, `docs/`,
   `README.md`, `CHANGELOG.md`, dan `BACKLOG.md` (sekali per kumpulan PR).
