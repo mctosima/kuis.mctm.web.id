@@ -35,19 +35,21 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 
 - **Start with `/mulai`** and leave with `/handover`. GitHub is the only source of truth between the tablet and the laptop, and one branch is
   worked on in one place at a time.
-- **Never commit to `main`.** One branch and one PR for each small feature. GitHub refuses direct changes and PRs with failing checks.
+- **Never commit to `main`.** One branch and one PR for each small feature or group of small fixes. GitHub refuses direct changes and PRs with failing checks.
 - **Never open or merge a PR yourself.** Push nothing first (except a work branch during `/handover`): give Martin one `!` command that pushes the branch and opens the PR, with the
-  text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass.
+  text ready in a file under `.git/pr/`. Give the merge command separately, after the checks pass. For changes to docs only,
+  one command opens the PR and merges it once the checks pass.
 - **In the cloud** (Claude project or web), Martin presses **Create PR** instead of running a `!` command, and `CLAUDE.local.md` is not available:
   [differences](docs/10-development.md#working-in-the-cloud).
 - **The main session does the work itself.** It uses a subagent only when that helps: [who does the work](docs/10-development.md#who-does-the-work).
 - **Never publish online artifacts** (claude.ai pages, docs, or designs). On the Mac, show mockups and pages on `localhost`. In the cloud, show
   them as images (screenshot, PNG, JPEG) or a PDF.
 - **Run `/verify` before giving a PR command,** and say in the PR what was tried. Changes to docs only can skip it.
-- **No merge without a completed review.** When Codex or Copilot on GitHub cannot review the PR, run `/code-review high` as a separate reviewer, fix
-  the real findings, and only then tell Martin it can be merged: [code review](docs/10-development.md#code-review).
+- **No merge without a completed review.** When Codex or Copilot on GitHub cannot review the PR, run `/code-review` as a separate reviewer (`high`, or `low` for
+  small low-risk changes), fix the real findings, and only then tell Martin it can be merged: [code review](docs/10-development.md#code-review).
 - **Collect several merged PRs for each build and deploy,** except for urgent fixes.
-- **New ideas go to the backlog first,** not into the current PR. Update its statuses in the same PR as the work.
+- **New ideas go to the backlog first,** not into the current PR. Update its statuses once for a group of PRs.
+- **Keep it fast:** group small fixes, run only the affected tests locally, and work on at most two things at once: [rules](docs/10-development.md#keeping-it-fast).
 - **Every bug fix gets a test.** User-visible changes go in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 - **One topic per session.** When the discussion drifts from the session's topic, suggest a new session, run `/handover`, and give Martin a
   ready-to-paste opening message.

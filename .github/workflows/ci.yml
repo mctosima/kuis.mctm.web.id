@@ -13,7 +13,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pull request that only changes documents skips the other jobs; GitHub counts a skipped job as passed.
+  # On main everything always runs, because a release is built from it.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.look.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the merge commit of the pull request and main
+      - id: look
+        run: |
+          docs_only=false
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/files.txt"
+            docs_only=$(deploy/docs-only.sh < "$RUNNER_TEMP/files.txt")
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
   server:
+    # Runs unless the job above is sure that only documents changed. When that job fails, this one still runs.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -40,6 +63,8 @@ jobs:
           PAUSE=1 deploy/wait-for-version.sh http://127.0.0.1:3109/version "$GITHUB_SHA" 30
 
   web:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -58,6 +83,8 @@ jobs:
       - run: npm test
 
   database:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -95,10 +122,28 @@ jobs:
           psql "$DB_URL" -c "alter role kuis_server password 'test'"
           TEST_DB_ADMIN_URL="$DB_URL" TEST_DB_URL="${DB_URL/postgres@/kuis_server@}" go test -race -count=1 ./internal/store
 
-  # Plays one full quiz, writes one, changes its settings, plays one with math and code, pastes one from an AI, shares a laptop between two teachers, and joins with and without an ID number in real browsers, so every PR is checked the same way from any device.
-  game:
+  # Uses the app in real browsers, so every PR is checked the same way from any device. The parts run at the same time, each
+  # with its own server, so a new script goes into the shortest part. "name:seconds" is main-<name>.mjs and its time limit.
+  browser:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: play # a full quiz, one with math and code, and the start pages on phone and laptop sizes
+            scripts: kuis:300 rumus:240
+            pages: true
+          - part: editor
+            scripts: editor:480
+          - part: settings
+            scripts: pengaturan:420
+          - part: login # two teachers who share a laptop
+            scripts: masuk:420
+          - part: paste-and-join # questions from an AI, and joining with and without an ID number
+            scripts: tempel:240 nomor:300
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -115,24 +160,19 @@ jobs:
           (cd web && npm ci && npm run build)
           (cd server && go build -o ../bin/kuis .)
           npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright-core@1.66.1
-      - name: Play one quiz with a teacher and five players
+      - name: Use the app in a browser
+        env:
+          SCRIPTS: ${{ matrix.scripts }}
         run: |
           (cd server && exec ../bin/kuis) > "$RUNNER_TEMP/server.log" 2>&1 &
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://localhost:3109/
-          PW="$RUNNER_TEMP/pw" timeout 300 node .claude/skills/verify/main-kuis.mjs --out screenshots/game
-      - name: Write a quiz in the question editor
-        run: PW="$RUNNER_TEMP/pw" timeout 480 node .claude/skills/verify/main-editor.mjs --out screenshots/editor
-      - name: Change the settings of a quiz
-        run: PW="$RUNNER_TEMP/pw" timeout 420 node .claude/skills/verify/main-pengaturan.mjs --out screenshots/settings
-      - name: Play a quiz with math and code
-        run: PW="$RUNNER_TEMP/pw" timeout 240 node .claude/skills/verify/main-rumus.mjs --out screenshots/math
-      - name: Paste questions from an AI
-        run: PW="$RUNNER_TEMP/pw" timeout 240 node .claude/skills/verify/main-tempel.mjs --out screenshots/paste
-      - name: Share a laptop between two teachers, with login on
-        run: PW="$RUNNER_TEMP/pw" timeout 420 node .claude/skills/verify/main-masuk.mjs --out screenshots/login
-      - name: Join with and without an ID number
-        run: PW="$RUNNER_TEMP/pw" timeout 300 node .claude/skills/verify/main-nomor.mjs --out screenshots/joining
+          for script in $SCRIPTS; do
+            name=${script%:*}
+            echo "== main-$name.mjs"
+            PW="$RUNNER_TEMP/pw" timeout "${script#*:}" node ".claude/skills/verify/main-$name.mjs" --out "screenshots/$name"
+          done
       - name: Check the start pages on phone and laptop sizes
+        if: matrix.pages
         run: |
           id=$(curl -fsS http://localhost:3109/api/quizzes -d '{"title": "Dasar Algoritma", "from": 0}' | jq .id)
           node .claude/skills/verify/cek-layar.mjs http://localhost:3109/ http://localhost:3109/host "http://localhost:3109/host?kuis=0" http://localhost:3109/privasi "http://localhost:3109/host?atur=$id" --out screenshots/pages
@@ -140,9 +180,23 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: screenshots
           retention-days: 7
       - name: Server log
         if: failure()
         run: cat "$RUNNER_TEMP/server.log"
+
+  # The one result that the protection of main asks for. It passes only when every browser part passed, or when only documents changed.
+  game:
+    needs: [changes, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          BROWSER: ${{ needs.browser.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+        run: |
+          echo "browser: $BROWSER, only documents: $DOCS_ONLY"
+          [ "$BROWSER" = success ] || { [ "$BROWSER" = skipped ] && [ "$DOCS_ONLY" = true ]; }
