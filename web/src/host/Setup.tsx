@@ -6,7 +6,7 @@ import { cn } from '../shared';
 import { gain, id } from '../strings';
 import type { QuizInfo } from '../types';
 import { inQuestion, summary } from './editor/questions.ts';
-import type { Room } from './HostApp';
+import type { Room } from './rooms';
 import { HostButton, HostLink, listAddress, resumeAddress, settingsAddress } from './HostButton';
 import { useShownAgain } from './useShownAgain';
 

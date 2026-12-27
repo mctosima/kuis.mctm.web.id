@@ -58,11 +58,15 @@ func newFakeGoogle(t *testing.T) fakeGoogle {
 
 // loginServer runs with Google login on, over HTTPS as in a release.
 func loginServer(t *testing.T, quizFile ...string) (*httptest.Server, fakeGoogle) {
+	return loginServerFor(t, login.NewMemory(), quizFile...)
+}
+
+func loginServerFor(t *testing.T, accounts login.Accounts, quizFile ...string) (*httptest.Server, fakeGoogle) {
 	google := newFakeGoogle(t)
 	l := login.New(login.Config{
 		ClientID: "client", AdminEmail: "Admin@example.com", Site: testSite,
 		Keys: &oidc.StaticKeySet{PublicKeys: []crypto.PublicKey{google.key.Public()}},
-	}, login.NewMemory())
+	}, accounts)
 	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: append(quizFile, "sample-quiz.json")[0], quizzes: library.NewMemory(), publicURL: testSite, port: "0", login: l}
 	srv := httptest.NewTLSServer(s.routes(t.TempDir()))
 	t.Cleanup(srv.Close)

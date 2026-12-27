@@ -164,6 +164,9 @@ func (s *server) finishLogin(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		reply(w, http.StatusOK, map[string]bool{"ok": true})
+		// The old session has ended. The browser gets the new cookie first, so that a window of the same teacher comes back with it.
+		_ = http.NewResponseController(w).Flush()
+		s.windows.cut(s.login.SessionKey(r))
 	case errors.Is(err, login.ErrUnverified):
 		reply(w, http.StatusForbidden, map[string]string{"error": "email_unverified"})
 	case errors.Is(err, login.ErrAttempt):
@@ -181,5 +184,6 @@ func (s *server) endLogin(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, "log out", err)
 		return
 	}
+	s.windows.cut(s.login.SessionKey(r))
 	reply(w, http.StatusOK, map[string]bool{"ok": true})
 }

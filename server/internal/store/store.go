@@ -438,7 +438,7 @@ func (s *Store) LoadGames(ctx context.Context, finishedAfter time.Time) (list []
 
 func loadGames(ctx context.Context, tx pgx.Tx, finishedAfter time.Time) ([]game.SavedGame, error) {
 	rows, err := tx.Query(ctx, `
-		select id, title, code, host_token_hash, settings, items, phase, item, locked, progress, finished_at,
+		select id, title, code, coalesce(host_id, 0), host_token_hash, settings, items, phase, item, locked, progress, finished_at,
 			extract(epoch from now() - greatest(updated_at, -- by the database's clock alone
 				(select max(joined_at) from kuis.players where game_id = games.id),
 				(select max(saved_at) from kuis.answers where game_id = games.id)))::float8
@@ -453,7 +453,7 @@ func loadGames(ctx context.Context, tx pgx.Tx, finishedAfter time.Time) ([]game.
 		var values, items, progress []byte
 		var finishedAt *time.Time
 		var idle float64
-		if err := rows.Scan(&g.ID, &g.Title, &g.Code, &g.HostTokenHash, &values, &items,
+		if err := rows.Scan(&g.ID, &g.Title, &g.Code, &g.Host, &g.HostTokenHash, &values, &items,
 			&g.Progress.Phase, &g.Progress.Item, &g.Progress.Locked, &progress, &finishedAt, &idle); err != nil {
 			rows.Close()
 			return nil, err

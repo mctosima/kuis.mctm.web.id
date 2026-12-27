@@ -167,7 +167,20 @@ development, only the computer that runs the server can open the teacher page.
 - **An account is recognized by Google's own number,** because an email address can change. Only the admin is recognized by a verified address.
 - A new account is a `player` and cannot open games. The role `host` comes with host requests (K-013); the server's database role cannot give it yet.
 - **A session lasts 14 days** or until "Keluar". Only a hash of its token is stored. The cookie belongs to the API address and scripts cannot read it.
-- A game that is already open is controlled with its own token, so an expired session never stops a class.
+- **A running game belongs to the account that opened it.** Its token stays in the browser, so on a shared laptop the next teacher has it too. When a teacher's
+  window connects (`host`), the server therefore also checks the session and refuses with `login_required`, `not_host`, or `not_yours`. The page then shows the
+  login or the start page, but keeps the game, so its teacher can continue after logging in again. `POST /api/games/check` answers `"other": true` for
+  a game that is still running but belongs to another account, and the page does not offer it. After a restart, `games.host_id` tells whose game it is.
+- **Logging out closes every window of that login that shows a game or its final screen, at once.** Other open windows, such as the editor, stay as they are (K-091). A new login in the same browser does the same.
+  The same teacher's other devices, and all players, go on. It works in two ways: the server cuts off the connections of the session that ended, and the page leaves a
+  mark in the browser's storage (`kuis:login`) that makes every window with a game load again. The second also reaches a final screen whose game the server
+  has already closed, and a window that was still connected after its login had expired. The server then decides what the window may show.
+  - From the moment of the logout, the server ignores what the old window still sends, also while its connection is slow to close.
+  - The page leaves the mark after a success, and when no answer came, because it may have worked. A login or logout that the server refuses changes nothing.
+  - Before a window loads again, it waits until the server can be reached. So "Keluar" without internet does not turn the projector into an error page.
+- An expired session does not stop a class: a window that is connected stays connected. After a lost connection or a reload, the teacher must log in again.
+  When a lost connection takes a final screen away like this, logging in again in the same window brings it back, but only for the teacher of that game.
+- A game that was opened while login was off cannot be continued after turning it on, and the other way around.
 - The server keeps a copy of all open sessions in memory. Anyone can send a made-up session, so checking one never reaches the database. A row changed
   by hand in `users` or `sessions` therefore counts after the next login or restart.
 - Logging in and out, and "Kuis saya", share two database connections of their own, so they cannot hold up the answers of a class.
@@ -235,7 +248,7 @@ The server's container has 256 MB, and a full quiz of 2.5 MB takes many times it
 2. **Receive** the whole body.
 3. **Take one of 3 slots** to decode, check, and store the quiz. It is kept during the database call, because the quiz is still in memory then. That costs
    hardly any speed: these calls share the two database connections of "Kuis saya". Only the last step of opening a game, storing it, uses the
-   connections of the live games.
+   connections of the live games. One host gets at most 2 of the 3, so one host with many requests cannot make all the others wait.
 4. **Give the slot back, then send the answer,** so a slow browser never holds a slot. An answer that is not received within 30 seconds is cut off.
 
 Whoever has to wait does so for at most the 10 seconds of a request, and then gets `failed`. When the browser leaves, the
@@ -246,6 +259,7 @@ must not get lost either when the teacher closes the page, and one that arrives 
 
 Measured on 2026-12-25 with 20 full-size saves at the same moment, a real Postgres, and 0.1 second per query: 204 to 218 MB before, and 68 to 70 MB after.
 With the limit per host lifted, as if they were different hosts, it is 89 to 97 MB, and 128 MB when the database answers at once.
+It was not measured again after one host was limited to 2 slots, which can only lower these numbers.
 
 ## Changing settings
 

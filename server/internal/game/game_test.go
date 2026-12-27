@@ -35,6 +35,7 @@ type table struct {
 	clock   time.Time
 	code    string
 	token   string
+	owner   int64
 	host    *fakeConn
 	hostSes *Session
 	conns   map[string]*fakeConn
@@ -60,13 +61,13 @@ func playWith(t *testing.T, rec Recorder, overrides string, names ...string) *ta
 	}
 	limits := DefaultLimits
 	limits.MaxPlayers = 5
-	tb := &table{t: t, hub: NewHub(limits, rec), clock: time.Unix(1000, 0), host: &fakeConn{}, conns: map[string]*fakeConn{}, ses: map[string]*Session{}}
+	tb := &table{t: t, hub: NewHub(limits, rec), clock: time.Unix(1000, 0), owner: 5, host: &fakeConn{}, conns: map[string]*fakeConn{}, ses: map[string]*Session{}}
 	tb.hub.now = func() time.Time { return tb.clock }
-	tb.code, tb.token, err = tb.hub.Create(t.Context(), q, 0)
+	tb.code, tb.token, err = tb.hub.Create(t.Context(), q, tb.owner)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tb.hostSes, err = tb.hub.Host(Message{Code: tb.code, Token: tb.token}, tb.host); err != nil {
+	if tb.hostSes, err = tb.hub.Host(Message{Code: tb.code, Token: tb.token}, tb.owner, tb.host); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range names {
@@ -423,7 +424,7 @@ func TestAutoAdvanceWaitsForTeacher(t *testing.T) {
 	if g := tb.hostSes.g; g.phase != result {
 		t.Fatal("advanced without the teacher")
 	}
-	tb.hostSes, _ = tb.hub.Host(Message{Code: tb.code, Token: tb.token}, tb.host)
+	tb.hostSes, _ = tb.hub.Host(Message{Code: tb.code, Token: tb.token}, tb.owner, tb.host)
 	tb.wait(0)
 	tb.phase(question)
 	tb.hub.Leave(tb.hostSes)
@@ -450,7 +451,7 @@ func TestQuestionOverride(t *testing.T) {
 	q := Quiz{Questions: []settings.Question{{Type: "true_false", Text: "x", Options: []string{"Benar", "Salah"}, Correct: 1,
 		Settings: settings.Values{"time_limit": json.RawMessage("null"), "confidence.enabled": json.RawMessage("false")}}},
 		Settings: settings.Values{"time_limit": json.RawMessage("90"), "warmup.enabled": json.RawMessage("false")}}
-	g, err := newGame(q, "1", "t", time.Now())
+	g, err := newGame(q, 0, "1", "t", time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -463,8 +464,17 @@ func TestRunningUntilFinished(t *testing.T) {
 	tb := play(t, `{}`, "Ani")
 	want := func(when string, running bool) {
 		t.Helper()
-		if tb.hub.Running(tb.code, tb.token) != running || tb.hub.Running(tb.code, "bad") || tb.host.closed != "" {
-			t.Errorf("%s: want running %v, only with the token, and the teacher still attached", when, running)
+		for _, c := range []struct {
+			token           string
+			host            int64
+			running, others bool
+		}{{tb.token, tb.owner, running, false}, {tb.token, 6, false, running}, {tb.token, 0, false, running}, {"bad", tb.owner, false, false}, {"bad", 6, false, false}} {
+			if got, others := tb.hub.Running(tb.code, c.token, c.host); got != c.running || others != c.others {
+				t.Errorf("%s, account %d, right token %v: running %v, others %v", when, c.host, c.token == tb.token, got, others)
+			}
+		}
+		if tb.host.closed != "" {
+			t.Errorf("%s: asking closed the teacher's window", when)
 		}
 	}
 	want("open", true)
@@ -473,4 +483,32 @@ func TestRunningUntilFinished(t *testing.T) {
 	tb.press("end")
 	tb.phase(finished)
 	want("finished", false)
+}
+
+// The browser of a shared laptop still has the token when the next teacher logs in.
+func TestOnlyTheAccountThatOpenedAGameHostsIt(t *testing.T) {
+	tb, _ := playRecorded(t, `{}`, "Ani")
+	refused := func(when string) {
+		t.Helper()
+		for _, account := range []int64{6, 0} {
+			c := &fakeConn{}
+			if _, err := tb.hub.Host(Message{Code: tb.code, Token: tb.token}, account, c); err != ErrNotYours || len(c.all) > 0 {
+				t.Errorf("%s: account %d got %v and %v", when, account, err, c.all)
+			}
+			if _, err := tb.hub.Host(Message{Code: tb.code, Token: "bad"}, account, c); err != ErrExpired {
+				t.Errorf("%s: a wrong token of account %d got %v", when, account, err)
+			}
+		}
+		if tb.host.closed != "" {
+			t.Errorf("%s: the owner's window was closed: %s", when, tb.host.closed)
+		}
+	}
+	refused("waiting room")
+	tb.press("start")
+	refused("playing")
+	tb.restart() // the owner comes back
+	refused("after a restart")
+	tb.press("resume", "end")
+	tb.phase(finished)
+	refused("finished")
 }
