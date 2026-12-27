@@ -7,16 +7,21 @@ cmd="$(jq -r '.tool_input.command // empty' <<<"$input")"
 cwd="$(jq -r '.cwd // empty' <<<"$input")"
 [ -n "$cmd" ] || exit 0
 # The body of a heredoc (a PR text, a commit message) is not a command, so it is dropped.
-cmd="$(awk 'akhir != "" { t = $0; sub(/^[ \t]+/, "", t); if (t == akhir) akhir = ""; next }
-  { print; if (match($0, /<<-?[ ]*["\047\\]?[A-Za-z_]+/)) { akhir = substr($0, RSTART, RLENGTH); gsub(/[^A-Za-z_]/, "", akhir) } }' <<<"$cmd")"
+# Without a closing line the whole command is checked.
+cmd="$(awk '{ semua = semua $0 "\n" }
+  akhir != "" { t = $0; sub(/^[ \t]+/, "", t); if (t == akhir) akhir = ""; next }
+  { bersih = bersih $0 "\n"; s = $0; gsub(/<<</, " ", s); gsub(/\(\([^)]*\)\)/, " ", s)
+    if (match(s, /<<-?[ ]*["\047\\]?[A-Za-z_][A-Za-z0-9_]*/)) { akhir = substr(s, RSTART, RLENGTH); sub(/^<<-?[ ]*["\047\\]?/, "", akhir) } }
+  END { printf "%s", (akhir != "" ? semua : bersih) }' <<<"$cmd")"
 opsi="$(sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g" <<<"$cmd")" # quoted text does not count for the options of commit
 cmd="$(tr -d "\"'" <<<"$cmd")" # "main" and main are the same
 
 refuse() { echo "Refused by the guard: $1 (docs/10-development.md)." >&2; exit 2; }
 # Only at the start of a command, so a PR text or commit message that names it is not refused.
-START='(^|[;&|(]|[[:space:]](then|do|else)[[:space:]])[[:space:]]*'
-START="${START}(env[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*"
-GIT="${START}git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+"
+START='(^|[;&|({]|[[:space:]](then|do|else)[[:space:]])[[:space:]]*'
+# Words that only wrap the command (timeout 60, time, if !, VAR=x) are skipped.
+START="${START}((if|while|until|elif|!|time|command|exec|nohup|sudo|env|(ba|z)?sh[[:space:]]+-l?c|timeout([[:space:]]+-[^[:space:]]+)*[[:space:]]+[0-9.]+[smh]?|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)[[:space:]]+)*"
+GIT="${START}git([[:space:]]+(-[Cc]|--git-dir|--work-tree)[[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]+)*[[:space:]]+"
 has() { grep -qE -- "$1" <<<"$cmd"; }
 
 if has "${GIT}push"; then
