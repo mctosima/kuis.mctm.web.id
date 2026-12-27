@@ -30,3 +30,4 @@ Without an ID number, nicknames are hard to match to a class list. Players can f
 - **Two players may have the same number.** Refusing the second one would let anyone keep a classmate out by joining first with their number, and find out who
   is already in. So the report has to expect the same number twice, and a number that belongs to somebody else.
 - A phone asks for it once, after the code and the name are accepted. Returning to a seat never asks again, and the phone does not remember the number.
+  When the server refuses someone who typed it, for example because the room is locked, another name on that phone is asked again, unless only the name was the problem.

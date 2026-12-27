@@ -2,7 +2,7 @@
 // Mencoba halaman masuk peserta dengan nomor ID (K-025) di aplikasi dan server aslinya. Server harus sudah menyala.
 //   PW=<folder playwright-core> node main-nomor.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: nomor ID mati, boleh kosong, dan wajib; kode salah, nama terpakai (juga sesudah nomor diminta), terlalu panjang, ubah nama atau kode, muat ulang, dikeluarkan lalu dipakai
-// orang lain, ukuran tombol, dan nomor ID tidak pernah dikirim ke layar mana pun atau tersimpan di HP. Isinya di database diperiksa oleh go test.
+// orang lain, ruang dikunci lalu dipakai orang lain, tempelan yang sangat panjang, ukuran tombol, dan nomor ID tidak pernah dikirim ke layar mana pun atau tersimpan di HP. Isinya di database diperiksa oleh go test.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -52,6 +52,7 @@ async function phone(code, width = 390, height = 780) {
     page, number, press,
     name: async (name, code) => { if (code) await page.getByLabel('Kode').fill(code); await page.getByLabel('Nama panggilan').fill(name); await press(); },
     asked: () => number.waitFor(),
+    change: () => page.getByRole('button', { name: 'Ubah nama atau kode' }).click(),
     inside: (name) => page.getByText(`Halo, ${name}`).waitFor(),
     /** Isian yang aktif, dan semua keterangan yang dibacakan bersamanya. */
     focus: () => page.evaluate(() => { const e = document.activeElement; return [e.id, e.getAttribute('aria-invalid'), (e.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' | ')]; }),
@@ -111,15 +112,19 @@ await run('Wajib', async () => {
   await p.press();
   is('empty is refused, beside the field', [await p.error(), await p.focus()], ['Isi NIM dulu supaya bisa masuk.', ['student-id', 'true', `Isi NIM dulu supaya bisa masuk. | ${own}`]]);
   await p.shot('wajib-kosong');
+  const before = p.page.sent.length;
   await p.number.fill('\u200b');
   await p.press();
   await p.page.waitForTimeout(500);
-  await p.asked();
-  is('also when the server finds nothing in it', await p.error(), 'Isi NIM dulu supaya bisa masuk.');
+  is('also when nothing in it can be seen, and the phone says so by itself', [await p.error(), p.page.sent.length - before], ['Isi NIM dulu supaya bisa masuk.', 0]);
   await p.number.fill('1'.repeat(41));
-  const before = p.page.sent.length;
   await p.press();
   is('too long is not cut off, but said', [await p.error(), (await p.number.inputValue()).length, p.page.sent.length - before], ['Paling banyak 40 karakter. Periksa lagi yang kamu ketik.', 41, 0]);
+  // Lewat "Ubah" HP tidak memeriksanya, jadi server yang menolak.
+  await p.change();
+  await p.press();
+  await p.page.getByRole('alert').waitFor();
+  is('the refusal of the server looks the same', [received.some((m) => m.includes('student_id_too_long')), await p.error(), (await p.number.inputValue()).length, (await p.focus()).slice(0, 2)], [true, 'Paling banyak 40 karakter. Periksa lagi yang kamu ketik.', 41, ['student-id', 'true']]);
   const small = await p.page.evaluate(() => [...document.querySelectorAll('button, input, a')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).map((e) => e.outerHTML.slice(0, 90)));
   is('targets of 44 px', small, []);
 
@@ -196,6 +201,43 @@ await run('Wajib', async () => {
   await host.locator('[id="s-join.student_id"]').selectOption('off');
   is('off, the other two do nothing', await host.getByText('Tidak dipakai selama “Minta nomor ID” diisi “Tidak diminta”.').count(), 2);
   await host.close();
+});
+
+await run('Ditolak, lalu orang lain memakai HP yang sama', async () => {
+  const { code, host } = await room({ 'join.student_id': 'required' }), p = await phone(code), closed = p.page.getByText('Ruang sudah dikunci.');
+  await p.name('Ani');
+  await p.asked();
+  await host.getByRole('button', { name: 'Kunci ruang' }).click();
+  await host.getByRole('button', { name: 'Buka kunci' }).waitFor();
+  await p.number.fill(secret);
+  await p.press();
+  await closed.waitFor();
+  const tries = p.page.sent.length;
+  await p.press();
+  await p.page.waitForTimeout(500);
+  await closed.waitFor();
+  is('the same player may try again with the number', p.page.sent.slice(tries).map((m) => [m.name, m.student_id]), [['Ani', secret]]);
+  await host.getByRole('button', { name: 'Buka kunci' }).click();
+  await host.getByRole('button', { name: 'Kunci ruang' }).waitFor();
+  await p.name('Budi');
+  await p.asked();
+  is('another name goes without the number', [p.page.sent.at(-1).name, p.page.sent.at(-1).student_id ?? null], ['Budi', null]);
+  is('and does not see it', await p.number.inputValue(), '');
+  // Tempelan panjang yang hampir semuanya tidak terlihat: lebih dari yang dibaca server bila dikirim apa adanya.
+  const pasted = `12${' '.repeat(2000)}3${'\u200b'.repeat(1000)}`;
+  await p.number.fill(pasted);
+  await p.press();
+  await p.inside('Budi');
+  is('a long paste is sent cleaned', p.page.sent.at(-1).student_id, '12 3');
+  const q = await phone(code);
+  await q.name('Cici');
+  await q.asked();
+  await q.number.fill(pasted);
+  await q.change();
+  await q.name('Cici D');
+  await q.inside('Cici D');
+  is('also after going back', q.page.sent.at(-1).student_id, '12 3');
+  await p.close(); await q.close(); await host.close();
 });
 
 await run('Teks terpanjang di HP kecil', async () => {

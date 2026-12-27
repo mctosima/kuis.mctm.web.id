@@ -18,7 +18,7 @@ function resume(): Hello | null {
 
 export function PlayerApp() {
   const [hello, setHello] = useState<Hello | null>(resume);
-  /** The ID number, only until this player is in. The next one on this phone must not see it. */
+  /** The ID number that was last sent, only until this player is in. `studentIdAgain` keeps it from the next one on this phone. */
   const [studentId, setStudentId] = useState<string>();
   const remember = useCallback((code: string, token: string) => {
     saved.set(KEY, { code, token });

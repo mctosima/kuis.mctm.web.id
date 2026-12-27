@@ -7,11 +7,10 @@ import { accentFill } from '../shared';
 import { id } from '../strings';
 import type { StudentIdRequest } from '../types';
 import type { Hello } from '../useGame';
-import { studentIdAgain, studentIdProblem } from './studentId.ts';
+import { NAME_ERRORS, studentIdAgain, studentIdProblem, visible } from './studentId.ts';
 
 type Join = Extract<Hello, { type: 'join' }>;
 
-const NAME_ERRORS = ['name_invalid', 'name_taken'];
 const field = 'w-full rounded-2xl border border-line bg-tile px-4 py-3.5 text-xl text-ink';
 
 interface Props {
@@ -42,7 +41,7 @@ export function JoinForm({ error, ask, last, studentId, onJoin }: Props) {
         error={ask ? null : error}
         known={known}
         focus={draft !== null}
-        onJoin={(code, name) => onJoin({ type: 'join', code, name, student_id: studentIdAgain(code, known?.code, draft, studentId) })}
+        onJoin={(code, name) => onJoin({ type: 'join', code, name, student_id: studentIdAgain({ code, name }, known, error, draft, studentId) })}
       />
     </Shell>
   );
@@ -173,7 +172,7 @@ function StudentIdStep({ error, ask, known, typed, onBack, onJoin }: StudentIdSt
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const student_id = input.current?.value ?? '';
+    const student_id = visible(input.current?.value ?? '');
     const found = studentIdProblem(student_id, ask);
     setLocal(found);
     if (found) input.current?.focus();
