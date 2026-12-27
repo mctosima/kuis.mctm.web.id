@@ -32,7 +32,6 @@ IDs are never reused.
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Ready |
 | K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent. The preset Ujian singkat turns them off | P3 | S | Ready |
 | K-024 | Share a quiz by link | Another host gets their own copy | P3 | S | Ready |
-| K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report (K-033, until then it is only stored), never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | In review |
 | K-026 | Betting with a balance | A host can turn it on instead of confidence levels and set the starting balance, the bet amounts, and what is won or lost: [design](01-gameplay.md#betting-with-a-balance) | P2 | L | Ready. Split it before work starts |
 
 ## Later
