@@ -4,7 +4,7 @@
 //   PW=<folder playwright-core> node main-gambar.mjs [--out DIR]   (PORT=3120 untuk port lain, MESIN=webkit atau firefox untuk browser lain)
 // Yang diperiksa: foto besar diperkecil, tegak, dan tanpa data tersembunyi; PNG tetap PNG dengan latar putih; gambar rumit tetap di bawah batas; berkas yang tidak
 // terbaca dan semua kode galat memberi pesan di samping gambarnya tanpa menghapus tulisan; coba lagi, batal, ganti, hapus, dan kembalikan; pindah soal, menghapus soal, dan keluar
-// saat gambar masih diunggah; duplikat dan simpan sebagai kuis baru; akun lain yang sedang masuk; server tanpa gambar; HP dan mode gelap; kebijakan keamanan halaman;
+// saat gambar masih diunggah; keluar akun di jendela lain; duplikat dan simpan sebagai kuis baru; akun lain yang sedang masuk; server tanpa gambar; HP dan mode gelap; kebijakan keamanan halaman;
 // dan alamat gambar yang tidak terkirim ke siapa pun di kuis yang berjalan.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -49,7 +49,8 @@ async function device(email, options) {
   await context.route('https://accounts.google.com/**', async (route) => {
     const q = new URL(route.request().url()).searchParams;
     const token = await fetch(`${base}/test/google?${new URLSearchParams({ email, nonce: q.get('nonce') })}`).then((r) => r.text());
-    await route.fulfill({ status: 302, headers: { location: `${q.get('redirect_uri')}#${new URLSearchParams({ id_token: token, state: q.get('state') })}` } });
+    const back = `${q.get('redirect_uri')}#${new URLSearchParams({ id_token: token, state: q.get('state') })}`; // WebKit tidak menerima status 302 di sini
+    await route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back)})</script>` });
   });
   const page = await context.newPage();
   await page.goto(`${base}/host`);
@@ -86,7 +87,7 @@ async function screen(id, context = laptop, before = async () => {}) {
   page.on('dialog', (d) => { t.dialogs.push(d.type()); void d.accept(); });
   await page.route('**/api/images?*', async (route) => {
     const { answer } = t, request = route.request();
-    t.sent.push({ type: request.headers()['content-type'], body: request.postDataBuffer() });
+    t.sent.push({ type: request.headers()['content-type'], url: request.url() });
     if (!answer) return route.fallback();
     if (answer === 'putus') return route.abort('internetdisconnected');
     if (answer.wait) { await sleep(answer.wait); return route.fallback().catch(() => {}); }
@@ -102,6 +103,8 @@ async function screen(id, context = laptop, before = async () => {}) {
   t.focus = () => page.evaluate(() => document.activeElement.id);
   t.saved = () => page.locator('#status', { hasText: 'Tersimpan' }).waitFor({ timeout: 12_000 });
   t.note = () => page.locator('#q-image-note').innerText().then((x) => x.trim());
+  /** Berkas yang benar-benar disimpan server; WebKit tidak memperlihatkan isi unggahannya kepada skrip ini. */
+  t.file = async () => { const res = await laptop.request.get(base + (await t.image())[0]); return { type: res.headers()['content-type'], body: await res.body() }; };
   /** Alamat dan ukuran gambar di formulir, sesudah selesai dimuat. */
   t.image = () => page.locator('#q-image > img').evaluateAll(async ([img]) => { if (!img) return null; await img.decode().catch(() => {}); return [new URL(img.src).pathname, img.naturalWidth, img.naturalHeight]; });
   t.size = async () => (await t.image())?.slice(1) ?? null;
@@ -152,8 +155,9 @@ await run('Pasang gambar', async () => {
   await t.shot('tanpa');
   await t.pick('foto.jpg', 'image/jpeg', photo);
   is('a photo is upright and at most 1600 pixels', await soon(t.size, [1067, 1600]), [1067, 1600]);
-  const { type, body } = t.sent[0];
-  is('it is a small JPEG without its hidden data', [type, body.length <= 500_000, body.readUInt16BE(0), body.includes('Exif'), body.includes('RAHASIA')], ['image/jpeg', true, 0xffd8, false, false]);
+  const { type, body } = await t.file();
+  // WebKit menulis blok Exif sendiri berisi ukuran gambar; yang tidak boleh ada adalah penanda lokasi (0x8825) dan isi aslinya.
+  is('it is a small JPEG without its hidden data', [type, body.length <= 500_000, body.readUInt16BE(0), body.subarray(0, 300).includes(Buffer.from([0x88, 0x25])), body.includes('RAHASIA')], ['image/jpeg', true, 0xffd8, false, false]);
   is('and stands right side up', await t.page.locator('#q-image > img').evaluate((img) => {
     const pen = Object.assign(document.createElement('canvas'), { width: 10, height: 10 }).getContext('2d');
     pen.drawImage(img, 0, 0, 10, 10);
@@ -166,7 +170,7 @@ await run('Pasang gambar', async () => {
   is('and stands in the phone preview', await t.page.locator('[data-preview] img').evaluate((img) => [new URL(img.src).pathname, img.naturalWidth]), [`/media/${image}`, 1067]);
 
   await t.pick(...small);
-  is('replaced by a diagram, which stays a PNG', [await soon(t.size, [1200, 700]), t.sent[1].type], [[1200, 700], 'image/png']);
+  is('replaced by a diagram, which stays a PNG', [await soon(t.size, [1200, 700]), (await t.file()).type], [[1200, 700], 'image/png']);
   is('on white, so it can be read on a dark phone', await t.page.locator('#q-image > img').evaluate((img) => {
     const pen = Object.assign(document.createElement('canvas'), { width: 1200, height: 700 }).getContext('2d');
     pen.drawImage(img, 0, 0);
@@ -174,9 +178,9 @@ await run('Pasang gambar', async () => {
   }), [255, 255, 255, 255]);
   await t.shot('laptop');
   await t.pick('rumit.png', 'image/png', noise);
-  await soon(() => t.sent.length, 3, 10_000);
-  is('a picture that hardly gets smaller stays below the limit', [t.sent[2].type, t.sent[2].body.length <= 500_000], ['image/jpeg', true]);
-  await soon(async () => (await t.size())?.[0] !== 1200, true);
+  await soon(async () => (await t.size())?.[0] !== 1200, true, 10_000);
+  const heavy = await t.file();
+  is('a picture that hardly gets smaller stays below the limit', [heavy.type, heavy.body.length <= 500_000], ['image/jpeg', true]);
   await t.saved();
   const kept = await t.image();
   await t.page.reload();
@@ -356,6 +360,81 @@ await run('Akun lain sedang masuk', async () => {
   is('a question without one shows no field', await o.page.locator('#q-image').count(), 0);
   await o.page.close();
   await t.page.close();
+});
+
+await run('Keluar di jendela lain', async () => {
+  const id = await newQuiz('Ditinggal', [q('Satu'), q('Dua')]), t = await screen(id), door = await laptop.newPage();
+  t.expected = true;
+  await t.pick(...small);
+  await soon(t.size, [1200, 700]);
+  await sleep(200);
+  await t.saved();
+  const kept = await t.image(), seen = () => t.page.evaluate(() => ['#q-image > img', '#q-image-pick', '[data-preview] img', '#q-image-note'].filter((s) => document.querySelector(s)?.checkVisibility({ visibilityProperty: true })));
+  const out = async () => {
+    await door.goto(`${base}/host`);
+    await door.getByRole('button', { name: 'Keluar', exact: true }).click();
+    await door.getByRole('button', { name: 'Masuk dengan Google' }).waitFor();
+  };
+  const enter = async () => {
+    await door.getByRole('button', { name: 'Masuk dengan Google' }).click();
+    await door.getByRole('heading', { name: 'Kuis saya' }).waitFor();
+    await t.page.locator('#q-image-pick').waitFor();
+  };
+  // Server menerima gambarnya sebelum guru keluar; jawabannya baru datang sesudahnya.
+  await t.page.evaluate(() => {
+    const real = window.fetch, held = new Promise((r) => { window.release = r; });
+    window.fetch = async (...a) => { const answer = await real(...a); if (String(a[0]).includes('/api/images')) { window.arrived = true; await held; } return answer; };
+  });
+  await t.pick('foto.jpg', 'image/jpeg', photo);
+  await t.page.waitForFunction(() => window.arrived);
+  await out();
+  is('the image, its buttons, and the preview are hidden', await soon(seen, []), []);
+  await t.shot('keluar-di-jendela-lain');
+  await t.page.evaluate(() => window.release());
+  await sleep(500);
+  is('also when the new image arrives behind it', await seen(), []);
+  await enter();
+  is('the same teacher finds the new image', await soon(t.size, [1067, 1600]), [1067, 1600]);
+  await sleep(200);
+  await t.saved();
+  is('and it is saved', (await stored(id))[0].image !== kept[0].slice(7) && `/media/${(await stored(id))[0].image}` === (await t.image())[0]);
+
+  // Kali ini server baru menerimanya sesudah guru keluar.
+  t.answer = { wait: 2500 };
+  await t.pick(...small);
+  await t.see('Mengunggah gambar…');
+  await out();
+  await sleep(3000);
+  is('a refusal stays hidden too', await seen(), []);
+  await enter();
+  await t.see('sesi masukmu sudah berakhir');
+  is('the image from before is still there', await t.size(), [1067, 1600]);
+  t.answer = null;
+  await t.click('Coba lagi');
+  is('and the refused one goes again', await soon(t.size, [1200, 700]), [1200, 700]);
+  await sleep(200);
+  await t.saved();
+
+  // Pengajar lain masuk sementara gambarnya masih diunggah.
+  t.answer = { wait: 2500 };
+  await t.pick('foto.jpg', 'image/jpeg', photo);
+  await t.see('Mengunggah gambar…');
+  const last = (await stored(id))[0].image;
+  await out();
+  const mine = await laptop.cookies(base);
+  await laptop.addCookies(await budi.cookies(base));
+  await door.evaluate(() => localStorage.setItem('kuis:login', `"${Math.random()}"`)); // yang ditulis halaman masuk
+  await soon(() => t.page.locator('#q-image').count(), 0);
+  await sleep(3000);
+  is('the next teacher sees nothing of it', [await t.page.locator('#q-image').count(), await t.page.getByText('Satu').count()], [0, 0]);
+  await t.page.close();
+  await laptop.clearCookies();
+  await laptop.addCookies(mine);
+  await door.goto(`${base}/host`);
+  await door.getByRole('button', { name: 'Masuk dengan Google' }).click();
+  await door.getByRole('heading', { name: 'Kuis saya' }).waitFor();
+  await door.close();
+  is('and the question keeps the image it had', (await stored(id))[0].image, last);
 });
 
 await run('HP, mode gelap', async () => {
