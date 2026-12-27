@@ -15,7 +15,8 @@ import { HostButton, listAddress, settingsAddress } from '../HostButton';
 import { Confirm } from '../Modal';
 import { Control, wide } from './controls';
 import { settingsCopier } from './copy.ts';
-import { asLevels, change, current, describe, explain, isAbout, layout, notUsed, type Reported, stable, valueOf, type Values, without } from './values.ts';
+import { PresetLine } from './Presets';
+import { asLevels, applyPreset, change, current, describe, explain, isAbout, layout, notUsed, type Reported, same, stable, valueOf, type Values, without } from './values.ts';
 
 const t = words.settings;
 const path = (quiz: number | string) => `/api/quizzes/${encodeURIComponent(quiz)}/settings`;
@@ -108,6 +109,10 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: SettingsPage }) 
     setTold('');
     auto.leave();
     later('undo');
+  };
+  const applying = (preset: Values, name: string) => {
+    const next = applyPreset(values, settings, preset);
+    replace(next, t.presets.applied(name), settings.map((def) => def.key).filter((key) => !same(next[key], values[key])));
   };
   const takeBack = () => {
     if (!undo) return;
@@ -251,7 +256,8 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: SettingsPage }) 
 
         {/* Leaving a field saves at once. */}
         <div onBlur={() => auto.leave()} className="border-ground bg-surface p-3 pb-6 max-md:rounded-t-3xl max-md:border-t-8 md:rounded-3xl md:border-8 md:p-6">
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 px-1">
+          <PresetLine settings={settings} values={values} refused={refused} address={settingsAddress(quiz)} onApply={applying} onShow={() => goTo(refused[0])} />
+          <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-x-4 px-1">
             <p className="font-medium">{changed.length ? t.changed(changed.length) : t.allDefault}</p>
             {changed.length > 0 && (
               <HostButton onClick={() => replace({}, t.allReset, changed)} className="-mx-3 px-3! text-accent">

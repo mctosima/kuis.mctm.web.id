@@ -10,7 +10,7 @@ export const refusedHost = ['quiz_changed', 'quiz_not_found', 'login_required', 
 const outlives = (body: object) => new Blob([JSON.stringify(body)]).size < 60_000;
 
 /** A dead connection must not look like a slow server forever. closing: the page may disappear before the answer. */
-export const inTime = <T,>(path: string, method?: 'GET' | 'POST' | 'PUT', body?: object, closing?: boolean) =>
+export const inTime = <T,>(path: string, method?: Parameters<typeof call>[1], body?: object, closing?: boolean) =>
   call<T>(path, method, body, { keepalive: closing && body && outlives(body), signal: AbortSignal.timeout(30_000) });
 
 /** What a failed save means for the next one. */

@@ -26,11 +26,11 @@ IDs are never reused.
 |---|---|---|---|---|---|
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready. Do K-091 first |
-| K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Ready |
+| K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset: [how it works](09-configuration.md#presets) | P1 | M | In review |
 | K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Ready. Split it before work starts |
-| K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default | P2 | L | Ready |
+| K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default. The preset Santai uses generated nicknames | P2 | L | Ready |
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Ready |
-| K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent | P3 | S | Ready |
+| K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent. The preset Ujian singkat turns them off | P3 | S | Ready |
 | K-024 | Share a quiz by link | Another host gets their own copy | P3 | S | Ready |
 | K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report (K-033, until then it is only stored), never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | In review |
 | K-026 | Betting with a balance | A host can turn it on instead of confidence levels and set the starting balance, the bet amounts, and what is won or lost: [design](01-gameplay.md#betting-with-a-balance) | P2 | L | Ready. Split it before work starts |
