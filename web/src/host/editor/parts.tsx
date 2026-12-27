@@ -82,8 +82,9 @@ export function useLeaving(auto: Autosave, unsaved: boolean) {
     [auto],
   );
   useEffect(() => {
-    if (to !== null && !unsaved) go(to);
-  }, [to, unsaved, go]);
+    // An image that has just arrived is a change that this render does not know yet.
+    if (to !== null && !unsaved && !auto.status.dirty) go(to);
+  }, [to, unsaved, go, auto]);
   // The browser's back button can show this page exactly as it was left.
   useEffect(() => {
     const back = (e: PageTransitionEvent) => {

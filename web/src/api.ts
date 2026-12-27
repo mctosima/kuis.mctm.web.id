@@ -10,6 +10,7 @@ export type Problem = {
     | 'quiz_not_found' | 'quiz_limit' | 'title_invalid' | 'quiz_unfinished'
     | 'quiz_changed' | 'questions_invalid' | 'question_limit' | 'quiz_too_large' | 'bad_request'
     | 'preset_not_found' | 'preset_limit' | 'preset_name_invalid' | 'preset_name_taken' | 'preset_invalid' | 'other_account'
+    | 'image_unreadable' | 'image_type' | 'image_too_large' | 'image_dimensions' | 'image_limit' | 'image_storage_full' | 'images_off'
     | 'login_required' | 'not_host' | 'login_failed' | 'login_expired' | 'email_unverified' | 'wrong_address';
   detail?: string;
   /** What is wrong in which question, with quiz_unfinished and questions_invalid. */
@@ -21,7 +22,7 @@ export type Problem = {
 /** In a release the server is on the internet; otherwise it runs in a Terminal window on the teacher's laptop. */
 export const offlineText = apiOrigin === location.origin ? id.host.offlineLocal : id.host.offline;
 
-/** Calls the server as the logged-in teacher. Rejects with a Problem. */
+/** Calls the server as the logged-in teacher. Rejects with a Problem. body: a file is sent as it is, anything else as JSON. */
 export async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET', body?: object, options?: Pick<RequestInit, 'keepalive' | 'signal'>): Promise<T> {
   let res: Response;
   try {
@@ -29,8 +30,8 @@ export async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PA
       ...options,
       method,
       credentials: 'include', // the server has its own address in a release
-      headers: body && { 'Content-Type': 'application/json' },
-      body: body && JSON.stringify(body),
+      headers: body && { 'Content-Type': body instanceof Blob ? body.type : 'application/json' },
+      body: body instanceof Blob ? body : body && JSON.stringify(body),
     });
   } catch {
     throw { kind: 'offline' } satisfies Problem;

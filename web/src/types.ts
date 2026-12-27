@@ -159,6 +159,14 @@ export interface PhoneRules {
   question_on_phone: boolean;
 }
 
+/** What an image has to be, and where it is: its address is base and then its key. */
+export interface ImageRules {
+  bytes: number;
+  /** The longest side, in pixels. */
+  side: number;
+  base: string;
+}
+
 /** Only for the editor: it contains the correct answers. */
 export interface QuizContent {
   title: string;
@@ -171,6 +179,10 @@ export interface QuizContent {
   types: Record<string, { min: number; max: number }>;
   /** Missing from an older server. A stored value that cannot be used counts as its default. */
   phone?: PhoneRules;
+  /** Missing while the server cannot store images. */
+  images?: ImageRules;
+  /** The number of the account that owns the quiz; 0 without login. */
+  host?: number;
 }
 
 /** One setting, as in server/internal/settings/defaults.json. The settings screen knows nothing else about it. */

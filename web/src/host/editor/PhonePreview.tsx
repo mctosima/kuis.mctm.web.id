@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { page, QuestionBody, QuestionHeader } from '../../player/Question';
+import { page, QuestionBody, QuestionHeader, QuestionImage } from '../../player/Question';
 import { RichText } from '../../rich/RichText';
 import { cn } from '../../shared';
 import { id } from '../../strings';
@@ -16,10 +16,12 @@ interface Props {
   index: number;
   total: number;
   phone: PhoneRules;
+  /** The address of its image. */
+  image: string | null;
 }
 
 /** The player's own screen, only to look at. It scrolls like a phone, so without a scrollbar that would take some of its width. */
-function Screen({ question: q, index, total, phone, className }: Props & { className: string }) {
+function Screen({ question: q, index, total, phone, image, className }: Props & { className: string }) {
   const or = (text: string, hint: string): ReactNode => (text.trim() ? <RichText text={text} /> : <span className="text-mute">{hint}</span>);
   return (
     // The scroller itself is not inert, or the wheel would not reach it.
@@ -28,7 +30,7 @@ function Screen({ question: q, index, total, phone, className }: Props & { class
         <QuestionHeader multiplier={phone.multiplier} deadline={null} still={phone.time_limit}>
           {id.questionOf(index + 1, total)}
         </QuestionHeader>
-        <QuestionBody text={or(q.text, id.editor.text)} options={q.options.map((option, i) => or(option, t.option(i)))} lettersOnly={!phone.question_on_phone} />
+        <QuestionBody text={or(q.text, id.editor.text)} image={image && <QuestionImage src={image} />} options={q.options.map((option, i) => or(option, t.option(i)))} lettersOnly={!phone.question_on_phone} />
       </div>
     </div>
   );

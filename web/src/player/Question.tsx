@@ -20,11 +20,15 @@ export function QuestionHeader({ children, multiplier, deadline, still }: { chil
   );
 }
 
+/** The image of a question. Only the preview shows it for now; the game follows with K-019c. */
+export const QuestionImage = ({ src }: { src: string }) => <img src={src} alt="" className="mx-auto mb-6 block max-h-64 max-w-full rounded-2xl bg-white" />;
+
 /** lettersOnly: the question is only on the screen of the class. */
-export function QuestionBody({ text, options, lettersOnly, onPick }: { text: ReactNode; options: ReactNode[]; lettersOnly: boolean; onPick?: (option: number) => void }) {
+export function QuestionBody({ text, image, options, lettersOnly, onPick }: { text: ReactNode; image?: ReactNode; options: ReactNode[]; lettersOnly: boolean; onPick?: (option: number) => void }) {
   return (
     <section className="flex flex-1 flex-col">
       <h1 className="my-6 text-2xl font-bold break-words text-balance">{lettersOnly ? id.player.pickLetter : text}</h1>
+      {!lettersOnly && image}
       <ul className={cn('mt-auto grid gap-3', lettersOnly ? 'grid-cols-2' : 'grid-cols-1')}>
         {options.map((option, i) => (
           <li key={i}>

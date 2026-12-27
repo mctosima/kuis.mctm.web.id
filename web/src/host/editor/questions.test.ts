@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeType, check, content, emptyQuestion, type Entry, explain, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules, summary } from './questions.ts';
+import { changeType, check, content, emptyQuestion, type Entry, explain, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules, setImage, summary } from './questions.ts';
 
 const rules: Rules = {
   limits: { questions: 100, text: 2000, option: 300, explanation: 2000 },
@@ -131,4 +131,30 @@ test('a phone shows a question by its own rules, then by those of the quiz', () 
 test('without the rules of the quiz, a phone shows only what is known', () => {
   assert.deepEqual(phoneRules({ ...q(1), settings: undefined }, [], rules), { time_limit: null, multiplier: 1, question_on_phone: true });
   assert.deepEqual(phoneRules(q(1), [], rules), { time_limit: 20, multiplier: 1, question_on_phone: true });
+});
+test('a question keeps its image, whatever else changes', () => {
+  const with_ = setImage(q(2), 'a.png');
+  assert.equal(with_.image, 'a.png');
+  const entry: Entry = { key: 1, q: with_ };
+  assert.equal(changeType(entry, 'true_false', rules).q.image, 'a.png');
+  assert.equal(restoreOption(removeOption(with_, 1), 1, 'b', true).image, 'a.png');
+  assert.equal(removeSetting(with_, 'time_limit').image, 'a.png');
+  assert.equal(JSON.parse(content([entry]))[0].image, 'a.png');
+  assert.equal('image' in setImage(with_), false, 'taken away, nothing of it is sent');
+  assert.equal(JSON.stringify(setImage(with_)), JSON.stringify(q(2)));
+});
+test('a new question with only an image is saved', () => {
+  const fresh: Entry = { key: 1, q: emptyQuestion(rules), fresh: true };
+  assert.equal(content([fresh]), '[]');
+  assert.equal(JSON.parse(content([{ ...fresh, q: setImage(fresh.q, 'a.png') }])).length, 1);
+});
+test('an image that the server lost is marked until another one is chosen', () => {
+  const list: Entry[] = [{ key: 1, q: q(1) }, { key: 2, q: setImage(q(1), 'gone.png') }];
+  const [first, second] = report(list, content(list), [{ question: 2, code: 'image_missing' }]);
+  assert.deepEqual(problems(first, rules), []);
+  assert.deepEqual(problems(second, rules), [{ code: 'image_missing' }]);
+  assert.equal(isDraft({ code: 'image_missing' }), false);
+  assert.match(explain({ code: 'image_missing' }, second.q, rules), /Pilih gambar lain/);
+  assert.deepEqual(summary([{ code: 'image_missing' }]), { text: 'Perlu diperbaiki: gambar', blocked: true });
+  assert.deepEqual(problems({ ...second, q: setImage(second.q) }, rules), []);
 });

@@ -26,6 +26,9 @@ test('the documented format', () => {
   const answer = read(list(one('Satu'), one('Dua')));
   assert.deepEqual(answer, { ok: true, questions: [{ number: 1, q: one('Satu') }, { number: 2, q: one('Dua') }], lost: [], cutOff: false, more: 0 });
 });
+test('an AI cannot give a question an image', () => {
+  assert.deepEqual(first(one('Satu', { image: 'a.png' })), one('Satu'));
+});
 test('a code block, text around it, a bare list, one question, and several blocks', () => {
   const both = list(one('Satu'), one('Dua'));
   for (const text of [

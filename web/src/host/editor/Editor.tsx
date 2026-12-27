@@ -1,6 +1,6 @@
 import { Check, ChevronLeft, ChevronRight, CircleAlert, ClipboardPaste, LoaderCircle, Plus, SlidersHorizontal, Smartphone, Undo2, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { call, type Problem } from '../../api';
+import { apiOrigin, call, type Problem } from '../../api';
 import { cn } from '../../shared';
 import { id } from '../../strings';
 import type { QuizContent } from '../../types';
@@ -12,12 +12,14 @@ import { copier } from './copy.ts';
 import { later, LeaveDialog, link, Opening, Scene, useLeaving } from './parts';
 import { type Held, PasteWindow } from './PasteWindow';
 import { PreviewColumn, PreviewDialog } from './PhonePreview';
+import { PictureField } from './PictureField';
 import { QuestionForm } from './QuestionForm';
 import { QuestionList } from './QuestionList';
-import { changeType, content, emptyQuestion, type Entry, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, sizeOf, type Rules } from './questions.ts';
+import { changeType, content, emptyQuestion, type Entry, explain, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, setImage, sizeOf, type Rules } from './questions.ts';
 import { inTime, refusal, refusedHost } from './saving.ts';
 import { Message, Trouble } from './Trouble';
 import { useAutosave } from './useAutosave';
+import { usePictures } from './usePictures';
 
 const t = id.editor;
 
@@ -57,7 +59,10 @@ export default function Editor({ quiz }: { quiz: string }) {
   return <Opening problem={problem} failed={t.loadFailed} onRetry={load} />;
 }
 
-type Removed = { kind: 'question'; name: string; entry: Entry; index: number } | { kind: 'option'; name: string; key: number; index: number; text: string; correct: boolean };
+type Removed =
+  | { kind: 'question'; name: string; entry: Entry; index: number }
+  | { kind: 'image'; name: string; key: number; image: string }
+  | { kind: 'option'; name: string; key: number; index: number; text: string; correct: boolean };
 
 /** On a phone, the question that is open is remembered in the browser history, so the back button returns to the list. */
 const inHistory = (): number | undefined => history.state?.soal;
@@ -103,6 +108,14 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const { dirty, saving, stop, failures, reason } = useAutosave(auto, now, blocked !== null);
   const trouble = !dirty ? null : stop && refusedHost.includes(stop) ? stop : blocked ? 'blocked' : (stop ?? (failures > 0 ? (reason ?? 'offline') : null));
 
+  const pictures = usePictures(rules.images, loaded.host, (key, image) => {
+    const put = (e: Entry) => (e.key === key ? { ...e, q: setImage(e.q, image) } : e);
+    setList((all) => all.map(put));
+    setRemoved((all) => all.map((one) => (one.kind === 'question' ? { ...one, entry: put(one.entry) } : one))); // deleted while it was on its way
+    setSaid(t.image.added);
+  });
+  const imageOf = ({ image }: Question) => (image && rules.images ? new URL(rules.images.base + image, apiOrigin).href : null);
+
   const settle = () => setList((all) => (all.some((e) => e.fresh) ? all.map((e) => ({ ...e, fresh: false })) : all));
 
   useEffect(() => {
@@ -130,8 +143,8 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     if (inside && index >= 0 && inHistory() !== undefined && inHistory() !== index) history.replaceState({ soal: index }, '');
   }, [inside, index]);
 
-  const { leaving, stay, leaveNow, link: way } = useLeaving(auto, dirty || held.questions > 0);
-  const losing = held.questions > 0 || (pasting && held.text);
+  const { leaving, stay, leaveNow, link: way } = useLeaving(auto, dirty || held.questions > 0 || pictures.busy);
+  const losing = held.questions > 0 || (pasting && held.text) || pictures.busy;
   useEffect(() => {
     if (!losing) return;
     const warn = (e: BeforeUnloadEvent) => auto.awake && e.preventDefault(); // asleep: the teacher has already chosen to leave
@@ -146,7 +159,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       (newest) => {
         if (asked !== target.current) return; // it has become another quiz
         settings.current = newest.settings;
-        setRules((old) => ({ ...old, phone: newest.phone }));
+        setRules((old) => ({ ...old, phone: newest.phone, images: newest.images }));
       },
       () => {}, // the next save says what is wrong
     );
@@ -227,10 +240,17 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     change(entry.key, (e) => ({ ...e, q: removeOption(e.q, i) }));
     later('undo');
   };
+  const dropImage = () => {
+    setRemoved((all) => [...all, { kind: 'image', key: entry.key, image: entry.q.image!, name: t.image.removed(index + 1) }]);
+    pictures.cancel(entry.key);
+    change(entry.key, (e) => ({ ...e, q: setImage(e.q) }));
+    later('undo');
+  };
   const last = removed.at(-1);
-  const home = last?.kind === 'option' ? list.find((e) => e.key === last.key) : undefined;
+  const home = last && last.kind !== 'question' ? list.find((e) => e.key === last.key) : undefined;
   const full = !last ? null
     : last.kind === 'question' ? (list.length >= rules.limits.questions ? t.undoFullQuestions : null)
+    : last.kind === 'image' ? (home?.q.image ? t.undoFullImage : null)
     : !home || home.q.options.length >= (sizeOf(rules, home.q.type)?.max ?? Infinity) ? t.undoFullOptions
     : null;
   const undo = () => {
@@ -239,12 +259,12 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       setList((all) => all.toSpliced(last.index, 0, { ...last.entry, fresh: false }));
       show(last.entry.key);
     } else {
-      change(last.key, (e) => ({ ...e, q: restoreOption(e.q, last.index, last.text, last.correct) }));
+      change(last.key, (e) => ({ ...e, q: last.kind === 'image' ? setImage(e.q, last.image) : restoreOption(e.q, last.index, last.text, last.correct) }));
       if (last.key !== open) show(last.key);
     }
     setRemoved((all) => all.slice(0, -1));
     setSaid(t.undone);
-    later(last.kind === 'question' ? 'q-title' : 'q-options');
+    later({ question: 'q-title', image: 'q-image', option: 'q-options' }[last.kind]);
   };
   const lostCorrect = entry !== undefined && entry.q.correct === 0 && removed.some((r) => r.kind === 'option' && r.key === entry.key && r.correct);
 
@@ -254,7 +274,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     const issue = wrong[at].find((i) => !isDraft(i)) ?? wrong[at][0];
     const places: Record<string, string> = {
       explanation_too_long: 'q-explanation', correct_missing: 'q-options', correct_invalid: 'q-options', options_too_few: 'q-options', options_too_many: 'q-options',
-      type_unknown: 'q-type', setting_invalid: 'q-setting',
+      type_unknown: 'q-type', setting_invalid: 'q-setting', image_missing: 'q-image',
     };
     const place = issue?.option ? `q-option-${issue.option}` : (places[issue?.code ?? ''] ?? 'q-text');
     setTimeout(() => {
@@ -290,6 +310,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     wayOut('newest', async () => {
       const newest = await inTime<QuizContent>(path(target.current));
       const next = entries(newest);
+      pictures.cancelAll();
       setRules(newest);
       settings.current = newest.settings;
       setTitle(newest.title);
@@ -301,17 +322,18 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       if (!next.length && inside) toList();
     });
 
-  const preview = entry && { question: entry.q, index, total: list.length, phone: phoneRules(entry.q, wrong[index], rules) };
+  const lostImage = wrong[index]?.find((i) => i.code === 'image_missing');
+  const preview = entry && { question: entry.q, index, total: list.length, phone: phoneRules(entry.q, wrong[index], rules), image: lostImage ? null : imageOf(entry.q) };
 
   const pill = 'rounded-full bg-tile px-3 py-1.5';
   const status = trouble ? (
     <button type="button" onClick={() => (window.scrollTo(0, 0), box.current?.focus())} className={cn('inline-flex min-h-11 items-center gap-2 font-semibold text-bad', pill)}>
       <CircleAlert aria-hidden className="size-5 shrink-0" /> {t.notSaved}
     </button>
-  ) : list.length === 0 && !dirty ? null : (
+  ) : list.length === 0 && !dirty && !pictures.busy ? null : (
     <p id="status" className={cn('inline-flex items-center gap-2 text-mute', pill)}>
-      {dirty ? <LoaderCircle aria-hidden className="size-5 shrink-0" /> : <Check aria-hidden className="size-5 shrink-0" />}
-      {dirty ? t.saving : t.saved}
+      {dirty || pictures.busy ? <LoaderCircle aria-hidden className="size-5 shrink-0" /> : <Check aria-hidden className="size-5 shrink-0" />}
+      {dirty || pictures.busy ? t.saving : t.saved}
     </p>
   );
   const hasRoom = list.length < rules.limits.questions;
@@ -448,6 +470,19 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
                         <Smartphone aria-hidden className="size-5" /> {t.preview.open}
                       </HostButton>
                     }
+                    picture={
+                      <PictureField
+                        has={entry.q.image !== undefined}
+                        src={imageOf(entry.q)}
+                        work={pictures.works.get(entry.key)}
+                        missing={lostImage && explain(lostImage, entry.q, rules)}
+                        on={rules.images !== undefined}
+                        onPick={(file) => pictures.add(entry.key, file)}
+                        onAgain={() => pictures.again(entry.key)}
+                        onCancel={() => pictures.cancel(entry.key)}
+                        onRemove={dropImage}
+                      />
+                    }
                     onChange={(q) => change(entry.key, (e) => ({ ...e, q }))}
                     onType={(type) => change(entry.key, (e) => changeType(e, type, rules))}
                     onRemoveOption={dropOption}
@@ -507,7 +542,8 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       />
       {asking && <Confirm title={t.newestTitle} body={t.newestBody} action={t.newestAction} onClose={() => setAsking(false)} onConfirm={openNewest} />}
       {leaving && trouble && <LeaveDialog onStay={stay} onLeave={leaveNow} />}
-      {leaving && !dirty && held.questions > 0 && <LeaveDialog title={t.paste.leaveTitle} body={t.paste.leaveBody(held.questions)} action={t.paste.leave} onStay={stay} onLeave={leaveNow} />}
+      {leaving && !trouble && pictures.busy && <LeaveDialog title={t.image.leaveTitle} body={t.image.leaveBody} action={t.paste.leave} onStay={stay} onLeave={leaveNow} />}
+      {leaving && !dirty && !pictures.busy && held.questions > 0 && <LeaveDialog title={t.paste.leaveTitle} body={t.paste.leaveBody(held.questions)} action={t.paste.leave} onStay={stay} onLeave={leaveNow} />}
     </div>
   );
 }
