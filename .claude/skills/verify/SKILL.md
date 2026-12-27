@@ -29,8 +29,9 @@ Bila Martin meminta tidak diverifikasi sekarang, lewati dan tulis "belum diverif
 - Rumus dan kode: `main-rumus.mjs`, dengan cara yang sama (sekitar 1,5 menit).
 - Tempel dari AI: `main-tempel.mjs`, dengan cara yang sama (kurang dari 1 menit).
 - Masuk sebagai peserta, dengan dan tanpa nomor ID: `main-nomor.mjs`, dengan cara yang sama (kurang dari 1 menit).
+- Laporan dan berkas CSV: `main-laporan.mjs` (kurang dari 1 menit). Servernya harus menyala dengan database (`KUIS_DB_URL`), dengan semua migrasi di `supabase/`.
 - **Jalankan hanya skrip dan tes yang terkait dengan perubahannya.** GitHub menjalankan semuanya untuk setiap PR yang mengubah kode (tes bernama
-  `browser` dan `game`), beberapa bagian sekaligus, dan menyimpan tangkapan layarnya 7 hari di halaman tes. Tulis di teks PR mana yang hanya
+  `browser` dan `game`, dan `database` untuk `main-laporan.mjs`), beberapa bagian sekaligus, dan menyimpan tangkapan layarnya 7 hari di halaman tes. Tulis di teks PR mana yang hanya
   diuji di GitHub. Bila Chrome tidak ada di cloud, andalkan tes itu dan katakan terus terang.
 - Skrip baru ditambahkan ke bagian yang paling singkat di `.github/workflows/ci.yml`. Alur baru yang penting ditambahkan ke `main-kuis.mjs`.
 - Fitur yang bisa dimatikan dicoba dalam keadaan hidup **dan** mati.

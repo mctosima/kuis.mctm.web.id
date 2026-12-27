@@ -35,7 +35,13 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 - "Tempel dari AI" in the question editor (K-018): copy a prompt for any AI, paste its answer, check every question, and add the good ones. Questions with a mistake say why and can be fixed
   there, formulas that lost their backslashes can be repaired, and an answer that was cut off keeps its complete questions. Nothing is saved before the teacher adds it.
 - A quiz can ask players for an ID number, such as a NIM, separate from their name (K-025). The teacher chooses off, optional, or required in the settings, and can change what it is
-  called and the hint below it. The number is not shown on the projector or on any phone. For now it is only stored; the report will show it later (K-033).
+  called and the hint below it. The number is not shown on the projector or on any phone. Only the teacher sees it, in the report.
+- Every finished game has a report (K-033), in "Laporan" and from the final screen, also when its quiz was deleted. It needs a database.
+  - Per question: how many chose each option, before and after the discussion, and how many did not answer.
+  - Per player: the ID number, the number correct, and the game points, which stay separate. A setting decides which round counts after a revote.
+  - "Unduh CSV" saves the results for a spreadsheet. ID numbers keep their leading zeros, and nothing that a player typed can run as a formula.
+  - A report opens without names, because it may be opened on the projector. It also hides correct answers that the quiz never shows to the class, until the teacher asks for them.
+  - Just after a game, the report waits until all answers are saved. When some may be missing, it says so.
 - A waiting room can be closed with "Tutup ruang".
 - The server refuses floods of connections, wrong codes, and login requests from one address (K-052). A class that shares one Wi-Fi stays far below the limits,
   and another website that somebody there has open cannot use them up.

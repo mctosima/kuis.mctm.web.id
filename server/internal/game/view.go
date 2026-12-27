@@ -92,6 +92,7 @@ type HostView struct {
 	Leaderboard    []ScoreRow   `json:"leaderboard,omitempty"`
 	Podium         []ScoreRow   `json:"podium,omitempty"`
 	Key            []RecapEntry `json:"key,omitempty"`
+	Report         int64        `json:"report,omitempty"` // on the final screen, the number of its report; none without a database
 }
 
 type SeatView struct {
@@ -280,11 +281,7 @@ func (g *Game) hostState(now time.Time) State {
 		g.phase == discussion && it.rules.ShowDistribution
 	if show {
 		for _, r := range it.rounds {
-			counts := make([]int, len(it.order))
-			for _, a := range r.answers {
-				counts[slices.Index(it.order, a.option)]++
-			}
-			h.Distributions = append(h.Distributions, counts)
+			h.Distributions = append(h.Distributions, it.distribution(r))
 		}
 	}
 	if g.phase == result && g.counts(it) && g.rules.LeaderboardShow == "after_each" {
@@ -294,6 +291,9 @@ func (g *Game) hostState(now time.Time) State {
 }
 
 func (g *Game) fillFinish(h *HostView) {
+	if g.played() {
+		h.Report = g.id
+	}
 	if g.rules.PodiumEnabled {
 		h.Podium = g.scoreRows(3, nil)
 	}

@@ -1,9 +1,9 @@
-import { Lock, LockOpen, Maximize, Users } from 'lucide-react';
+import { ExternalLink, Lock, LockOpen, Maximize, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../shared';
 import { id } from '../strings';
 import type { GameState, Seat } from '../types';
-import { HostButton } from './HostButton';
+import { HostButton, HostLink, reportAddress } from './HostButton';
 import { Confirm, Modal } from './Modal';
 
 const t = id.host;
@@ -80,9 +80,18 @@ export function ControlBar({ state, send, onNew }: Props) {
       <nav aria-label={t.controls} className="fixed inset-x-0 bottom-0 z-40 flex justify-center max-md:px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className={bar}>
           {state.phase === 'finished' ? (
-            <HostButton primary onClick={onNew} className={mainButton}>
-              {t.again}
-            </HostButton>
+            <>
+              {/* Beside this screen, not over it. The report opens without a name or an ID number, because the class may see that tab too. */}
+              {host.report && (
+                <HostLink href={reportAddress(host.report)} target="_blank" aria-label={id.report.openLabel} className="max-md:min-h-[44px] max-md:grow pointer-coarse:min-h-[44px]">
+                  {id.report.open}
+                  <ExternalLink aria-hidden className="size-5" />
+                </HostLink>
+              )}
+              <HostButton primary onClick={onNew} className={mainButton}>
+                {t.again}
+              </HostButton>
+            </>
           ) : (
             <>
               <HostButton onClick={() => setDialog('end')} className="text-mute">

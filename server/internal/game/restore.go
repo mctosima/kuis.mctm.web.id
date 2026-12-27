@@ -32,9 +32,9 @@ func (h *Hub) Restore(ctx context.Context) (int, error) {
 			continue
 		}
 		h.keepRecording(g)
-		if g.phase == finished {
-			g.recordScores() // the restart may have come first
-		} else if s.Idle >= h.limits.ResumeWithin {
+		// A finished game without scores stays so: the server stopped before everything was stored, and answers may
+		// be missing. New scores would hide that from its report.
+		if g.phase != finished && s.Idle >= h.limits.ResumeWithin {
 			g.finish(h.now())
 			g.recordProgress()
 		}

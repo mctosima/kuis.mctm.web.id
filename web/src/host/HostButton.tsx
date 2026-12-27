@@ -22,6 +22,9 @@ const look = ({ primary, danger }: Look, className?: string) =>
 export const listAddress = '/host?daftar';
 export const settingsAddress = (quiz: number | string) => `/host?atur=${encodeURIComponent(quiz)}`;
 
+/** Without a number, the list of all finished games. */
+export const reportAddress = (game?: number) => (game === undefined ? '/host?laporan' : `/host?laporan=${game}`);
+
 /** Goes on with the newest game of this browser, and takes it over from the window that is running it. */
 export const resumeAddress = '/host?lanjut';
 

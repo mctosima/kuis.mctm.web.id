@@ -43,6 +43,9 @@ type write struct {
 	sql  string
 	args []any
 	done func()
+	// score is stored only when nothing before it in its lane was given up. So a finished game in which a player
+	// has no score may miss something, and its report says so.
+	score bool
 }
 
 // Store queues writes in lanes: one per player and one per game. A lane keeps its
@@ -62,6 +65,7 @@ type Store struct {
 	lanes   map[string][]write       // a lane exists while it has work, queued or running
 	ready   []string                 // lanes that no writer is working on
 	failed  map[string]time.Duration // lanes whose last try failed, and their next pause
+	damaged map[string]bool          // lanes in which a write was given up
 	closing bool
 }
 
@@ -116,7 +120,7 @@ func Open(ctx context.Context, address, password string) (*Store, error) {
 		pool.Close()
 		return nil, err
 	}
-	s := &Store{pool: pool, lanes: map[string][]write{}, failed: map[string]time.Duration{}, accounts: known, desk: desk}
+	s := &Store{pool: pool, lanes: map[string][]write{}, failed: map[string]time.Duration{}, damaged: map[string]bool{}, accounts: known, desk: desk}
 	s.ctx, s.giveUp = context.WithCancel(context.Background())
 	s.changed = sync.NewCond(&s.mu)
 	for range writers {
@@ -307,7 +311,11 @@ func (s *Store) work() {
 // save stores all taken lanes at once and empties the ones that succeeded.
 func (s *Store) save(taken map[string][]write) error {
 	var all []write
-	for _, writes := range taken {
+	for lane, writes := range taken {
+		if s.isDamaged(lane) {
+			writes = slices.DeleteFunc(writes, func(w write) bool { return w.score })
+			taken[lane] = writes
+		}
 		all = append(all, writes...)
 	}
 	err := s.send(all)
@@ -323,6 +331,9 @@ func (s *Store) save(taken map[string][]write) error {
 	// One write of this lane can never succeed. Skip it, but not the others.
 	for lane, writes := range taken {
 		for i, w := range writes {
+			if w.score && s.isDamaged(lane) {
+				continue
+			}
 			err := s.send([]write{w})
 			if err != nil && !refused(err) {
 				taken[lane] = writes[i:]
@@ -330,11 +341,36 @@ func (s *Store) save(taken map[string][]write) error {
 			}
 			if err != nil {
 				log.Printf("database: gave up on one write: %v", err)
+				s.damage(lane)
 			}
 		}
 		taken[lane] = nil
 	}
 	return nil
+}
+
+func (s *Store) damage(lane string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.damaged[lane] = true
+}
+
+func (s *Store) isDamaged(lane string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.damaged[lane]
+}
+
+// saving reports whether something about a player of this game still waits to be written.
+func (s *Store) saving(game int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for lane := range s.lanes {
+		if strings.HasPrefix(lane, playerLane(game, "")) {
+			return true
+		}
+	}
+	return false
 }
 
 // send runs the writes in one round trip and one transaction.
@@ -430,19 +466,19 @@ func queueQuizFile(batch *pgx.Batch, q game.Quiz) error {
 func (s *Store) LoadGames(ctx context.Context, finishedAfter time.Time) (list []game.SavedGame, err error) {
 	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err = pgx.BeginTxFunc(ctx, s.pool, snapshot, func(tx pgx.Tx) error {
-		list, err = loadGames(ctx, tx, finishedAfter)
+		list, err = loadGames(ctx, tx, `finished_at is null or finished_at > $1`, finishedAfter)
 		return err
 	})
 	return list, err
 }
 
-func loadGames(ctx context.Context, tx pgx.Tx, finishedAfter time.Time) ([]game.SavedGame, error) {
+func loadGames(ctx context.Context, tx pgx.Tx, which string, args ...any) ([]game.SavedGame, error) {
 	rows, err := tx.Query(ctx, `
-		select id, title, code, coalesce(host_id, 0), host_token_hash, settings, items, phase, item, locked, progress, finished_at,
+		select id, title, code, coalesce(host_id, 0), host_token_hash, settings, items, phase, item, locked, progress, created_at, finished_at,
 			extract(epoch from now() - greatest(updated_at, -- by the database's clock alone
 				(select max(joined_at) from kuis.players where game_id = games.id),
 				(select max(saved_at) from kuis.answers where game_id = games.id)))::float8
-		from kuis.games where finished_at is null or finished_at > $1 order by id`, finishedAfter)
+		from kuis.games where `+which+` order by id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +490,7 @@ func loadGames(ctx context.Context, tx pgx.Tx, finishedAfter time.Time) ([]game.
 		var finishedAt *time.Time
 		var idle float64
 		if err := rows.Scan(&g.ID, &g.Title, &g.Code, &g.Host, &g.HostTokenHash, &values, &items,
-			&g.Progress.Phase, &g.Progress.Item, &g.Progress.Locked, &progress, &finishedAt, &idle); err != nil {
+			&g.Progress.Phase, &g.Progress.Item, &g.Progress.Locked, &progress, &g.OpenedAt, &finishedAt, &idle); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -545,7 +581,7 @@ func (s *Store) AddAnswer(id int64, a game.AnswerRecord, saved func()) {
 
 func (s *Store) SetScore(id int64, player string, score int) {
 	s.add(playerLane(id, player), write{
-		sql: `update kuis.players set score = $3 where game_id = $1 and id = $2`, args: []any{id, player, score}})
+		sql: `update kuis.players set score = $3 where game_id = $1 and id = $2`, args: []any{id, player, score}, score: true})
 }
 
 func (s *Store) SetProgress(id int64, p game.ProgressRecord) {
