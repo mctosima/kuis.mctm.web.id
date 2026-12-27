@@ -303,6 +303,9 @@ func (s *server) saveQuestions(w http.ResponseWriter, r *http.Request, host int6
 		var unknown []library.Issue
 		unknown, err = s.unknownImages(r.Context(), host, *ask.Questions)
 		issues, ok = append(issues, unknown...), len(unknown) == 0
+		if err == nil && !ok { // the images are not what is wrong when the quiz is of another host, or gone
+			_, err = s.quizzes.Quiz(r.Context(), host, id)
+		}
 	}
 	if err == nil && !ok {
 		reply(w, http.StatusUnprocessableEntity, map[string]any{"error": "questions_invalid", "issues": issues})

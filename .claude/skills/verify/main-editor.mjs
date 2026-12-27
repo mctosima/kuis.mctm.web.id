@@ -676,12 +676,45 @@ await run('Gambar soal', async () => {
     return document.querySelector('#q-text').dispatchEvent(type === 'paste' ? new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }) : new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
   }, [type, garis.buffer.toString('base64'), text]);
   is('text with a picture of itself is pasted as text', [await give('paste', 'sel'), await t.page.locator('#status', { hasText: 'Mengunggah' }).count()], [true, 0]);
+  await input.setInputFiles(garis);
+  is('an image that was chosen in its field keeps the focus there', await soon(t.focus, 'q-image'), 'q-image');
+  await t.see('Gambar soal 3 diganti.');
   for (const way of ['paste', 'drop']) {
+    await t.page.locator('#q-text').click();
+    await t.page.keyboard.press(lineEnd);
     const last = await t.page.locator('#q-image img').getAttribute('src').catch(() => null);
     is(`${way}: the browser does nothing else with it`, await give(way), false);
-    is(`${way}: it becomes the image`, await soon(async () => { const now = await t.page.locator('#q-image img').getAttribute('src'); return now !== last; }, true));
+    is(`${way}: it becomes the image`, await soon(async () => { const now = await t.page.locator('#q-image img').getAttribute('src'); return now !== last; }, true), true);
+    await sleep(100);
+    await t.page.keyboard.type(` ${way}`);
+    is(`${way}: the next keys still go into the text`, [await t.focus(), (await t.value('q-text')).endsWith(` ${way}`)], ['q-text', true]);
   }
   await t.saved();
+
+  // Keluar sementara gambarnya masih diunggah: gambar yang lalu masuk disimpan dulu, juga bila penyimpanannya lambat atau baru berhasil sesudah diulang.
+  for (const [how, answer] of [['a slow save', { wait: 1000 }], ['a lost connection', 'putus']]) {
+    await t.page.locator('ol button').nth(0).click();
+    await sleep(5000); // penyimpanan berikutnya tidak perlu menunggu
+    const arrive = slow(), asked = sent, puts = t.puts.length, [last] = await keys();
+    t.dialogs.length = 0;
+    await input.setInputFiles(garis);
+    while (sent === asked) await sleep(50);
+    await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+    await t.see('Masih ada gambar yang belum terunggah');
+    t.answer = answer;
+    arrive();
+    if (answer === 'putus') {
+      await t.see('Kalau keluar sekarang, perubahan itu hilang.');
+      is(`${how}: the page stays`, [new URL(t.page.url()).search, (await keys())[0] === last], [`?edit=${id}`, true]);
+      t.answer = null;
+    }
+    await t.page.waitForURL((url) => !url.search.includes('edit'), { timeout: 15_000 });
+    const [now] = await keys();
+    is(`${how}: the image that lands while leaving is stored first`, [t.puts.length > puts, Boolean(now) && now !== last, t.dialogs], [true, true, []]);
+    t.answer = reply = null;
+    await t.open(`/host?edit=${id}`);
+    await t.button('Ganti gambar soal ini').waitFor();
+  }
 
   // Salinan, dan gambar yang tidak dikenal server.
   const all = await keys(), copied = await send('POST', '/api/quizzes', { title: `Salinan gambar ${stamp}`, from: id });
@@ -726,6 +759,31 @@ await run('Gambar soal', async () => {
   await u.saved();
   is('and a save keeps the image', [(await stored(copy))[1].image, (await stored(copy))[1].explanation], [there, 'Tetap']);
   await u.page.close();
+
+  // Halaman dari server lama belum tahu akunnya. Yang sudah diketahui tidak pernah diganti: halaman ini milik akun itu.
+  const w = await screen(null), hosts = [];
+  let says = {};
+  await w.page.route(`**/api/quizzes/${copy}/questions`, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const res = await route.fetch(), { images, host, ...body } = await res.json();
+    return route.fulfill({ response: res, json: { ...body, ...(says && { images, host, ...says }) } });
+  });
+  await w.page.route('**/api/images?*', (route) => { hosts.push(new URL(route.request().url()).searchParams.get('host')); return route.fallback(); });
+  says = null;
+  await w.open(`/host?edit=${copy}`);
+  is('a page from before images has no field', await w.page.locator('#q-image').count(), 0);
+  for (says of [{}, { host: 5 }]) {
+    const read = w.page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith('/questions'));
+    await w.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await read;
+    await w.page.locator('#q-image').waitFor();
+    await sleep(100);
+    await w.page.locator('#q-image input').setInputFiles(garis);
+    await w.button('Ganti gambar soal ini').waitFor();
+    await w.saved();
+  }
+  is('it learns whose quiz it is, and keeps that', hosts, ['0', '0']);
+  await w.page.close();
 
   const p = await screen(copy, 'phone');
   await p.page.locator('ol button').nth(1).click();

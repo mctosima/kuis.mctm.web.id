@@ -1,5 +1,6 @@
 import { Check, ChevronLeft, ChevronRight, CircleAlert, ClipboardPaste, LoaderCircle, Plus, SlidersHorizontal, Smartphone, Undo2, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { apiOrigin, call, type Problem } from '../../api';
 import { cn } from '../../shared';
 import { id } from '../../strings';
@@ -80,6 +81,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const [title, setTitle] = useState(loaded.title);
   const [rules, setRules] = useState<Rules>(loaded);
   const settings = useRef(loaded.settings);
+  const host = useRef(loaded.host); // whose quiz it is; it can become a copy of another account
   const [list, setList] = useState(() => entries(loaded));
   const [open, setOpen] = useState<number | null>(() => (list[inHistory() ?? 0] ?? list[0])?.key ?? null);
   /** On a phone the list and the question are two screens. */
@@ -153,29 +155,32 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       const old = list[at]?.q.image;
       if (document.getElementById('q-image')?.contains(document.activeElement)) later('q-image');
       const place = (e: Entry): Entry => (e.key === key ? { ...e, q: setImage(e.q, image) } : e);
-      setList((all) => all.map(place));
-      setRemoved((all) => [
-        ...all.map((r) => (r.kind === 'question' ? { ...r, entry: place(r.entry) } : r)),
-        ...(old ? [{ kind: 'image' as const, name: t.image.replaced(at + 1), key, image: old, now: image }] : []),
-      ]);
+      // At once, so the page already counts as unsaved when the upload stops doing so. In between, a teacher who is leaving would lose the image.
+      flushSync(() => {
+        setList((all) => all.map(place));
+        setRemoved((all) => [
+          ...all.map((r) => (r.kind === 'question' ? { ...r, entry: place(r.entry) } : r)),
+          ...(old ? [{ kind: 'image' as const, name: t.image.replaced(at + 1), key, image: old, now: image }] : []),
+        ]);
+      });
       if (at >= 0 && !old) setSaid(t.image.added(at + 1));
       setTimeout(() => auto.leave()); // once the page knows of it, saving need not wait
     };
   });
   const addImage = (key: number, file: Blob) => {
-    const { images, host } = rules;
+    const { images } = rules;
     if (!images) return;
     let ready: Blob | undefined; // trying again starts with sending
     void uploads.start(key, async () => {
       ready ??= await prepare(file, images);
-      return (await inTime<{ key: string }>(`/api/images?host=${host}`, 'POST', ready)).key;
+      if (host.current === undefined) throw { kind: 'failed' } satisfies Problem; // without it, the image could go to another account
+      return (await inTime<{ key: string }>(`/api/images?host=${host.current}`, 'POST', ready)).key;
     });
-    later('q-image');
   };
   const receive = (event: { preventDefault: () => void }, file?: File) => {
     if (!rules.images || !file || !entry) return;
     event.preventDefault();
-    addImage(entry.key, file);
+    addImage(entry.key, file); // the focus stays, because the teacher can be typing
   };
 
   const { leaving, stay, leaveNow, link: way } = useLeaving(auto, dirty || held.questions > 0 || lostImage);
@@ -194,6 +199,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       (newest) => {
         if (asked !== target.current) return; // it has become another quiz
         settings.current = newest.settings;
+        host.current ??= newest.host;
         setRules((old) => ({ ...old, phone: newest.phone, images: newest.images }));
       },
       () => {}, // the next save says what is wrong
@@ -335,10 +341,25 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       target.current = made.id;
       setQuiz(made.id);
       setTitle(made.title);
-      setRules((old) => ({ ...old, phone: made.phone }));
+      setRules((old) => ({ ...old, phone: made.phone, images: made.images }));
+      // Another account has none of the images, also not those that "Kembalikan" would bring back.
+      const other = made.host !== host.current;
+      const gone = (image?: string) => image !== undefined && (other || made.leftOut.includes(image));
+      host.current = made.host;
+      // Before saving starts again, or the images would be sent once more.
+      flushSync(() => {
+        setList((all) => all.map((e) => (e.q.image && made.leftOut.includes(e.q.image) ? { ...e, q: setImage(e.q) } : e)));
+        setRemoved((all) =>
+          all.flatMap((r): Removed[] =>
+            r.kind === 'image' ? (gone(r.image) ? [] : [{ ...r, now: gone(r.now) ? undefined : r.now }])
+            : r.kind === 'question' && gone(r.entry.q.image) ? [{ ...r, entry: { ...r.entry, q: setImage(r.entry.q) } }]
+            : [r],
+          ),
+        );
+      });
       history.replaceState(history.state, '', address(made.id)); // a reload opens the new quiz
       auto.adopt(made.content, made.revision); // what was typed in the meantime is saved next
-      setTold(stop === 'quiz_changed' ? `${t.asNewDone(made.title)} ${t.oldKept}` : t.asNewDone(made.title));
+      setTold([t.asNewDone(made.title), stop === 'quiz_changed' && t.oldKept, made.leftOut.length > 0 && t.image.leftOut(made.leftOut.length)].filter(Boolean).join(' '));
     });
   const openNewest = () =>
     wayOut('newest', async () => {
@@ -346,6 +367,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       const next = entries(newest);
       setRules(newest);
       settings.current = newest.settings;
+      host.current = newest.host;
       setTitle(newest.title);
       setList(next);
       setOpen(next[0]?.key ?? null);
@@ -522,7 +544,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
                           upload={sending.get(entry.key)}
                           unknown={noImage}
                           address={address(quiz)}
-                          onFile={rules.images && ((file) => addImage(entry.key, file))}
+                          onFile={rules.images && ((file) => (addImage(entry.key, file), later('q-image')))}
                           onCancel={() => (uploads.cancel(entry.key), later('q-image'))}
                           onRemove={dropImage}
                         />

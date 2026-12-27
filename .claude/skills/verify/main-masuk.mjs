@@ -5,7 +5,7 @@
 // Yang diperiksa: keluar di satu jendela menutup kuis di jendela lain, juga layar akhirnya; muat ulang, tombol kembali, dan /host?lanjut tidak membukanya
 // lagi; pengajar berikutnya tidak ditawari dan ditolak; pengajar pertama bisa melanjutkan sesudah masuk lagi, juga bila pengajar berikutnya membuka ruang
 // sendiri; layar akhir yang sudah ditutup server dan jendela yang masuknya sudah kedaluwarsa juga tertutup;
-// preset tersembunyi begitu pengajarnya keluar, juga namanya di pemberitahuan "Urungkan", dan halaman yang tertinggal tidak menyentuh preset pengajar berikutnya; masuk yang ditolak dan keluar tanpa internet tidak mengganggu kuis; layar akhir kembali sesudah masuk lagi.
+// gambar soal yang tidak ikut ke akun berikutnya; preset tersembunyi begitu pengajarnya keluar, juga namanya di pemberitahuan "Urungkan", dan halaman yang tertinggal tidak menyentuh preset pengajar berikutnya; masuk yang ditolak dan keluar tanpa internet tidak mengganggu kuis; layar akhir kembali sesudah masuk lagi.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -336,6 +336,61 @@ await older.close();
   ok((await shows(other, 'akun lain sedang masuk')) && (await sheet(other).count()) === 0, 'a save from the page of another teacher is refused');
   ok(JSON.stringify(await own()) === '["Rahasia Ani"]', 'and nothing was added to the presets of the one who is logged in');
   for (let i = problems.length; i-- > before;) if (/status of (401|403|404)/.test(problems[i])) problems.splice(i, 1); // the refusals themselves
+  await shared.close();
+}
+
+// Gambar soal: "Simpan sebagai kuis baru" di halaman yang ditinggal terbuka. Akun yang sama tetap punya gambarnya; akun berikutnya mendapat semuanya kecuali gambar itu.
+{
+  const shared = await device({ viewport: { width: 1280, height: 860 } }), mine = await open(shared, '/host'), other = await open(shared, '/host');
+  const send = (method, path, data) => shared.request.fetch(base + path, { method, data }).then((r) => r.json());
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  const picture = async () => (await send('POST', '/api/images', png)).key;
+  const q = (text, image) => ({ type: 'true_false', text, options: ['Benar', 'Salah'], correct: 1, explanation: '', ...(image && { image }) });
+  const quizOf = async (title, questions) => {
+    const { id } = await send('POST', '/api/quizzes', { title }), { revision } = await send('GET', `/api/quizzes/${id}/questions`);
+    await send('PUT', `/api/quizzes/${id}/questions`, { revision, questions });
+    return id;
+  };
+  const before = problems.length, saved = () => mine.locator('#status', { hasText: 'Tersimpan' }).waitFor();
+  const read = async () => { const id = new URL(mine.url()).searchParams.get('edit'); return [id, (await send('GET', `/api/quizzes/${id}/questions`)).questions]; };
+  const asNew = async (text) => {
+    await mine.locator('#q-explanation').fill(text);
+    await button(mine, 'Simpan sebagai kuis baru').click();
+    await mine.getByText('Tulisanmu sekarang ada di kuis baru').waitFor();
+    await saved();
+  };
+  await logIn(mine, A);
+  const pictures = [await picture(), await picture(), await picture()];
+  const first = await quizOf('Bergambar', [q('Satu', pictures[0]), q('Dua', pictures[1]), q('Tiga'), q('Empat', pictures[2])]);
+  await mine.goto(`${base}/host?edit=${first}`);
+  await button(mine, 'Ganti gambar soal ini').waitFor();
+  await send('DELETE', `/api/quizzes/${first}`);
+  await asNew('Dari Ani');
+  const [second, whole] = await read();
+  ok(JSON.stringify(whole.map((x) => x.image)) === JSON.stringify([pictures[0], pictures[1], undefined, pictures[2]]) && !(await mine.getByText('tidak ikut tersimpan').count()), 'the same teacher keeps all images in the new quiz');
+
+  await mine.locator('ol button').nth(3).click();
+  await button(mine, 'Hapus gambar soal ini').click(); // "Kembalikan" tidak boleh membawanya ke akun berikutnya
+  await saved();
+  await mine.locator('ol button').nth(0).click();
+  await other.goto(`${base}/host?daftar`);
+  await button(other, 'Keluar').click();
+  await logIn(other, B);
+  await asNew('Terakhir');
+  const [third, rest] = await read(), list = (await send('GET', '/api/quizzes')).quizzes;
+  ok(third !== second && rest.map((x) => x.text).join() === 'Satu,Dua,Tiga,Empat' && rest[0].explanation === 'Terakhir' && rest.every((x) => !x.image), 'the next teacher gets every question, without the images');
+  ok(await seen(mine.getByText('2 gambar tidak ikut tersimpan')), 'and hears how many images are missing');
+  ok(list.length > 0 && list.every((x) => x.questions > 0 || !x.title.includes('Bergambar')), 'no empty quiz is left behind');
+  ok((await button(mine, 'Kembalikan').count()) === 0 && (await mine.getByText('belum tersimpan').count()) === 0, 'nothing on the page brings an image of the other account back');
+  await shot(mine, 'gambar-akun-lain');
+  await mine.setViewportSize({ width: 360, height: 780 });
+  await shot(mine, 'gambar-akun-lain-hp');
+  await mine.setViewportSize({ width: 1280, height: 860 });
+  await mine.locator('#q-image input').setInputFiles({ name: 'titik.png', mimeType: 'image/png', buffer: png });
+  await button(mine, 'Ganti gambar soal ini').waitFor({ timeout: 5000 }).catch(() => {});
+  await saved().catch(() => {});
+  ok(Boolean((await read())[1][0].image), 'and an image that they add goes to their own account');
+  for (let i = problems.length; i-- > before;) if (/status of (401|403|404|422)/.test(problems[i])) problems.splice(i, 1); // the refusals themselves
   await shared.close();
 }
 

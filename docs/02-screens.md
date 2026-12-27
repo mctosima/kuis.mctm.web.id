@@ -95,6 +95,7 @@ How it works, at `/host?edit=12`:
 - **An image** is added below the question with "Tambah gambar", or by pasting or dropping it on the question. "Ganti" and "Hapus" stand below it, and "Kembalikan" undoes both. While images are
   off on the server, there is no such button.
   - While it is uploaded, the teacher can go on with this or another question. The status says "Mengunggah…", and leaving the page warns.
+  - "Simpan sebagai kuis baru" keeps the images. When another account is logged in by then, everything except the images goes along, and the page says how many are missing.
   - When it fails, the question says why and what to do, and offers "Coba lagi" when that can help. The list and the status show it too, so it is noticed from another question.
 - **The phone preview shows the open question as players see it,** while typing. It stands beside the question in windows of 1280 px and wider. In smaller ones
   "Lihat di HP" opens it, on a phone over the whole screen.

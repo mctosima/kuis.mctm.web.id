@@ -295,9 +295,23 @@ func TestQuestionsUseOnlyOwnImages(t *testing.T) {
 		t.Errorf("the start page, which may be on the projector, gets an image: %s", got)
 	}
 
+	// A quiz of another host, or one that is gone, gets the answer that it gets without images, whatever the image is.
+	foreign, err := s.quizzes.AddQuiz(t.Context(), 2, game.Quiz{Title: "Milik orang lain"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{foreign, 999} {
+		for _, key := range []string{"", mine, theirs, "made up"} {
+			body, _ := json.Marshal(ask{"revision": "", "questions": []settings.Question{{Type: "true_false", Text: "Uji", Options: []string{"Benar", "Salah"}, Correct: 1, Image: key}}})
+			if got := strings.TrimSpace(call(s.saveQuestions, id, string(body))); got != `404 {"error":"quiz_not_found"}` {
+				t.Errorf("quiz %d, image %q: %s", id, key, got)
+			}
+		}
+	}
+
 	// A copy keeps them.
 	call(s.addQuiz, 0, fmt.Sprintf(`{"title":"Salinan","from":%d}`, id))
-	if got := stored(id + 1); !slices.Equal(got, good) {
+	if got := stored(foreign + 1); !slices.Equal(got, good) {
 		t.Errorf("the copy has %q", got)
 	}
 

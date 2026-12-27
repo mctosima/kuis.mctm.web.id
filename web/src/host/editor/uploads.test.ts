@@ -25,6 +25,13 @@ test('each image lands on its own question, in whatever order they arrive', asyn
   assert.equal(uploads.all.size, 0);
 });
 
+test('an image is on its way until it has landed, so a page that is being left never misses it', async () => {
+  let during: boolean | undefined;
+  const uploads: Uploads = new Uploads(() => (during = uploads.all.has(1)));
+  await uploads.start(1, async () => 'a');
+  assert.deepEqual([during, uploads.all.has(1)], [true, false]);
+});
+
 test('an image that was cancelled or replaced meanwhile never lands', async () => {
   const { uploads, landed, send } = start();
   const [old, newer, cancelled] = [send(1), send(1), send(2)];

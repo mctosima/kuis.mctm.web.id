@@ -301,6 +301,7 @@ export const id = {
       failed: 'Gambar gagal',
       removed: (n: number) => `Gambar soal ${n} dihapus.`,
       replaced: (n: number) => `Gambar soal ${n} diganti.`,
+      leftOut: (n: number) => `${n} gambar tidak ikut tersimpan karena tidak ada di akun yang sedang masuk. Tambahkan lagi gambarnya di kuis ini.`,
       off: 'Soal ini punya gambar. Gambar sedang dimatikan di server ini, jadi tidak tampil. Gambarnya tetap tersimpan.',
       problems: {
         image_unreadable: 'Browser ini tidak bisa membaca berkas itu. Pakai gambar JPEG atau PNG. Foto HEIC dari iPhone perlu diubah ke JPEG dulu.',

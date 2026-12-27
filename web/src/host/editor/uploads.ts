@@ -45,8 +45,8 @@ export class Uploads {
     try {
       const image = await work();
       if (!current()) return;
+      this.#land(question, image); // first, so the image is never neither on its way nor on the page
       this.#set(question, null);
-      this.#land(question, image);
     } catch (problem) {
       if (!current()) return;
       const failed = (problem as { kind?: string }).kind ?? 'failed';

@@ -1,18 +1,18 @@
 // "Simpan sebagai kuis baru": three requests, any of which can fail. Trying again continues where it stopped, so it never makes a second quiz.
 import type { Problem } from '../../api.ts';
 import { id } from '../../strings.ts';
-import type { PhoneRules, QuizContent, QuizEntry, QuizList } from '../../types.ts';
+import type { QuizContent, QuizEntry, QuizList } from '../../types.ts';
 
 export type Call = <T>(path: string, method?: 'GET' | 'POST' | 'PUT', body?: object) => Promise<T>;
 
-export interface Copy {
+export interface Copy extends Pick<QuizContent, 'phone' | 'host' | 'images'> {
   id: number;
   title: string;
   revision: string;
   /** What is stored in it, which can be older than what is on the page. */
   content: string;
-  /** Its own rules, not those of the quiz it was copied from. */
-  phone?: PhoneRules;
+  /** The images that are not in it, one for every question that had one, because the account that is logged in now does not have them. */
+  leftOut: string[];
 }
 
 /** The answer did not come, so the request may have worked. */
@@ -52,10 +52,24 @@ export interface Source {
   settings?: Record<string, unknown>;
 }
 
+/** The questions without the images that the server refuses, or null when it refuses something else. */
+function withoutImages(sent: string, { issues }: Problem) {
+  const refused = new Set(issues?.filter((i) => i.code === 'image_unknown').map((i) => i.question));
+  if (!refused.size) return null;
+  const leftOut: string[] = [];
+  const questions = (JSON.parse(sent) as { image: string }[]).map((q, i) => {
+    if (!refused.has(i + 1)) return q;
+    const { image, ...rest } = q;
+    leftOut.push(image);
+    return rest;
+  });
+  return { sent: JSON.stringify(questions), leftOut };
+}
+
 /** Returns a function that does it once, or again after it failed. The empty quiz is made with its settings, so a copy with questions is always whole. */
 export function copier(call: Call): (title: string, content: string, source: Source) => Promise<Copy> {
   const make = maker(call);
-  let made: { id: number; title: string; revision?: string; phone?: PhoneRules; sent?: string; unsure?: boolean } | null = null;
+  let made: ({ id: number; title: string; revision?: string; sent?: string; leftOut?: string[]; unsure?: boolean } & Pick<QuizContent, 'phone' | 'host' | 'images'>) | null = null;
 
   const run = async (title: string, content: string, source: Source): Promise<Copy> => {
     const again = made !== null;
@@ -63,11 +77,17 @@ export function copier(call: Call): (title: string, content: string, source: Sou
       made ??= await make(title, { settings_from: source.id, settings: source.settings }, (q) => q.questions === 0);
       made = { ...made };
       const path = `/api/quizzes/${made.id}/questions`;
-      if (made.revision === undefined) ({ revision: made.revision, phone: made.phone } = await call<QuizContent>(path));
+      if (made.revision === undefined) ({ revision: made.revision, phone: made.phone, host: made.host, images: made.images } = await call<QuizContent>(path));
       // A save without an answer may have worked, so exactly the same goes again. The editor saves the rest later.
       made.sent ??= content;
-      const { revision } = await call<{ revision: string }>(path, 'PUT', { revision: made.revision, questions: JSON.parse(made.sent) });
-      const copy = { id: made.id, title: made.title, revision, content: made.sent, phone: made.phone };
+      const put = ({ revision, sent }: { revision?: string; sent?: string }) => call<{ revision: string }>(path, 'PUT', { revision, questions: JSON.parse(sent!) });
+      const { revision } = await put(made).catch((p) => {
+        const rest = withoutImages(made!.sent!, p);
+        if (!rest) throw p;
+        made = { ...made!, ...rest, unsure: undefined };
+        return put(made);
+      });
+      const copy = { id: made.id, title: made.title, revision, content: made.sent, leftOut: made.leftOut ?? [], phone: made.phone, host: made.host, images: made.images };
       made = null;
       return copy;
     } catch (p) {
@@ -75,7 +95,7 @@ export function copier(call: Call): (title: string, content: string, source: Sou
       if (made?.sent !== undefined) {
         if (isLost(problem)) made.unsure = true;
         // Refused, so it is not stored, unless an earlier attempt without an answer did store it.
-        else if (!made.unsure || isContent(problem)) made.sent = made.unsure = undefined;
+        else if (!made.unsure || isContent(problem)) made.sent = made.leftOut = made.unsure = undefined;
       }
       if (made && ['quiz_not_found', 'quiz_changed'].includes(problem.kind)) {
         made = null; // the new quiz was deleted or used in another window

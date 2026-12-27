@@ -19,7 +19,7 @@ export interface Question {
 
 export type Issue = Omit<Reported, 'question'>;
 /** How long a quiz may be, which types there are, how phones show it, and where images go. The server decides it. */
-export type Rules = Pick<QuizContent, 'limits' | 'types' | 'phone' | 'host' | 'images'>;
+export type Rules = Pick<QuizContent, 'limits' | 'types' | 'phone' | 'images'>;
 
 /** The types that this page can offer, in this order. */
 export const offered = ['multiple_choice', 'true_false'];

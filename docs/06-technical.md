@@ -230,7 +230,8 @@ Only the owner of a quiz can use these two requests, because they contain the co
 | `type_unknown`, `options_too_many`, `correct_invalid`, `setting_invalid`, `image_unknown`, `text_too_long`, `option_too_long`, `explanation_too_long` | Not saved |
 
 `image_unknown` means that the `image` of the question is not a stored image of this host. The server asks the database once for all images of the quiz, also while images are off,
-and only after everything else in the quiz can be saved.
+and only after everything else in the quiz can be saved. A quiz of another host, or one that is gone, still gets `quiz_not_found`. "Simpan sebagai kuis baru" leaves out the images that get
+`image_unknown`, for example because another account is logged in by now, and says how many.
 
 The list stays short whatever is sent: only as many options are checked as the type can have, and settings that do not belong on a question are
 reported once per question.
