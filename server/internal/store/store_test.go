@@ -531,7 +531,7 @@ func TestServerRoleIsLimited(t *testing.T) {
 	defer closeStore(t, s)
 	for _, sql := range []string{
 		`drop table kuis.answers`, `create table kuis.x (id int)`, `create table public.x (id int)`,
-		`alter table kuis.games add x int`, `delete from kuis.games`, `update kuis.answers set points = 0`, `create role x`,
+		`alter table kuis.games add x int`, `delete from kuis.games`, `update kuis.answers set points = 0`, `update kuis.images set host_id = null`, `create role x`,
 	} {
 		if _, err := s.pool.Exec(t.Context(), sql); err == nil || !strings.Contains(err.Error(), "42501") {
 			t.Errorf("%s: %v", sql, err)

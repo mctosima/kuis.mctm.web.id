@@ -92,7 +92,7 @@ version that was approved last. The script does not update itself: when `deploy/
 | `RELEASE_SIGNING_KEY`, which proves to the VM that a release was approved | GitHub environment `production` | K-040 |
 | `GOOGLE_CLIENT_ID`, `ADMIN_EMAIL` | Settings file on the VM, readable only by root | K-012 |
 | `RESEND_API_KEY` | Same file | K-013 |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, limited to the two Khuizzz buckets | Same file | K-019 |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, limited to the bucket `kuis-media`: [steps](#turning-images-on) | Same file | K-019a |
 | `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | GitHub environment `production`, only for migrations (set on 2026-12-24) | Now |
 | `KUIS_DB_URL`, `KUIS_DB_PASSWORD`, for the limited role `kuis_server` | Settings file on the VM, readable only by root | K-040 |
 
@@ -291,6 +291,50 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
   best at the highest level.
 - The errors are those of the questions: `quiz_changed`, `quiz_too_large`, `bad_request`, and `failed`, after which the page tries again by itself.
 
+## Images
+
+`POST /api/images` stores an image for a host. The body is the file itself. Only a host may send one, with the same refusals as for quizzes. The answer (201) has `key`, `url`, `width`, and
+`height`. Nothing in the app uses it yet: the editor comes with K-019b and the game with K-019c.
+
+- **Only JPEG and PNG,** at most 500 KB and 1600 pixels on the longest side. The server looks at the bytes, not at what the browser says, and reads only the start of the file, because
+  decoding a whole image takes many times its size in memory. So a file that is damaged further on is accepted, and hidden data, such as the place where a photo was taken, is not
+  removed: the browser must draw every image anew before it sends it (K-019b).
+- **The address tells nothing.** The key is random (130 bits) and does not come from the quiz, the host, or the file name. Everyone who has the address can load the image, so a
+  phone must not get the address of a coming question (K-019c).
+- **An image never changes,** so browsers keep it for a year.
+- **The row comes first, then the file.** `kuis.images` gets a row without `stored_at`, the file goes to R2, and then `stored_at` is set. The host gets the key only after that. When R2 refuses
+  the file or cannot be reached at all, the row is removed. When it is not certain whether the file arrived, the row stays without `stored_at`, so nothing in the bucket is ever unknown. **A question may only
+  use an image with `stored_at`.** Rows without it count toward the limits until K-019d cleans them up.
+- **Limits:** 1000 images per host, and 2 GB for all hosts together. One image is let in at a time, so uploads at the same moment cannot pass a limit together.
+- **Uploads never hold up quizzes or a game.** They do not use the slots of [`bounded`](#memory), because sending a file to R2 can take seconds. They have 3 slots of their own, 2 for one
+  host, taken before the file is received, so at most 3 files are in memory. The rows use the two connections of "Kuis saya", but not while the file is sent.
+
+| Error | Status | Meaning |
+|---|---|---|
+| `image_type` | 415 | Not a JPEG or PNG |
+| `image_too_large` | 413 | More than 500 KB |
+| `image_dimensions` | 422 | More than 1600 pixels wide or high |
+| `image_limit` | 409 | This host has 1000 images |
+| `image_storage_full` | 409 | All hosts together have 2 GB |
+| `images_off` | 501 | The server has a database but no R2 settings |
+| `failed` | 503 | R2 or the database does not answer, too many uploads at once, or the file arrived too slowly. Trying again is safe |
+
+Without a database, for development and tests, images stay in memory (at most 50 MB) and the server serves them at `/media/<key>`. With only some of the three R2 settings, or with R2
+but without a database, the server does not start.
+
+### Turning images on
+
+Needed once, by Martin on the laptop, after the release with K-019a. Until then images are off and everything else works.
+
+1. **Public address:** in Cloudflare, R2 > `kuis-media` > Settings > Custom Domains, add `kuis-media.mctm.web.id`. Leave the `r2.dev` address off.
+2. **Key:** R2 > Manage API tokens > create a token with **Object Read & Write**, only for the bucket `kuis-media`. Cloudflare shows the Access Key ID and the Secret Access Key once.
+3. **VM:** add three lines to `/etc/kuis/server.env`, without quotes: `R2_ACCOUNT_ID` (on the R2 overview page), `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY`. `R2_PUBLIC_URL` is only
+   needed for another address than `https://kuis-media.mctm.web.id`. `kuis-update` passes the whole file to the server, so the script does not change.
+4. Run `kuis-update --now` while no game is running. `docker logs kuis` then says "images are stored in R2".
+
+Browsers do not show these images on the site yet: the security policy (`img-src`) must allow `https://kuis-media.mctm.web.id`, for the site on Cloudflare and in
+`server/main.go`. That change comes with K-019b and K-019c.
+
 ## Presets
 
 Only for the host who owns them, because a warm-up question in a preset contains its answer. For another host a preset does not exist. What a preset does is in
@@ -367,7 +411,7 @@ Mac and from a Claude project, which needs no database password.
 | `sessions` | Login sessions (only a hash of the token is stored) and when they end |
 | `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation; backup distractors come with K-031. A quiz belongs to one host (`host_id`); without login, to the computer that runs the server. The sample quiz file is copied here each time it is opened, and belongs to nobody |
 | `presets` | A host's saved presets: name, settings, and whether new quizzes start with it (`for_new`, one per host). Quizzes do not refer to them |
-| `images` | R2 key, size, owner |
+| `images` | Every file in the bucket `kuis-media`: its key, type, size, width and height, host, and `stored_at`, which is empty until the bucket confirmed it |
 | `games` | Code, state, progress, snapshot of questions and settings at play time, and the host when login is on |
 | `players` | Nickname, ID number (`student_id`, empty when not asked or left empty), and final score; the account comes later. Reconnect tokens are stored only as a hash |
 | `answers` | Question, round, option, confidence, time, points of that round |
@@ -387,7 +431,7 @@ before the phone is told it was saved.
 - The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Connections, wrong codes, and login requests are [limited per address](#limits-per-address), but loosely, because a whole class usually shares one Wi-Fi address.
 - Google's keys are fetched at most once a minute (5 seconds after a failure or an answer without a usable key), however many tokens with a made-up key arrive. In between, the known keys keep working.
-- The server checks image type and size. User text is always rendered as text, never as HTML or code. The one exception is the HTML that KaTeX makes from a [formula](#math-and-code).
+- The server checks the type and size of an [image](#images) by its bytes, and its address cannot be guessed. User text is always rendered as text, never as HTML or code. The one exception is the HTML that KaTeX makes from a [formula](#math-and-code).
 - WebSocket and API requests are accepted only from the Khuizzz origin. The site and the server have different addresses, so the server allows
   exactly that site (CORS) to send the session cookie.
 - The container runs without extra privileges and with a memory limit, per the VM rules.
@@ -447,7 +491,7 @@ The R2 limits are shared with Martin's other projects, so check account usage be
 the browser and uploaded through the Go API, which enforces the 2 GB cap and rejects uploads with a clear message.
 
 **Buckets:** `kuis-media` (question images) and `kuis-backup` (database backups) were created on 2026-12-24. Both are empty and private.
-`kuis-media` gets its public address with K-019; `kuis-backup` always stays private. On that day all projects together used about
+`kuis-media` gets its public address when [images are turned on](#turning-images-on); `kuis-backup` always stays private. On that day all projects together used about
 4 GB of the free 10 GB.
 
 ## Backups
