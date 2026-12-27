@@ -5,10 +5,10 @@ import { cell, fileName, inOrder, toCsv } from './csv.ts';
 
 const player = (name: string, student_id?: string) => ({ name, student_id, correct: 1, blank: 1, points: -400, marks: ['x+', '-'] });
 const question = (number: number, rounds: number) => ({
-  number, text: 'Uji', options: ['a', 'b'], correct: 0, multiplier: 1, rounds: Array.from({ length: rounds }, () => ({ counts: [1, 0], answered: 1, percent: 100 })),
+  number, text: 'Uji', options: ['a', 'b'], correct: 0, multiplier: 1, secret: false, rounds: Array.from({ length: rounds }, () => ({ counts: [1, 0], answered: 1, percent: 100 })),
 });
 const report = (over: Partial<Report> = {}): Report => ({
-  id: 1, title: 'Uji', opened_at: '2026-12-27T03:00:00Z', changed: [], id_label: 'NIM', grade_round: 'last', warmup: true, total: 3, letters: true,
+  id: 1, title: 'Uji', opened_at: '2026-12-27T03:00:00Z', changed: [], id_label: 'NIM', grade_round: 'last', warmup: true, total: 3, letters: true, incomplete: false,
   questions: [question(1, 2), question(3, 1)], players: [player('Budi', '10'), player('Ani', '007')], ...over,
 });
 
@@ -77,4 +77,13 @@ test('everybody has a row, also with the same ID number or none', () => {
 test('the file name fits every system', () => {
   assert.equal(fileName({ title: 'Kuis 1/2: "akar"?\n', opened_at: '2026-12-27T12:00:00' }), 'Laporan Kuis 1 2 akar 2026-12-27.csv');
   assert.equal(fileName({ title: '???', opened_at: '2026-01-02T12:00:00' }), 'Laporan 2026-01-02.csv');
+});
+
+test('the file name fits in 255 bytes and never ends in half a character', () => {
+  const opened_at = '2026-01-02T12:00:00';
+  for (const [title, kept] of [['😀'.repeat(80), '😀'.repeat(50)], [`a${'😀'.repeat(80)}`, `a${'😀'.repeat(49)}`], ['語'.repeat(80), '語'.repeat(60)], ['x'.repeat(80), 'x'.repeat(60)]]) {
+    const name = fileName({ title, opened_at });
+    assert.equal(name, `Laporan ${kept} 2026-01-02.csv`);
+    assert.ok(new TextEncoder().encode(name).length <= 230 && name.isWellFormed());
+  }
 });

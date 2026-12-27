@@ -21,8 +21,9 @@ type Report struct {
 	Warmup     bool             `json:"warmup"` // one was played, and is not in here
 	Total      int              `json:"total"`  // questions in the quiz, without the warm-up
 	Letters    bool             `json:"letters"`
-	Questions  []QuestionReport `json:"questions"` // only those that count
-	Players    []PlayerReport   `json:"players"`   // about in the order in which they joined; the page sorts them
+	Questions  []QuestionReport `json:"questions"`  // only those that count
+	Incomplete bool             `json:"incomplete"` // answers or players may be missing, because they were not stored
+	Players    []PlayerReport   `json:"players"`    // about in the order in which they joined; the page sorts them
 }
 
 type QuestionReport struct {
@@ -32,6 +33,8 @@ type QuestionReport struct {
 	Correct    int           `json:"correct"`
 	Multiplier int           `json:"multiplier"`
 	Rounds     []RoundReport `json:"rounds"` // two after a revote
+	// Secret is set when the class never got to see the correct answer. The page hides it until the teacher asks.
+	Secret bool `json:"secret"`
 }
 
 type RoundReport struct {
@@ -64,7 +67,7 @@ func NewReport(s SavedGame) (Report, error) {
 		return Report{}, err
 	}
 	r := Report{
-		ID: s.ID, Title: s.Title, OpenedAt: s.OpenedAt, Changed: settings.Changes(s.Settings), GradeRound: g.rules.GradeRound,
+		ID: s.ID, Title: s.Title, OpenedAt: s.OpenedAt, Changed: settings.Changes(s.Settings), GradeRound: g.rules.GradeRound, Incomplete: s.Incomplete,
 		Letters: !g.optionsDiffer(), Questions: []QuestionReport{}, Players: make([]PlayerReport, len(g.players)),
 	}
 	if g.rules.StudentID != "off" {
@@ -106,7 +109,7 @@ func NewReport(s SavedGame) (Report, error) {
 }
 
 func (it *item) report(number int) QuestionReport {
-	q := QuestionReport{Number: number, Text: it.q.Text, Correct: slices.Index(it.order, it.q.Correct-1), Multiplier: it.rules.Multiplier}
+	q := QuestionReport{Number: number, Text: it.q.Text, Correct: slices.Index(it.order, it.q.Correct-1), Multiplier: it.rules.Multiplier, Secret: it.rules.RevealCorrect == "never"}
 	for _, option := range it.order {
 		q.Options = append(q.Options, it.q.Options[option])
 	}

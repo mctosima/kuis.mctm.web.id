@@ -25,6 +25,7 @@ type Reports interface {
 	// FinishedGames returns the newest first, at most limit, and only older ones than the game before unless that is 0.
 	// A waiting room that was closed is left out.
 	FinishedGames(ctx context.Context, host, before int64, limit int) ([]FinishedGame, error)
-	// FinishedGame returns everything of one game, with the ID numbers, or ErrNoReport.
+	// FinishedGame returns everything of one game, with the ID numbers, or ErrNoReport. Just after the end it can be
+	// ErrReportSaving, but never for long: then the game comes marked as incomplete.
 	FinishedGame(ctx context.Context, host, id int64) (game.SavedGame, error)
 }

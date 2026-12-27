@@ -20,6 +20,7 @@ type Recorder interface {
 	RemovePlayer(game int64, player string)
 	// AddAnswer calls saved, from another goroutine, once the answer is stored.
 	AddAnswer(game int64, a AnswerRecord, saved func())
+	// SetScore is the last thing about a player. A finished game without it may miss answers.
 	SetScore(game int64, player string, score int)
 	SetProgress(game int64, p ProgressRecord)
 }
@@ -55,6 +56,7 @@ type SavedGame struct {
 	Idle          time.Duration // since the last button, player, or answer that was stored
 	Players       []PlayerRecord
 	Answers       []AnswerRecord // Points is not filled; the game computes them
+	Incomplete    bool           // only for the report: answers or players may be missing
 }
 
 type PlayerRecord struct {

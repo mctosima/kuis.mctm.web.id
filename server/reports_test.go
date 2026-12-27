@@ -19,6 +19,7 @@ type fakeReports struct {
 	host, id int64
 	count    int
 	broken   bool
+	saving   bool
 	asked    []string
 }
 
@@ -35,6 +36,9 @@ func (f *fakeReports) FinishedGames(_ context.Context, host, before int64, limit
 func (f *fakeReports) FinishedGame(_ context.Context, host, id int64) (game.SavedGame, error) {
 	if host != f.host || id != f.id {
 		return game.SavedGame{}, library.ErrNoReport
+	}
+	if f.saving {
+		return game.SavedGame{}, library.ErrReportSaving
 	}
 	q := settings.Question{Type: "true_false", Text: "Uji", Options: []string{"Benar", "Salah"}, Correct: 1}
 	g := game.SavedGame{
@@ -82,6 +86,13 @@ func TestReportsNeedTheirHost(t *testing.T) {
 	}
 	if _, body := getReport(s, s.listReports, 2, "", ""); !strings.Contains(body, `"reports":[]`) {
 		t.Errorf("host 2 lists %s", body)
+	}
+	s.reports = &fakeReports{host: 1, id: 12, saving: true}
+	if code, body := getReport(s, s.report, 1, "12", ""); code != 409 || strings.TrimSpace(body) != `{"error":"report_saving"}` {
+		t.Errorf("still saving: %d %s", code, body)
+	}
+	if code, body := getReport(s, s.report, 2, "12", ""); code != 404 || strings.TrimSpace(body) != missing {
+		t.Errorf("still saving, for another host: %d %s", code, body)
 	}
 	s.reports = &fakeReports{host: 1, id: 12, broken: true}
 	if code, body := getReport(s, s.report, 1, "12", ""); code != 422 || !strings.Contains(body, "report_broken") {

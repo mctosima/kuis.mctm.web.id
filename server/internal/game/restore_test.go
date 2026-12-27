@@ -288,6 +288,19 @@ func TestAbandonedGameIsFinishedNotReopened(t *testing.T) {
 	}
 }
 
+// The server stopped before the scores of a finished game were stored, so answers may be missing too. Scores made up
+// from what is left would hide that from the report.
+func TestRestartDoesNotHideMissingScores(t *testing.T) {
+	tb, rec := playRecorded(t, `{`+noWarmup+`}`, "Ani")
+	tb.press("start")
+	tb.pick("Ani", 1, 2)
+	tb.press("close", "reveal", "end")
+	rec.answers, rec.scores = nil, nil
+	if n, err := NewHub(DefaultLimits, rec).Restore(t.Context()); n != 1 || err != nil || len(rec.scores) != 0 {
+		t.Errorf("%d opened, %v, scores %v", n, err, rec.scores)
+	}
+}
+
 func TestPausedGameEndsWithoutItsTeacher(t *testing.T) {
 	tb, rec := playRecorded(t, `{`+noWarmup+`}`, "Ani")
 	tb.press("start")

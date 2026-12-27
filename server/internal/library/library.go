@@ -62,6 +62,8 @@ var (
 	ErrTooMany  = errors.New("the quiz has too many questions")
 	// ErrNoReport also covers a game that still runs, and another host's.
 	ErrNoReport = errors.New("this host has no such finished game")
+	// ErrReportSaving passes: the game just ended, and answers are still being written.
+	ErrReportSaving = errors.New("the game is still being saved")
 )
 
 // Library stores quizzes and presets. Every method works only on those of the given

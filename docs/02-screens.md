@@ -175,6 +175,10 @@ At `/host?laporan`, and `/host?laporan=12` for one game. What it counts is in [0
 - **Look:** plain, like "Kuis saya", with the normal text size. The bars are those of the projector's result, with letters and a word for the correct answer, so never color alone.
   They always show a part of the whole class, so that questions can be compared.
 - **"Buka laporan" on the final screen opens a new tab,** so the final screen stays. That screen is on the projector, so a report always opens with "Per soal", without names, also after a reload.
+- **Correct answers that the class never saw** (`reveal.correct_answer` is "never") are hidden there too, with the percentage and the green bar. One button above the questions,
+  "Tampilkan jawaban benar", shows them all, and becomes "Sembunyikan jawaban benar". The bars and the number of answers always show.
+- **"Coba lagi" repeats what failed:** loading the report, the list, or its next page. A game that is still being saved is in the list, and its report asks to try again in a moment.
+- A report that may miss answers says so above everything else, so before the results and "Unduh CSV".
 - **The warning about personal data stands above both views,** so the teacher reads it before choosing "Per peserta" or "Unduh CSV".
 - On phones the ID number stands below the name instead of in its own column.
 - The list shows 50 games at a time. "Tampilkan yang lebih lama" adds the next ones.

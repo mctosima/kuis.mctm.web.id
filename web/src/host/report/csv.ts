@@ -45,10 +45,25 @@ export function toCsv(report: Report) {
   return `\ufeff${rows.map((row) => `${row.join(';')}\r\n`).join('')}`;
 }
 
-/** A name that Windows, Mac, and phones accept. */
+/** As much of the start as fits, never half a character. */
+function shorten(text: string, bytes: number) {
+  const encoder = new TextEncoder();
+  let short = '';
+  for (const character of text) {
+    if ((bytes -= encoder.encode(character).length) < 0) break;
+    short += character;
+  }
+  return short;
+}
+
+/**
+ * A name that Windows, Mac, and phones accept. Many systems allow 255 bytes, and an emoji takes 4 or more. The words around the title take 23,
+ * and the browser needs some for " (1)" or for the name while it downloads.
+ */
 export function fileName({ title, opened_at }: Pick<Report, 'title' | 'opened_at'>) {
   const day = new Date(opened_at);
   const date = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-  const safe = [...title.replace(/[\p{Cc}\p{Cf}\\/:*?"<>|]+/gu, ' ')].slice(0, 60).join('').replace(/\s+/g, ' ').trim();
+  const words = title.replace(/[\p{Cc}\p{Cf}\\/:*?"<>|]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const safe = shorten([...words].slice(0, 60).join(''), 200).trim();
   return `${t.file} ${safe} ${date}.csv`.replace(/ +/g, ' ');
 }

@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -10,6 +12,12 @@ import (
 )
 
 var _ library.Reports = (*Store)(nil)
+
+// reportPatience is how long after the end of a game its report waits for answers that are still being written. That
+// normally takes a second: the end is itself written through the same queue, so the database was reachable then. A write
+// that hangs is stopped after 3 seconds and tried again after at most 4, so this allows about 8 tries. What still
+// fails then may fail forever, and must not keep the rest of the class from the teacher.
+const reportPatience = time.Minute
 
 // finishedOf limits a query to the finished games of the host $1. Not "is not distinct from", which cannot use the index on host_id.
 func finishedOf(host int64) string {
@@ -36,9 +44,23 @@ func (s *Store) FinishedGames(ctx context.Context, host, before int64, limit int
 func (s *Store) FinishedGame(ctx context.Context, host, id int64) (game.SavedGame, error) {
 	ctx, cancel := context.WithTimeout(ctx, deskTimeout)
 	defer cancel()
+	// First whether it is finished, then the queue, and only then the game. The end of a game is queued after all its
+	// answers and scores, so once it can be read and the queue has nothing left, everything is there.
+	var ended float64 // seconds ago, by the database's clock alone
+	err := s.desk.QueryRow(ctx, `select extract(epoch from now() - finished_at)::float8 from kuis.games where `+finishedOf(host)+` and id = $2`, host, id).Scan(&ended)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return game.SavedGame{}, library.ErrNoReport
+	}
+	if err != nil {
+		return game.SavedGame{}, err
+	}
+	saving := s.saving(id)
+	if saving && ended < reportPatience.Seconds() {
+		return game.SavedGame{}, library.ErrReportSaving
+	}
 	var g game.SavedGame
 	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
-	err := pgx.BeginTxFunc(ctx, s.desk, snapshot, func(tx pgx.Tx) error {
+	err = pgx.BeginTxFunc(ctx, s.desk, snapshot, func(tx pgx.Tx) error {
 		list, err := loadGames(ctx, tx, finishedOf(host)+` and id = $2`, host, id)
 		if err != nil {
 			return err
@@ -47,15 +69,18 @@ func (s *Store) FinishedGame(ctx context.Context, host, id int64) (game.SavedGam
 			return library.ErrNoReport
 		}
 		g = list[0]
+		g.Incomplete = saving
 		// Apart from loadGames, so that a running game never has them.
-		rows, err := tx.Query(ctx, `select id, student_id from kuis.players where game_id = $1 and student_id is not null`, id)
+		rows, err := tx.Query(ctx, `select id, coalesce(student_id, ''), score is null from kuis.players where game_id = $1`, id)
 		if err != nil {
 			return err
 		}
 		numbers := map[string]string{}
 		var player, number string
-		if _, err := pgx.ForEachRow(rows, []any{&player, &number}, func() error {
+		var noScore bool // the last write of a player never arrived, so neither may the ones before it
+		if _, err := pgx.ForEachRow(rows, []any{&player, &number, &noScore}, func() error {
 			numbers[player] = number
+			g.Incomplete = g.Incomplete || noScore
 			return nil
 		}); err != nil {
 			return err

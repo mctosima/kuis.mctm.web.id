@@ -3,7 +3,7 @@
 // Server harus sudah menyala dengan database (KUIS_DB_URL), karena tanpa database tidak ada laporan.
 //   PW=<folder playwright-core> node main-laporan.mjs [--out DIR]   (BASE=http://localhost:3110 untuk port lain)
 // Yang diperiksa: nomor yang sama dua kali, nomor kosong, nama dan nomor yang berisi rumus, peserta terlambat dan yang tidak pernah menjawab, soal yang hasilnya tidak ditampilkan,
-// kuis yang sedang berjalan tidak punya laporan, tautan di layar akhir, laporan terbuka tanpa nama, kuisnya dihapus, ukuran tombol, lebar layar, dan nomor ID tidak pernah dikirim ke layar kelas atau HP.
+// kuis yang sedang berjalan tidak punya laporan, tautan di layar akhir, laporan terbuka tanpa nama, kunci yang tidak pernah ditampilkan ke kelas baru terlihat kalau diminta, laporan yang masih disimpan atau belum lengkap, "Coba lagi" di daftar, kuisnya dihapus, ukuran tombol, lebar layar, dan nomor ID tidak pernah dikirim ke layar kelas atau HP.
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -33,7 +33,7 @@ if (!first.database) { console.error('Server ini berjalan tanpa database. Isi KU
 
 const questions = [
   { type: 'multiple_choice', text: 'Berapa $\\frac{1}{2} + \\frac{1}{4}$?', options: ['$\\frac{2}{6}$', '$\\frac{3}{4}$', '$\\frac{1}{8}$', 'Tidak bisa dihitung karena penyebutnya berbeda'], correct: 2, explanation: '' },
-  { type: 'multiple_choice', text: 'Apa hasil kode ini?\n```python\nprint(len("kuda") * 2)\n```', options: ['`8`', '`kudakuda`', '`42`'], correct: 1, explanation: '' },
+  { type: 'multiple_choice', text: 'Apa hasil kode ini?\n```python\nprint(len("kuda") * 2)\n```', options: ['`8`', '`kudakuda`', '`42`'], correct: 1, explanation: '', settings: { 'reveal.correct_answer': 'never' } },
   { type: 'true_false', text: 'Matahari adalah sebuah planet.', options: ['Benar', 'Salah'], correct: 2, explanation: '' },
 ];
 const title = `Laporan ${Date.now()}`;
@@ -104,6 +104,8 @@ const played = [
 
 // Layar akhir ada di proyektor. Laporannya terbuka di tab lain, tanpa nama atau nomor.
 const link = host.getByRole('link', { name: 'Buka laporan di tab baru' });
+const number = (await link.getAttribute('href')).match(/\d+$/)[0]; // jawaban bisa masih disimpan, atau akhir kuisnya belum
+for (const end = Date.now() + 10_000; (await api('GET', `/api/reports/${number}`))[0] !== 200; await host.waitForTimeout(50)) if (Date.now() > end) throw new Error('timeout: the report is saved');
 await host.screenshot({ path: join(out, 'laporan-layar-akhir.png') });
 const opened = laptop.waitForEvent('page');
 await link.click();
@@ -123,8 +125,12 @@ const bars = (n) => page.locator('main ol > li').nth(n).evaluate((li) => [...li.
 is('question 1, both rounds, with who did not answer', await bars(0), [[1, 1], [2, 2], [0, 0], [1, 0], [2, 3]]);
 is('question 2, with one round', await bars(1), [[3], [1], [0], [2]]);
 const summary = (n) => page.locator('main ol > li').nth(n).locator('div').first().innerText().then((s) => s.replace(/\s+/g, ' '));
-is('percent correct', [await summary(0), await summary(1)], ['Soal 1 Pertama: 50% benar dari 4 jawaban Jawab ulang: 67% benar dari 3 jawaban', 'Soal 2 75% benar dari 4 jawaban']);
-is('the correct answers', await page.locator('main ol ul > li', { hasText: 'Jawaban benar' }).evaluateAll((all) => all.map((e) => e.textContent.trim()[0])), ['B', 'A']);
+const answers = () => page.locator('main ol ul > li', { hasText: 'Jawaban benar' }).evaluateAll((all) => all.map((e) => e.textContent.trim()[0]));
+const green = () => page.locator('main ol ul .bg-good').count();
+const soal1 = 'Soal 1 Pertama: 50% benar dari 4 jawaban Jawab ulang: 67% benar dari 3 jawaban';
+// Soal 2 diatur supaya jawabannya tidak pernah tampil di kelas, dan laporan ini terbuka di proyektor.
+const secret = async (name) => is(name, [await summary(0), await summary(1), await answers(), await green()], [soal1, 'Soal 2 4 jawaban', ['B'], 1]);
+await secret('the answer that the class never saw is hidden, with the percentage and the color');
 is('math and code are drawn', [await page.locator('.katex').count() > 3, await page.locator('code').count() >= 4], [true, true]);
 
 const sizes = async (name) => {
@@ -138,6 +144,12 @@ const sizes = async (name) => {
   await page.emulateMedia({ colorScheme: 'light' });
 };
 await sizes('laporan-soal');
+await page.getByRole('button', { name: 'Tampilkan jawaban benar' }).click();
+is('the teacher can ask for it', [await summary(0), await summary(1), await answers(), await green()], [soal1, 'Soal 2 75% benar dari 4 jawaban', ['B', 'A'], 2]);
+await sizes('laporan-kunci');
+await page.getByRole('button', { name: 'Sembunyikan jawaban benar' }).click();
+await secret('and hide it again');
+await page.getByRole('button', { name: 'Tampilkan jawaban benar' }).click();
 
 await page.getByRole('radio', { name: 'Per soal' }).focus();
 await page.keyboard.press('ArrowRight');
@@ -165,6 +177,51 @@ is('the file has what was played', readFileSync(path, 'utf8').split('\r\n'), [
 await page.reload();
 await page.getByRole('heading', { name: title }).waitFor();
 is('a reload opens without names again', (await text()).includes('Rani'), false);
+await secret('and without the answer');
+
+/** Menjawab satu permintaan sendiri, seperti server yang masih menyimpan atau sedang bermasalah. */
+const instead = async (path, status, json) => { await page.unroute(path).catch(() => {}); await page.route(path, (r) => r.fulfill({ status, json })); };
+const quietly = async (what) => { const before = problems.length; await what(); await page.waitForTimeout(100); problems.splice(before, problems.length, ...problems.slice(before).filter((p) => !/status of (409|503)/.test(p))); };
+const own = `**/api/reports/${number}`, full = (await api('GET', `/api/reports/${number}`))[1];
+await quietly(async () => {
+  await instead(own, 409, { error: 'report_saving' });
+  await page.reload();
+  is('a game that is still being saved says so', (await page.getByRole('alert').innerText()).includes('jawabannya masih disimpan'));
+  await sizes('laporan-disimpan');
+  await instead(own, 200, { ...full, incomplete: true });
+  await page.getByRole('button', { name: 'Coba lagi' }).click();
+  await page.getByRole('heading', { name: title }).waitFor();
+  is('and an incomplete report too', await page.getByText('Laporan ini mungkin belum lengkap').isVisible());
+  await sizes('laporan-belum-lengkap');
+  await page.unroute(own);
+});
+await page.reload();
+await page.getByRole('heading', { name: title }).waitFor();
+is('a complete one does not', (await text()).includes('belum lengkap'), false);
+
+// "Coba lagi" mengulang permintaan yang gagal: memuat daftarnya lagi, atau mengambil halaman berikutnya.
+await quietly(async () => {
+  const every = /\/api\/reports(\?.*)?$/, asked = [], game = (id) => ({ id, title: `Kuis ${id}`, opened_at: '2026-12-27T03:00:00Z', players: 1 });
+  let down = false, games = [];
+  await page.route(every, (r) => {
+    const { search } = new URL(r.request().url());
+    asked.push(search);
+    if (down) return r.fulfill({ status: 503, json: { error: 'failed' } });
+    return r.fulfill({ json: { database: true, reports: search ? [game(1)] : games, more: !search && games.length > 0 } });
+  });
+  const again = () => page.evaluate(() => { dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); }); // tombol kembali
+  const retry = async () => { await page.getByRole('alert').waitFor(); down = false; asked.length = 0; await page.getByRole('button', { name: 'Coba lagi' }).click(); await page.waitForTimeout(300); };
+  const names = () => page.locator('main li a').allInnerTexts();
+  await page.goto(`${base}/host?laporan`);
+  await page.getByText('Belum ada kuis yang selesai').waitFor();
+  games = [game(3), game(2)]; down = true; await again(); await retry();
+  is('a failed refresh of an empty list is tried again', [asked, await names()], [[''], ['Kuis 3', 'Kuis 2']]);
+  games = [game(4), game(3), game(2)]; down = true; await again(); await retry();
+  is('a failed refresh of a list is tried again', [asked, await names()], [[''], ['Kuis 4', 'Kuis 3', 'Kuis 2']]);
+  down = true; await page.getByRole('button', { name: 'Tampilkan yang lebih lama' }).click(); await retry();
+  is('a failed next page is tried again', [asked, await names()], [['?before=2'], ['Kuis 4', 'Kuis 3', 'Kuis 2', 'Kuis 1']]);
+  await page.unroute(every);
+});
 
 // Daftarnya, dari "Kuis saya", juga sesudah kuisnya dihapus.
 is('the quiz is deleted', (await api('DELETE', `/api/quizzes/${quiz.id}`))[0], 200);

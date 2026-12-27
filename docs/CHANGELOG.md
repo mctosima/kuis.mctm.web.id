@@ -40,7 +40,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - Per question: how many chose each option, before and after the discussion, and how many did not answer.
   - Per player: the ID number, the number correct, and the game points, which stay separate. A setting decides which round counts after a revote.
   - "Unduh CSV" saves the results for a spreadsheet. ID numbers keep their leading zeros, and nothing that a player typed can run as a formula.
-  - A report opens without names, because it may be opened on the projector.
+  - A report opens without names, because it may be opened on the projector. It also hides correct answers that the quiz never shows to the class, until the teacher asks for them.
+  - Just after a game, the report waits until all answers are saved. When some may be missing, it says so.
 - A waiting room can be closed with "Tutup ruang".
 - The server refuses floods of connections, wrong codes, and login requests from one address (K-052). A class that shares one Wi-Fi stays far below the limits,
   and another website that somebody there has open cannot use them up.

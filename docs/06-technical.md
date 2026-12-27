@@ -363,14 +363,20 @@ Only for the host who opened the game, and only once it is finished, because a r
 | Request | Answer |
 |---|---|
 | `GET /api/reports`, with `?before=` the `id` of the last one for older ones | `reports` (`id`, `title`, `opened_at`, `players`; the newest first, at most 50), `more`, and `database`: false when the server has none, and then there are no reports |
-| `GET /api/reports/{id}` | `title`, `opened_at`, `changed` (settings that differ from the defaults), `id_label` (missing when no ID number was asked for), `grade_round`, `total`, `warmup`, `letters`, `questions`, and `players` |
+| `GET /api/reports/{id}` | `title`, `opened_at`, `incomplete`, `changed` (settings that differ from the defaults), `id_label` (missing when no ID number was asked for), `grade_round`, `total`, `warmup`, `letters`, `questions` (`secret`: the class never got to see the correct answer), and `players` |
 
 - **Both queries filter by `games.host_id` from the session and by `finished_at`.** An unknown game, one that still runs, and one of another host all get `report_not_found` (404). With login off, only games without
   a host exist. `report_broken` (422) means that the stored game cannot be read.
 - **The numbers come from the game's own code.** `server/internal/game/report.go` rebuilds the game as after a restart and asks it for points and correct answers, so a rule is never written twice.
 - A player's `marks` have one text per question with one sign per round: `+` correct, `x` wrong, `-` no answer. The page makes the CSV file from them, so there is no address with a file.
 - The final screen gets `host.report`, the number of its report, but no ID number. The restart after a release does not read ID numbers either (`FinishedGame` does, in `store/reports.go`).
-- A report can be missing for a moment after the end of a game, until everything is saved.
+- **The end of a game can be stored before the last answers,** because each player's writes go their own way. So `report_saving` (409) comes back while something about a player of this game still waits in the server's queue.
+  Before the end itself is stored, the answer is still `report_not_found`. The list does show the game while it is saving; its number of players may still rise.
+- **That lasts at most a minute after the end,** by the database's clock. The end went through the same queue, so the database was reachable then, and a write that hangs is tried again within 7 seconds. What still fails after
+  about 8 tries may fail forever, and must not keep the report away. It then opens with `incomplete`: true.
+- **`incomplete` also stays when a player has no score.** The score is the last write about a player, so without it the server stopped too early or the database refused something. The server does not write a score after a
+  refused write, and does not fill in missing scores after a restart. Two losses stay invisible: a player whose joining was never stored has no row at all, and answers that were lost while the game still ran
+  are also missing from its final screen when it continues.
 
 ## Configuration
 

@@ -685,6 +685,13 @@ Aturan format:
     warmup: 'Soal pemanasan juga tidak masuk.',
     noQuestions: 'Kuis ini berakhir sebelum ada hasil soal yang ditampilkan, jadi belum ada yang bisa dihitung.',
     noPlayers: 'Tidak ada peserta di kuis ini.',
+    incomplete: 'Laporan ini mungkin belum lengkap: ada jawaban atau peserta yang belum tersimpan. Muat ulang halaman ini beberapa menit lagi. Kalau pesan ini masih ada, datanya kemungkinan hilang, jadi periksa dulu sebelum dipakai untuk nilai.',
+    /** For questions whose answer the class never got to see. */
+    secret: (n: number, shown: boolean) =>
+      `Kuis ini diatur untuk tidak pernah menampilkan jawaban benar ${n === 1 ? 'satu soal' : `${n} soal`} ke kelas${shown ? '. Sekarang jawabannya terlihat di halaman ini.' : ', jadi di sini jawabannya disembunyikan.'}`,
+    showSecret: 'Tampilkan jawaban benar',
+    hideSecret: 'Sembunyikan jawaban benar',
+    secretHere: 'Jawaban benar disembunyikan',
 
     view: 'Lihat hasil',
     byQuestion: 'Per soal',
@@ -697,6 +704,7 @@ Aturan format:
     percent: (n: number) => `${Math.round(n)}% benar`,
     ofAnswered: (n: number) => (n === 0 ? 'tidak ada jawaban' : `dari ${n} jawaban`),
     rounds: ['Pertama', 'Jawab ulang'],
+    answers: (n: number) => (n === 0 ? 'tidak ada jawaban' : `${n} jawaban`),
     noAnswer: 'Tidak menjawab',
     peopleLabel: 'peserta',
 
@@ -727,6 +735,7 @@ Aturan format:
 
     problems: {
       report_not_found: 'Laporan ini tidak ada. Kalau kuisnya baru saja berakhir, tunggu sebentar lalu coba lagi.',
+      report_saving: 'Kuisnya baru saja berakhir dan jawabannya masih disimpan. Tunggu sebentar, lalu coba lagi.',
       report_broken: 'Laporan ini tidak bisa dibaca. Datanya masih tersimpan, jadi hubungi pengelola Khuizzz.',
       failed: 'Laporan belum bisa dimuat. Coba lagi sebentar lagi.',
       login_required: 'Sesi masukmu sudah berakhir.',

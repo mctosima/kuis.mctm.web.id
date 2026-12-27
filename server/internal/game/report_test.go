@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -154,8 +155,25 @@ func TestReportWithOtherRules(t *testing.T) {
 	tb.press("reveal", "end")
 	r := reportOf(t, tb, rec, nil)
 	same(t, "players", lines(r), []line{{"Ani", "", 1, 0, 2000, "+"}, {"Budi", "", 0, 0, 0, "x"}})
-	if r.Questions[0].Multiplier != 2 || r.Questions[0].Correct != 1 || r.IDLabel != "" {
+	if r.Questions[0].Multiplier != 2 || r.Questions[0].Correct != 1 || !r.Questions[0].Secret || r.IDLabel != "" {
 		t.Errorf("%+v", r)
+	}
+}
+
+// The setting is per question, and only "never" keeps the answer from the class for good.
+func TestReportSaysWhichAnswersTheClassNeverSaw(t *testing.T) {
+	tb, rec := playRecorded(t, `{`+noWarmup+`,"reveal.correct_answer":"never"}`, "Ani")
+	tb.press("start", "close", "reveal", "next", "close", "reveal", "end")
+	for own, want := range map[string]bool{"": true, "never": true, "at_end": false, "after_each": false} {
+		r := reportOf(t, tb, rec, func(s *SavedGame) {
+			s.Items = slices.Clone(s.Items)
+			if own != "" {
+				s.Items[1].Question.Settings = settings.Values{"reveal.correct_answer": json.RawMessage(`"` + own + `"`)}
+			}
+		})
+		if len(r.Questions) != 2 || !r.Questions[0].Secret || r.Questions[1].Secret != want {
+			t.Errorf("%q: %+v", own, r.Questions)
+		}
 	}
 }
 

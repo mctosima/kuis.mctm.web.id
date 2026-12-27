@@ -52,11 +52,12 @@ const Loading = () => (
 
 function List() {
   const [list, setList] = useState<ReportList | null>(null);
-  const [problem, setProblem] = useState<Problem | null>(null);
+  /** What went wrong, and the request that did, to try again. */
+  const [failed, setFailed] = useState<{ problem: Problem; retry: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
-    setProblem(null);
-    call<ReportList>('/api/reports').then(setList, setProblem);
+    setFailed(null);
+    call<ReportList>('/api/reports').then(setList, (problem: Problem) => setFailed({ problem, retry: load }));
   }, []);
   useEffect(load, [load]);
   useShownAgain(load);
@@ -64,8 +65,10 @@ function List() {
   const older = async (shown: ReportEntry[]) => {
     if (busy) return;
     setBusy(true);
-    setProblem(null);
-    await call<ReportList>(`/api/reports?before=${shown.at(-1)!.id}`).then((next) => setList({ ...next, reports: [...shown, ...next.reports] }), setProblem);
+    setFailed(null);
+    await call<ReportList>(`/api/reports?before=${shown.at(-1)!.id}`).then((next) => setList({ ...next, reports: [...shown, ...next.reports] }), (problem: Problem) =>
+      setFailed({ problem, retry: () => void older(shown) }),
+    );
     setBusy(false);
   };
 
@@ -87,9 +90,9 @@ function List() {
           ))}
         </ul>
       )}
-      {problem && <Trouble problem={problem} onRetry={list ? () => void older(list.reports) : load} />}
-      {!list && !problem && <Loading />}
-      {list?.more && !problem && (
+      {failed && <Trouble problem={failed.problem} onRetry={failed.retry} />}
+      {!list && !failed && <Loading />}
+      {list?.more && !failed && (
         <HostButton aria-disabled={busy} onClick={() => void older(list.reports)} className="mt-4 text-accent">
           {busy ? t.loadingOlder : t.older}
         </HostButton>
@@ -103,6 +106,8 @@ function One({ game }: { game: string }) {
   const [problem, setProblem] = useState<Problem | null>(null);
   /** Never in the address: a new tab on the projector always opens without names. */
   const [people, setPeople] = useState(false);
+  /** The answers that the class never got to see. Not in the address either. */
+  const [secrets, setSecrets] = useState(false);
   const load = useCallback(() => {
     setProblem(null);
     call<Report>(`/api/reports/${encodeURIComponent(game)}`).then(setReport, setProblem);
@@ -111,12 +116,14 @@ function One({ game }: { game: string }) {
 
   if (!report) return <Page>{problem ? <Trouble problem={problem} onRetry={load} /> : <Loading />}</Page>;
   const { questions, players, id_label } = report;
+  const secret = questions.filter((q) => q.secret).length;
   return (
     <Page>
       <h1 className="mt-2 text-3xl font-bold text-balance wrap-anywhere sm:text-4xl">{report.title}</h1>
       <p className="mt-2 text-lg tabular-nums">
         {t.when(report.opened_at)}, {t.players(players.length)}
       </p>
+      {report.incomplete && <p className="mt-4 max-w-[75ch] rounded-2xl bg-tile px-5 py-4 font-semibold text-pretty">{t.incomplete}</p>}
       <p className="mt-3 max-w-[75ch] text-pretty text-mute">{report.changed.length > 0 ? id.settings.summary(report.changed.map(id.settings.is), 0) : t.allDefault}</p>
       {questions.length > 0 && (
         <p className="mt-2 max-w-[75ch] text-pretty text-mute">
@@ -144,11 +151,21 @@ function One({ game }: { game: string }) {
       ) : questions.length === 0 ? (
         <p className="mt-8 max-w-[55ch] text-lg text-pretty">{t.noQuestions}</p>
       ) : (
-        <ol className="mt-6 divide-y divide-line border-t border-line">
-          {questions.map((q) => (
-            <Question key={q.number} question={q} players={players.length} letters={report.letters} />
-          ))}
-        </ol>
+        <>
+          {secret > 0 && (
+            <div className="mt-6">
+              <p className="max-w-[75ch] text-pretty">{t.secret(secret, secrets)}</p>
+              <HostButton onClick={() => setSecrets(!secrets)} className="-ml-5 text-accent">
+                {secrets ? t.hideSecret : t.showSecret}
+              </HostButton>
+            </div>
+          )}
+          <ol className="mt-6 divide-y divide-line border-t border-line">
+            {questions.map((q) => (
+              <Question key={q.number} question={q} hidden={q.secret && !secrets} players={players.length} letters={report.letters} />
+            ))}
+          </ol>
+        </>
       )}
     </Page>
   );
@@ -168,7 +185,9 @@ const View = ({ label, checked, onChoose }: { label: string; checked: boolean; o
   </label>
 );
 
-function Question({ question: q, players, letters }: { question: QuestionReport; players: number; letters: boolean }) {
+/** hidden leaves out everything that tells which option is correct, also the percentage, because next to the bars that is enough. */
+function Question({ question: q, hidden, players, letters }: { question: QuestionReport; hidden: boolean; players: number; letters: boolean }) {
+  const correct = hidden ? null : q.correct;
   return (
     <li className="py-7">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -180,21 +199,28 @@ function Question({ question: q, players, letters }: { question: QuestionReport;
           {q.rounds.map((r, i) => (
             <span key={i} className="block sm:text-right">
               {q.rounds.length > 1 && <span className="text-mute">{t.rounds[i]}: </span>}
-              <strong className="text-lg font-semibold">{r.answered > 0 && t.percent(r.percent)}</strong> <span className="text-mute">{t.ofAnswered(r.answered)}</span>
+              {hidden ? (
+                <span className="text-mute">{t.answers(r.answered)}</span>
+              ) : (
+                <>
+                  <strong className="text-lg font-semibold">{r.answered > 0 && t.percent(r.percent)}</strong> <span className="text-mute">{t.ofAnswered(r.answered)}</span>
+                </>
+              )}
             </span>
           ))}
         </p>
       </div>
+      {hidden && <p className="text-mute">{t.secretHere}</p>}
       <h2 className="mt-2 max-w-[60ch] text-xl font-semibold wrap-anywhere">
         <RichText text={q.text} />
       </h2>
       <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl bg-tile">
         {q.options.map((text, i) => (
-          <Row key={i} counts={q.rounds.map((r) => r.counts[i])} players={players} correct={q.correct === i}>
+          <Row key={i} counts={q.rounds.map((r) => r.counts[i])} players={players} correct={correct === i}>
             {letters && <Letter option={i} />}
             <span className="min-w-0 flex-1 wrap-anywhere">
               <RichText text={text} />
-              {q.correct === i && (
+              {correct === i && (
                 <span className="mt-0.5 flex items-center gap-1.5 font-semibold text-good">
                   <Check aria-hidden className="size-5" strokeWidth={3} />
                   {id.correct}

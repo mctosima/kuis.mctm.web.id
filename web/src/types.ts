@@ -257,6 +257,8 @@ export interface QuestionReport {
   /** Index into options, like the counts of a round. */
   correct: number;
   multiplier: number;
+  /** The class never got to see the correct answer, so the page hides it until the teacher asks. */
+  secret: boolean;
   /** Two after a revote. percent: correct, of those who answered. */
   rounds: { counts: number[]; answered: number; percent: number }[];
 }
@@ -286,6 +288,8 @@ export interface Report {
   /** Questions in the quiz, without the warm-up. Only those whose result was shown are in the report. */
   total: number;
   letters: boolean;
+  /** Answers or players may be missing, because they were not stored. */
+  incomplete: boolean;
   questions: QuestionReport[];
   players: PlayerReport[];
 }

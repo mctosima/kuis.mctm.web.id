@@ -32,6 +32,10 @@ report. Reports need a database: without one, as in development, the page says s
 - **After a revote, `report.grade_round` decides** which round counts for the number correct: first, last (the default), or best. With "last", a player who did not answer again is not correct.
   It never changes points. A game keeps the choice that it was opened with, and older games use the default.
 - **It opens with the questions, without names,** because the teacher may open it on the projector. Names, ID numbers, and results are one click away, and the page warns about them before that.
+- **It hides the answers that the class was never meant to see.** For a question with `reveal.correct_answer` set to "never", "Per soal" leaves out the correct answer, the percent correct, and the
+  color of the bar, until the teacher presses "Tampilkan jawaban benar". A reload hides them again. "Per peserta" and the CSV file do count these questions, behind the same warning as the names.
+- **Just after the end, a report can still be saving.** Then the page says so instead of showing numbers without the last answers. After a minute the report opens anyway, and when answers or players may be missing, it
+  [says that too](06-technical.md#reports).
 - **Players are never merged:** two with the same number, or one person under two names, are separate rows. Removed players are gone, with their answers.
 
 ### CSV file

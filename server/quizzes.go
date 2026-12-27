@@ -76,6 +76,8 @@ func refuse(w http.ResponseWriter, what string, err error) {
 		reply(w, http.StatusNotFound, map[string]string{"error": "preset_not_found"})
 	case errors.Is(err, library.ErrNoReport):
 		reply(w, http.StatusNotFound, map[string]string{"error": "report_not_found"})
+	case errors.Is(err, library.ErrReportSaving):
+		reply(w, http.StatusConflict, map[string]string{"error": "report_saving"})
 	case errors.Is(err, library.ErrPresetsFull):
 		reply(w, http.StatusConflict, map[string]string{"error": "preset_limit"})
 	case errors.Is(err, library.ErrPresetName):
