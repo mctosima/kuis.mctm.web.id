@@ -214,7 +214,7 @@ Only the owner of a quiz can use these two requests, because they contain the co
 
 | Request | Sends | Answer |
 |---|---|---|
-| `GET /api/quizzes/{id}/questions` | | `title`, `questions` (in order, in the format of a [quiz file](03-quizzes-and-questions.md#paste-from-ai), plus `settings`), `revision`, `issues`, the `settings` of the quiz (for a copy), `limits`, `types` with the number of options of each type, and `phone`: the quiz's own `time_limit`, `multiplier`, and `question_on_phone` for the preview. A stored value that cannot be used counts as its default there |
+| `GET /api/quizzes/{id}/questions` | | `title`, `questions` (in order, in the format of a [quiz file](03-quizzes-and-questions.md#paste-from-ai), plus `settings`), `revision`, `issues`, the `settings` of the quiz (for a copy), `limits`, `types` with the number of options of each type, `host` (the owner) and `images` for [uploads](#images), and `phone`: the quiz's own `time_limit`, `multiplier`, and `question_on_phone` for the preview. A stored value that cannot be used counts as its default there |
 | `PUT /api/quizzes/{id}/questions` | `revision` and all `questions` | The new `revision`, and `issues` |
 
 - **A save replaces all questions in one transaction, or changes nothing.** The editor sends back every field it received, also those it does not show, such as
@@ -227,7 +227,7 @@ Only the owner of a quiz can use these two requests, because they contain the co
 | Codes | Result |
 |---|---|
 | `text_missing`, `options_too_few`, `option_empty`, `correct_missing` (`correct` is 0) | Saved, but no game can be opened (`quiz_unfinished`) |
-| `type_unknown`, `options_too_many`, `correct_invalid`, `setting_invalid`, `text_too_long`, `option_too_long`, `explanation_too_long` | Not saved |
+| `type_unknown`, `options_too_many`, `correct_invalid`, `setting_invalid`, [`image_missing`](#images), `text_too_long`, `option_too_long`, `explanation_too_long` | Not saved |
 
 The list stays short whatever is sent: only as many options are checked as the type can have, and settings that do not belong on a question are
 reported once per question.
@@ -294,11 +294,21 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
 ## Images
 
 `POST /api/images` stores an image for a host. The body is the file itself. Only a host may send one, with the same refusals as for quizzes. The answer (201) has `key`, `url`, `width`, and
-`height`. Nothing in the app uses it yet: the editor comes with K-019b and the game with K-019c.
+`height`. The [question editor](02-screens.md#question-editor) uses it. The game does not show images yet and does not send their address to anybody (K-019c).
+
+- **A question has the key in `image`,** not the address. It is optional, and copies of the quiz keep it. When images are on, `GET /api/quizzes/{id}/questions` has `images`: the limits
+  `bytes` and `side` for the browser, and `base`. The address is `base` and then the key. Without `images`, the editor offers no images.
+- **A save is refused with `image_missing`** when a question names an image that is unknown or has no `stored_at`. The check is in the same transaction as the save, and the database
+  refuses to delete an image that a question still uses.
+- **The image does not have to belong to the host who saves.** Otherwise "Simpan sebagai kuis baru" after changing accounts and sharing a quiz (K-024) would lose the images. It gives
+  nothing away, because whoever knows the key can load the image already. It keeps counting toward the limits of the host who uploaded it.
+- **The page adds `?host=` with the owner of its quiz,** as for [presets](#presets). When somebody else is logged in by now, the server refuses the image with `other_account` (403).
+- **The browser draws every image anew** (`web/src/host/editor/picture.ts`), on white, at most 1600 pixels on the longest side. What is not a JPEG is tried as PNG first, so diagrams stay
+  sharp. When that is more than 500 KB, it becomes a JPEG with less and less quality, and then smaller.
 
 - **Only JPEG and PNG,** at most 500 KB and 1600 pixels on the longest side. The server looks at the bytes, not at what the browser says, and reads only the start of the file, because
   decoding a whole image takes many times its size in memory. So a file that is damaged further on is accepted, and hidden data, such as the place where a photo was taken, is not
-  removed: the browser must draw every image anew before it sends it (K-019b).
+  removed on the server: the browser does that by drawing every image anew.
 - **The address tells nothing.** The key is random (130 bits) and does not come from the quiz, the host, or the file name. Everyone who has the address can load the image, so a
   phone must not get the address of a coming question (K-019c).
 - **An image never changes,** so browsers keep it for a year.
@@ -332,8 +342,8 @@ Needed once, by Martin on the laptop, after the release with K-019a. Until then 
    needed for another address than `https://kuis-media.mctm.web.id`. `kuis-update` passes the whole file to the server, so the script does not change.
 4. Run `kuis-update --now` while no game is running. `docker logs kuis` then says "images are stored in R2".
 
-Browsers do not show these images on the site yet: the security policy (`img-src`) must allow `https://kuis-media.mctm.web.id`, for the site on Cloudflare and in
-`server/main.go`. That change comes with K-019b and K-019c.
+The security policy (`img-src`) allows images only from the site itself and from `https://kuis-media.mctm.web.id`, in `web/public/_headers` for the site on Cloudflare and in `server/images.go`
+for the server. With another `R2_PUBLIC_URL`, change both.
 
 ## Presets
 
@@ -409,7 +419,7 @@ Mac and from a Claude project, which needs no database password.
 | `users` | Google account number, email, name, role (player or host; the admin is only in `ADMIN_EMAIL`), last login |
 | `host_requests` | Requester, institution, status |
 | `sessions` | Login sessions (only a hash of the token is stored) and when they end |
-| `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation; backup distractors come with K-031. A quiz belongs to one host (`host_id`); without login, to the computer that runs the server. The sample quiz file is copied here each time it is opened, and belongs to nobody |
+| `quizzes`, `questions` | Quiz settings, question content, the key of its image, correct answer, explanation; backup distractors come with K-031. A quiz belongs to one host (`host_id`); without login, to the computer that runs the server. The sample quiz file is copied here each time it is opened, and belongs to nobody |
 | `presets` | A host's saved presets: name, settings, and whether new quizzes start with it (`for_new`, one per host). Quizzes do not refer to them |
 | `images` | Every file in the bucket `kuis-media`: its key, type, size, width and height, host, and `stored_at`, which is empty until the bucket confirmed it |
 | `games` | Code, state, progress, snapshot of questions and settings at play time, and the host when login is on |

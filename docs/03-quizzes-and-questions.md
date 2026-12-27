@@ -4,6 +4,8 @@
 
 **Question content:** text, one image, math, code snippet, time limit, and an explanation shown after the answer.
 
+An image is added in the [question editor](02-screens.md#question-editor). A quiz file and an answer from an AI cannot contain one.
+
 ## Math and code
 
 In question text, options, and explanations:

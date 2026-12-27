@@ -34,6 +34,8 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   the projector, and in the editor's preview, and prices such as $5 stay text. The editor explains how to write them and says when a formula cannot be shown.
 - "Tempel dari AI" in the question editor (K-018): copy a prompt for any AI, paste its answer, check every question, and add the good ones. Questions with a mistake say why and can be fixed
   there, formulas that lost their backslashes can be repaired, and an answer that was cut off keeps its complete questions. Nothing is saved before the teacher adds it.
+- A question can have an image (K-019b). The editor makes a photo or a diagram smaller, removes hidden data such as the place where it was taken, and shows it in the phone preview. It can be
+  replaced and removed, and "Kembalikan" brings a removed one back. Games do not show images yet (K-019c), and the editor offers them only once the server can store them.
 - A quiz can ask players for an ID number, such as a NIM, separate from their name (K-025). The teacher chooses off, optional, or required in the settings, and can change what it is
   called and the hint below it. The number is not shown on the projector or on any phone. For now it is only stored; the report will show it later (K-033).
 - A waiting room can be closed with "Tutup ruang".

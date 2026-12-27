@@ -92,6 +92,12 @@ How it works, at `/host?edit=12`:
 - **Reordering** works with "Naik" and "Turun" or by dragging. On a phone, the back button returns from the question to the list.
 - **"Cara menulis rumus dan kode"** under the question opens short examples of [math and code](03-quizzes-and-questions.md#math-and-code). A formula that cannot
   be shown gets a note at its field, which blocks nothing.
+- **"Tambah gambar"** under the question adds one image (K-019b). The browser makes it smaller and removes hidden data, such as the place where a photo was taken.
+  - The teacher can go on writing or open another question meanwhile. The old image stays until the new one is stored, and leaving the page asks first.
+  - "Batal" stops an upload, "Ganti gambar" chooses another one, and "Kembalikan" undoes "Hapus gambar".
+  - When it fails, the reason stands below the image, with "Coba lagi" where that can help. Nothing that was typed is lost.
+  - While the server cannot store images, "Tambah gambar" is not there. A question that has one says so, and its image can still be removed.
+  - Images show in the preview, but not in a game yet (K-019c).
 - **The phone preview shows the open question as players see it,** while typing. It stands beside the question in windows of 1280 px and wider. In smaller ones
   "Lihat di HP" opens it, on a phone over the whole screen.
   - It is made of the same parts as the player's screen (`web/src/player/Question.tsx`), at a width of 360 px and as a whole made smaller, so lines break where they do on
