@@ -25,7 +25,7 @@ IDs are never reused.
 | ID | Item | Done when | Priority | Size | Status |
 |---|---|---|---|---|---|
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready |
-| K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready. Do K-091 first |
+| K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready |
 | K-019b | Images in questions: the editor | A question has an `image`. A teacher chooses one, the browser shrinks it, and it can be removed. The phone preview shows it, and errors are clear. The upload is also refused when another host is logged in by now, like `sameHost` for presets | P2 | M | In review |
 | K-019c | Images in questions: the game | The image shows on phones, the projector, and in the recap. It is loaded early without telling which question comes next, and a tap enlarges it on a phone. `TestImageIsNeverSent` guards the address | P2 | M | Waiting (K-019b) |
 | K-019d | Images in questions: cleaning up | An image that no quiz and no game uses anymore is deleted from the bucket, also one whose upload stopped halfway, and then no longer counts toward the limits | P2 | S | Waiting (K-019b) |
@@ -65,9 +65,9 @@ IDs are never reused.
 | K-088 | After going back to an older server version, games opened by the newer version do not continue, because `restoreGame` (`server/internal/game/restore.go`) refuses settings that it does not know. Idea: filter with `settings.Known`, also for the per-question settings | P3 | S | Ready |
 | K-089 | "Data yang disimpan" on the join page opens in the same tab, and coming back loses what was typed (name, ID number, typed code) | P3 | S | Ready |
 | K-090 | If the connection drops after the server gives a seat but before the phone receives its token, the retry says that the name is already taken | P3 | S | Ready |
-| K-091 | After logging out in one window, other open windows without a game keep what they show: "Kuis saya", the start page, the settings, and the editor with its questions and answers, also those pasted from an AI. The next person at a shared laptop can read them, but not save or open anything as that teacher. "Simpan sebagai kuis baru" there puts a copy into their own account. Only the presets are hidden already (K-017). Hide the rest as after the back button (`Login.tsx`), and keep unsaved text | P2 | S | In review. Do it before K-013 |
 | K-092 | "Tempel dari AI", rare AI mistakes: `Jum\'at` keeps a visible backslash. A real line break in front of `u` or `i` inside `$$…$$` gets an extra backslash when `\\{` is there too. JSON in single quotes, or with `>` in front of its lines, is refused with a message (`web/src/host/editor/paste.ts`) | P3 | S | Ready |
 | K-093 | "Simpan sebagai kuis baru" can put the copy into the account of another teacher, when the accounts switch while it is running, or when the browser does not tell the window about the login. The save does not say whose page it came from. Idea: let the server refuse it, as it already does for presets (`server/presets.go`) | P3 | S | Ready |
+| K-094 | When the "Hapus" or "Ganti isinya" confirmation of a preset is open and the same teacher logs out in another window and in again, the confirmation comes back behind the preset window. It cannot be clicked until the page is reloaded (`Confirm` inside `Modal` in `web/src/host/settings/Presets.tsx`, `web/src/host/Modal.tsx`). Idea: clear `asking` when the preset window is hidden or closed | P3 | S | Ready |
 
 ## Ideas, not approved
 
