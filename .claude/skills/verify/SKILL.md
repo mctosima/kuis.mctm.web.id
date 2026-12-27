@@ -27,7 +27,7 @@ Bila Martin meminta tidak diverifikasi sekarang, lewati dan tulis "belum diverif
   WebSocket. Cara pakainya ada di awal berkas. Alur baru yang belum tercakup tetap dicoba sendiri, atau tambahkan ke skrip itu.
 - Editor soal: `main-editor.mjs`, dijalankan dengan cara yang sama (sekitar 4 menit).
 - Pengaturan kuis: `main-pengaturan.mjs`, dijalankan dengan cara yang sama (sekitar 2,5 menit).
-- Login dan laptop yang dipakai bergantian: `main-masuk.mjs` (kurang dari 1 menit). Skrip ini menyalakan servernya sendiri, dengan pengganti Google.
+- Login dan laptop yang dipakai bergantian: `main-masuk.mjs` (sekitar 2,5 menit). Skrip ini menyalakan servernya sendiri, dengan pengganti Google.
 - Rumus dan kode: `main-rumus.mjs`, dengan cara yang sama (sekitar 1,5 menit).
 - Tempel dari AI: `main-tempel.mjs`, dengan cara yang sama (kurang dari 1 menit).
 - GitHub menjalankan `main-kuis.mjs`, `main-editor.mjs`, `main-pengaturan.mjs`, `main-rumus.mjs`, `main-tempel.mjs`, `main-masuk.mjs`, dan `cek-layar.mjs` untuk setiap PR (tes bernama `game`) dan menyimpan tangkapan layarnya 7 hari di

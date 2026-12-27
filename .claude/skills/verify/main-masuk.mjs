@@ -5,7 +5,8 @@
 // Yang diperiksa: keluar di satu jendela menutup kuis di jendela lain, juga layar akhirnya; muat ulang, tombol kembali, dan /host?lanjut tidak membukanya
 // lagi; pengajar berikutnya tidak ditawari dan ditolak; pengajar pertama bisa melanjutkan sesudah masuk lagi, juga bila pengajar berikutnya membuka ruang
 // sendiri; layar akhir yang sudah ditutup server dan jendela yang masuknya sudah kedaluwarsa juga tertutup;
-// masuk yang ditolak dan keluar tanpa internet tidak mengganggu kuis; layar akhir kembali sesudah masuk lagi.
+// masuk yang ditolak dan keluar tanpa internet tidak mengganggu kuis; layar akhir kembali sesudah masuk lagi;
+// editor soal, tempel dari AI, pengaturan, halaman mulai, dan "Kuis saya" juga tersembunyi, dan kembali utuh hanya untuk pengajar yang sama.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -48,7 +49,7 @@ const laptop = await device({ viewport: { width: 1280, height: 800 } });
 const open = async (context, path) => {
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && problems.push(`${m.text()} (${m.location().url})`));
   page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => { const m = JSON.parse(payload); if (m.type === 'error') page.refused = m.error; if (m.type === 'state') page.states = (page.states ?? 0) + 1; }));
   await page.goto(base + path);
   return page;
@@ -258,6 +259,151 @@ await next.goto(`${base}/host?daftar`);
 await logIn(next, B);
 ok((await next.evaluate(() => AbortSignal.any === undefined)) && (await seen(button(left, 'Buka ruang tunggu'))) && (await game(left).count()) === 0, 'an older browser also closes the game when the next teacher logs in');
 await older.close();
+
+// Jendela tanpa kuis yang berjalan (K-091): soal, pengaturan, dan daftar kuis juga tersembunyi sesudah "Keluar" di jendela lain, tanpa kehilangan tulisan.
+const awayTitle = (p) => p.getByText('Masuk lagi untuk membuka halaman ini', { exact: true });
+const goOn = (p) => button(p, 'Sudah masuk, lanjutkan');
+const canSee = (l) => l.evaluateAll((all) => all.some((e) => e.checkVisibility({ visibilityProperty: true })));
+const visible = (l) => l.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false);
+const send = (p, method, path, body) => p.evaluate(async ([method, path, body]) => (await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })).json(), [method, path, body]);
+for (const [name, options] of [['laptop', { viewport: { width: 1280, height: 800 } }], ['hp', mobile]]) {
+  const shared = await device(options);
+  // Jendela yang tertidur tidak menerima kabar dari jendela lain. Dipasang sebelum halamannya, supaya mendahului halamannya.
+  await shared.addInitScript(() => window.addEventListener('storage', (e) => window.sleeping && e.stopImmediatePropagation()));
+  const door = await open(shared, '/host');
+  await logIn(door, A);
+  const { id } = await send(door, 'POST', '/api/quizzes', { title: 'Kuis rahasia' });
+  const { revision } = await send(door, 'GET', `/api/quizzes/${id}/questions`);
+  await send(door, 'PUT', `/api/quizzes/${id}/questions`, { revision, questions: [{ type: 'multiple_choice', text: 'Soal rahasia?', options: ['Benar sekali', 'Salah sekali'], correct: 1 }] });
+  const stored = async () => (await send(door, 'GET', `/api/quizzes/${id}/questions`)).questions?.[0].text;
+
+  const text = (p) => p.locator('#q-text');
+  const editor = await open(shared, `/host?edit=${id}`);
+  if (name === 'hp') await editor.locator('[id^=row-]').first().click();
+  await text(editor).waitFor();
+  const paste = await open(shared, `/host?edit=${id}`);
+  await button(paste, 'Tempel dari AI').first().click();
+  await paste.locator('#paste-answer').fill('jawaban AI rahasia');
+  const settings = await open(shared, `/host?atur=${id}`);
+  await settings.locator('#more').click();
+  await settings.locator('#search').fill('waktu');
+  const start = await open(shared, `/host?kuis=${id}`);
+  await button(start, 'Buka ruang tunggu').waitFor();
+  const quizzes = await open(shared, '/host?daftar');
+  await quizzes.getByText('Kuis rahasia').first().waitFor();
+  await button(quizzes, 'Buat kuis').click();
+  await quizzes.locator('#quiz-title').fill('Judul yang belum disimpan');
+  const asleep = await open(shared, `/host?atur=${id}`);
+  await asleep.locator('#title').waitFor();
+  await asleep.evaluate(() => { window.sleeping = true; });
+  const windows = { editor: [editor, text(editor)], paste: [paste, paste.locator('#paste-answer')], settings: [settings, settings.locator('#search')], start: [start, button(start, 'Buka ruang tunggu')], 'Kuis saya': [quizzes, quizzes.locator('#quiz-title')] };
+  for (const [p] of Object.values(windows)) await p.evaluate(() => { window.same = true; });
+
+  await expecting('401 (Unauthorized)', async () => {
+    // Tersimpan tidak bisa lagi: tulisan ini hanya ada di layar.
+    await editor.route(`**/api/quizzes/${id}/questions`, (route) => (route.request().method() === 'PUT' ? route.abort() : route.continue()));
+    await expecting('ERR_FAILED', async () => {
+      await text(editor).fill('Soal rahasia yang belum tersimpan?');
+      await editor.waitForTimeout(3000);
+    });
+    await editor.unroute(`**/api/quizzes/${id}/questions`);
+    await logOut(door);
+    for (const [where, [p, secret]] of Object.entries(windows)) {
+      ok((await visible(awayTitle(p))) && !(await canSee(secret)) && !(await canSee(p.getByText(/rahasia/i))), `${name}: logging out in another window hides ${where}`);
+    }
+    await shot(editor, `${name}-editor-sesudah-keluar`);
+    ok((await editor.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) && (await canSee(goOn(editor))), `${name}: and the page in front of it fits`);
+    await goOn(editor).click();
+    ok((await visible(awayTitle(editor))) && !(await canSee(text(editor))), `${name}: "Sudah masuk, lanjutkan" does not open it without a login`);
+    ok(await canSee(asleep.locator('#title')), `${name}: a sleeping window has not heard of it`);
+    await asleep.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    ok((await visible(awayTitle(asleep))) && !(await canSee(asleep.locator('#title'))), `${name}: but hides as soon as it is looked at`);
+    await asleep.close();
+    await logIn(door, A); // the editor may still try to save until then
+  });
+  for (const [where, [p, secret]] of Object.entries(windows)) {
+    ok((await visible(secret)) && (await p.evaluate(() => window.same === true)), `${name}: ${where} comes back by itself for the same teacher`);
+  }
+  ok((await text(editor).inputValue()) === 'Soal rahasia yang belum tersimpan?', `${name}: with the unsaved text`);
+  ok((await paste.locator('#paste-answer').inputValue()) === 'jawaban AI rahasia', `${name}: with what was pasted`);
+  ok((await settings.locator('#search').inputValue()) === 'waktu', `${name}: with what was searched for`);
+  ok((await quizzes.locator('#quiz-title').inputValue()) === 'Judul yang belum disimpan', `${name}: with the open dialog`);
+  for (const [where, p, field] of [['editor', editor, 'q-text'], ['paste', paste, 'paste-answer'], ['Kuis saya', quizzes, 'quiz-title']]) {
+    ok(await p.waitForFunction((f) => document.activeElement?.id === f, field, { timeout: 3000 }).then(() => true, () => false), `${name}: and the cursor is back in the field (${where})`);
+  }
+  await editor.locator('#status').getByText('Tersimpan').waitFor({ timeout: 20_000 }).catch(() => {});
+  ok((await stored()) === 'Soal rahasia yang belum tersimpan?', `${name}: and the text is saved after all`);
+  await shot(editor, `${name}-editor-kembali`);
+
+  // Masuk yang ditolak tidak menyembunyikan apa pun.
+  await expecting('400 (Bad Request)', async () => {
+    let asked = 0;
+    const count = (r) => r.url().endsWith('/api/me') && asked++;
+    settings.on('request', count);
+    await door.goto(`${base}/masuk#id_token=palsu&state=palsu`);
+    await door.getByRole('alert').waitFor();
+    await settings.waitForTimeout(500);
+    ok(asked === 0 && (await canSee(settings.locator('#search'))), `${name}: a refused login leaves the other windows alone`);
+    settings.off('request', count);
+  });
+
+  // Tanpa internet: tetap tersembunyi, dan kembali sendiri. "Keluar" ini tidak sampai ke server.
+  await door.goto(`${base}/host?daftar`);
+  await button(door, 'Keluar').waitFor();
+  await expecting('ERR_INTERNET_DISCONNECTED', async () => {
+    await shared.setOffline(true);
+    await button(door, 'Keluar').click();
+    ok((await visible(button(editor, 'Coba lagi'))) && !(await canSee(text(editor))), `${name}: without internet it stays hidden and offers to try again`);
+    await shot(editor, `${name}-editor-tanpa-internet`);
+    await shared.setOffline(false);
+  });
+  ok(await visible(text(editor)), `${name}: and comes back with the internet`);
+
+  // Dialog yang baru muncul selagi halaman tersembunyi tidak boleh menghalangi layar di depannya.
+  await expecting('401 (Unauthorized)', async () => {
+    let answer;
+    const held = new Promise((r) => { answer = r; });
+    let arrived;
+    const sent = new Promise((r) => { arrived = r; });
+    await editor.route(`**/api/quizzes/${id}/questions`, async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      arrived();
+      await held;
+      await route.continue();
+    });
+    await text(editor).fill('Soal rahasia yang ketiga?');
+    if (name === 'hp') { await button(editor, 'Semua soal').click(); }
+    await editor.getByRole('link', { name: 'Kuis saya' }).first().click();
+    await sent;
+    await logOut(door);
+    await visible(awayTitle(editor));
+    const refusedSave = editor.waitForResponse((r) => r.request().method() === 'PUT');
+    answer();
+    await refusedSave;
+    await editor.locator('[role=alertdialog]').waitFor({ state: 'attached' });
+    ok(!(await canSee(editor.locator('[role=alertdialog]'))) && (await goOn(editor).click({ timeout: 3000 }).then(() => true, () => false)), `${name}: a dialog that comes up behind it does not get in the way`);
+    await visible(awayTitle(editor));
+    await editor.unroute(`**/api/quizzes/${id}/questions`);
+  });
+
+  // Pengajar berikutnya: tidak ada yang tersisa, juga tidak di dalam halaman yang tersembunyi, dan tulisannya tidak tersimpan ke akunnya.
+  await expecting('404 (Not Found)', async () => {
+    await logIn(door, B);
+    for (const [where, [p]] of Object.entries(windows)) {
+      await awayTitle(p).waitFor({ state: 'detached' });
+      await p.waitForTimeout(300);
+      const rest = await p.evaluate(() => document.body.innerText + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join() + document.body.innerHTML);
+      ok(!/rahasia|belum disimpan/i.test(rest), `${name}: the next teacher finds nothing in ${where}`);
+    }
+    const { quizzes: own } = await send(door, 'GET', '/api/quizzes');
+    ok(own.every((q) => !/rahasia/i.test(q.title)) && (await stored()) === undefined, `${name}: nor in their own quizzes`);
+    await shot(editor, `${name}-editor-pengajar-berikutnya`);
+  });
+  await logOut(door);
+  await logIn(door, A);
+  ok((await stored()) === 'Soal rahasia yang belum tersimpan?', `${name}: and the quiz of the first teacher is as it was last saved`);
+  await shared.close();
+}
 
 // Pengajar yang memakai HP, lalu keluar di tab lain.
 const teacher = await open(phone, '/host');
