@@ -102,6 +102,31 @@ func TestPresetsNeedTheirHost(t *testing.T) {
 	}
 }
 
+// The settings page of one teacher can still be open when the next one logs in on the same laptop.
+func TestPresetsRefuseThePageOfAnotherHost(t *testing.T) {
+	srv, google := loginServer(t)
+	b := newTeacher(t, srv)
+	b.logIn(google, "admin@example.com")
+	quiz := b.send("POST", "/api/quizzes", ask{"title": "Milikku"}, 201, "id")
+	var page struct{ Host int64 }
+	res, err := b.c.Get(fmt.Sprintf("%s/api/quizzes/%d/settings", srv.URL, quiz))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if err := json.NewDecoder(res.Body).Decode(&page); err != nil || page.Host == 0 {
+		t.Fatal(page, err)
+	}
+	mine, other := fmt.Sprint("?host=", page.Host), fmt.Sprint("?host=", page.Host+1)
+	id := b.send("POST", "/api/presets"+mine, ask{"name": "Milikku", "values": ask{}}, 201, "id")
+	one := fmt.Sprint("/api/presets/", id)
+	for _, c := range []struct{ method, path string }{{"GET", "/api/presets"}, {"POST", "/api/presets"}, {"PUT", one}, {"PATCH", one}, {"DELETE", one}} {
+		b.send(c.method, c.path+other, ask{"name": "Titipan", "values": ask{}}, 403, `"error":"other_account"`)
+	}
+	b.send("GET", "/api/presets"+mine, nil, 200, fmt.Sprintf(`"own":[{"id":%d,"name":"Milikku","values":{},"for_new":false}]`, id))
+	b.send("DELETE", one+mine, nil, 200, "ok")
+}
+
 func onlyQuiz(t *testing.T, s *server, host int64) game.Quiz {
 	t.Helper()
 	list, err := s.quizzes.Quizzes(t.Context(), host)

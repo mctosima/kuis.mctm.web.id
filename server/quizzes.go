@@ -330,6 +330,7 @@ func (s *server) settings(w http.ResponseWriter, r *http.Request, host int64) {
 		return
 	}
 	state["title"], state["values"] = q.Title, settings.Tidy(q.Settings)
+	state["host"] = host // the page names it in its requests about presets
 	state["groups"], state["settings"] = settings.Groups, settings.Definitions
 	state["limits"], state["types"] = library.MaxContent, settings.Types // of the warm-up question
 	reply(w, http.StatusOK, state)

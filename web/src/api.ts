@@ -9,7 +9,7 @@ export type Problem = {
     | 'not_teacher' | 'quiz_invalid' | 'failed' | 'offline'
     | 'quiz_not_found' | 'quiz_limit' | 'title_invalid' | 'quiz_unfinished'
     | 'quiz_changed' | 'questions_invalid' | 'question_limit' | 'quiz_too_large' | 'bad_request'
-    | 'preset_not_found' | 'preset_limit' | 'preset_name_invalid' | 'preset_name_taken' | 'preset_invalid'
+    | 'preset_not_found' | 'preset_limit' | 'preset_name_invalid' | 'preset_name_taken' | 'preset_invalid' | 'other_account'
     | 'login_required' | 'not_host' | 'login_failed' | 'login_expired' | 'email_unverified' | 'wrong_address';
   detail?: string;
   /** What is wrong in which question, with quiz_unfinished and questions_invalid. */

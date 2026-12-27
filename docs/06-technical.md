@@ -272,7 +272,7 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
 
 | Request | Sends | Answer |
 |---|---|---|
-| `GET /api/quizzes/{id}/settings` | | `title`, `groups` and `settings` (the [schema](09-configuration.md#fields-of-an-entry), in order), `values` (only what differs from the defaults), `revision`, `problems`, `advice`, `ranges` of the confidence levels, and the `limits` and `types` of a question |
+| `GET /api/quizzes/{id}/settings` | | `title`, `host` (the owner, for the [presets](#presets)), `groups` and `settings` (the [schema](09-configuration.md#fields-of-an-entry), in order), `values` (only what differs from the defaults), `revision`, `problems`, `advice`, `ranges` of the confidence levels, and the `limits` and `types` of a question |
 | `PUT /api/quizzes/{id}/settings` | `revision` and all `values` that differ from the defaults | The new `revision`, `problems`, `advice`, and `ranges` |
 
 - **A save stores every value that can be used.** For the others the stored value stays, and `problems` names them: `{"setting": "time_limit", "code": "out_of_range"}`, with `level` and
@@ -304,6 +304,8 @@ Only for the host who owns them, because a warm-up question in a preset contains
 | `PATCH /api/presets/{id}` | `name`, `for_new`, or both | The preset. A mark takes away that of any other preset |
 | `DELETE /api/presets/{id}` | | `ok` |
 
+- **The page adds `?host=` with the `host` of its quiz's settings.** When somebody else is logged in by now, for example on a shared laptop, the server refuses it with `other_account` (403).
+  So a page that was left open never shows or changes the presets of the next host, or adds to them.
 - **The page applies a preset itself** and saves the quiz as after any other change. Only a new quiz gets its values on the server.
 - **A save with a value that cannot be used stores nothing:** `preset_invalid` (422) with `problems`, as for the settings.
 - **Reading leaves out stored values that this version does not know or cannot use,** also for a new quiz. They stay stored.

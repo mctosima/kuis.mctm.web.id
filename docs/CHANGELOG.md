@@ -26,9 +26,10 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - The screen shows when each confidence level pays best, and warns when a choice weakens the quiz. A warning never blocks anything.
   - The start page of a quiz says in one line what differs from the defaults.
 - Presets fill in all settings of a quiz at once (K-017): Kelas, Ujian singkat, Santai, Balapan, and Keyakinan ketat. "Urungkan" brings the old settings back, and
-  the teacher's own texts, such as the warm-up question, stay.
+  the teacher's own texts, such as the warm-up question and the name of the ID number, stay.
   - Teachers save the settings of a quiz as their own preset, and can rename, replace, and delete it. A quiz never changes with its preset.
   - One own preset can be marked "Pakai untuk kuis baru". New, empty quizzes then start with it.
+  - After logging out, a settings page that is still open hides them, and the next teacher on the same laptop cannot see or change them there.
 - Math and code in questions, options, and explanations (K-020): `$x^2$`, `$$…$$`, and Markdown backticks with colors for 21 programming languages. They show on phones,
   the projector, and in the editor's preview, and prices such as $5 stay text. The editor explains how to write them and says when a formula cannot be shown.
 - "Tempel dari AI" in the question editor (K-018): copy a prompt for any AI, paste its answer, check every question, and add the good ones. Questions with a mistake say why and can be fixed

@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"strconv"
 
 	"kuis/internal/library"
 	"kuis/internal/settings"
@@ -9,6 +10,18 @@ import (
 
 // Room for the answer with all presets of a host.
 const maxPresetsAnswer = library.MaxPresets * maxSettingsBody
+
+// sameHost refuses a request from the page of another host. A settings page can still be open when the next teacher logs in on the same
+// laptop. It names the host whose quiz it shows, so it never gets, changes, or adds to the presets of whoever is logged in now.
+func sameHost(next hostHandler) hostHandler {
+	return func(w http.ResponseWriter, r *http.Request, host int64) {
+		if of := r.URL.Query().Get("host"); of != "" && of != strconv.FormatInt(host, 10) {
+			reply(w, http.StatusForbidden, map[string]string{"error": "other_account"})
+			return
+		}
+		next(w, r, host)
+	}
+}
 
 // presets sends the built-in ones and the host's own. Those can have a warm-up question with its answer, so they are only for their host.
 func (s *server) presets(w http.ResponseWriter, r *http.Request, host int64) {

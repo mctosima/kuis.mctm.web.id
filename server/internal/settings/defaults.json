@@ -136,14 +136,15 @@
   ],
   "presets": [
     {"key": "classroom", "label": "Kelas", "help": "Aturan bawaan Khuizzz, dengan keyakinan, diskusi, dan papan peringkat.", "values": {}},
-    {"key": "quick_test", "label": "Ujian singkat", "help": "Tanpa keyakinan, pemanasan, diskusi, papan peringkat, dan tiga besar. Pilihan diacak tiap peserta, dan jawaban benar baru tampil di akhir.", "values": {
+    {"key": "quick_test", "label": "Ujian singkat", "help": "Tanpa keyakinan, pemanasan, diskusi, papan peringkat, dan tiga besar. Pilihan diacak tiap peserta, nomor ID wajib diisi, dan jawaban benar baru tampil di akhir.", "values": {
        "confidence.enabled": false,
        "warmup.enabled": false,
        "discussion.enabled": false,
        "leaderboard.show": "never",
        "podium.enabled": false,
        "shuffle_options": "per_player",
-       "reveal.correct_answer": "at_end"}},
+       "reveal.correct_answer": "at_end",
+       "join.student_id": "required"}},
     {"key": "relaxed", "label": "Santai", "help": "Tanpa keyakinan, jadi jawaban salah tidak mengurangi poin.", "values": {
        "confidence.enabled": false}},
     {"key": "race", "label": "Balapan", "help": "Makin cepat menjawab benar, makin banyak poinnya. Tanpa keyakinan dan diskusi.", "values": {

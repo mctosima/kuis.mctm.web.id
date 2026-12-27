@@ -545,19 +545,23 @@ func TestServerRoleIsLimited(t *testing.T) {
 func TestServerNeedsTheNewestMigration(t *testing.T) {
 	s, db := testStore(t)
 	closeStore(t, s)
-	rename := func(from, to string) {
-		if _, err := db.Exec(context.Background(), `alter table kuis.players rename column `+from+` to `+to); err != nil {
+	for _, c := range []struct{ what, away, back string }{
+		{"the ID number", `alter table kuis.players rename column student_id to not_yet`, `alter table kuis.players rename column not_yet to student_id`},
+		{"presets", `alter table kuis.presets rename to not_yet`, `alter table kuis.not_yet rename to presets`},
+	} {
+		if _, err := db.Exec(context.Background(), c.away); err != nil {
 			t.Fatal(err)
 		}
-	}
-	rename("student_id", "not_yet")
-	defer rename("not_yet", "student_id")
-	s, err := Open(t.Context(), os.Getenv("TEST_DB_URL"), "")
-	if err == nil {
-		closeStore(t, s)
-	}
-	if !errors.Is(err, errSetup) || !strings.Contains(err.Error(), "supabase/migrations") {
-		t.Errorf("without the column: %v", err)
+		s, err := Open(t.Context(), os.Getenv("TEST_DB_URL"), "")
+		if err == nil {
+			closeStore(t, s)
+		}
+		if !errors.Is(err, errSetup) || !strings.Contains(err.Error(), "supabase/migrations") {
+			t.Errorf("without the migration for %s: %v", c.what, err)
+		}
+		if _, err := db.Exec(context.Background(), c.back); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

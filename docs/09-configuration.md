@@ -174,7 +174,7 @@ from the defaults). The server checks them when it starts and sends them, so `we
 | Preset (UI label) | Differences from the defaults |
 |---|---|
 | Classroom (Kelas) | None |
-| Quick test (Ujian singkat) | Confidence, warm-up, discussion, leaderboard, and podium off; options shuffled per player; answers revealed at the end |
+| Quick test (Ujian singkat) | Confidence, warm-up, discussion, leaderboard, and podium off; options shuffled per player; ID number required; answers revealed at the end |
 | Relaxed (Santai) | Confidence off, so a wrong answer costs nothing (points 1000/0) |
 | Race (Balapan) | Confidence and discussion off; speed bonus 500 |
 | Strict confidence (Keyakinan ketat) | Levels 300/0, 600/−600, 900/−1800, the ratio used by certainty-based marking |
@@ -185,12 +185,12 @@ from the defaults). The server checks them when it starts and sends them, so `we
 
 | Preset | Add | With |
 |---|---|---|
-| Ujian singkat | `join.student_id`: required | K-025 |
 | Ujian singkat | `sound.enabled`: off | K-023 |
 | Santai | `join.identity`: generated nickname | K-021 |
 
 - **Applying** resets every setting to its default and then sets the values of the preset. Settings of the types `text` and `question` are the host's own words, such as the
-  warm-up question: they stay as they are in the quiz, unless the preset has its own value.
+  warm-up question, or the label and hint of the ID number: they stay as they are in the quiz, unless the preset has its own value. The built-in presets have none.
+  Whether the quiz asks for an ID number (`join.student_id`) is a rule like any other, so every preset sets it.
 - **A preset is active** when applying it would change nothing. When several are, the host's own come first. Texts and names of levels are compared as the
   server stores them, so an extra space makes no difference.
 - **Own presets:** a host saves the settings on the page under a name, and can apply, replace, rename, and delete it. Names are unique for each host, ignoring case.

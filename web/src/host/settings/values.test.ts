@@ -68,6 +68,18 @@ test('a preset resets the rest, but keeps what the host wrote', () => {
   assert.deepEqual(applyPreset({ 'neu.text': 'b', 'neu.zahl': 2 }, strange, {}), { 'neu.text': 'b' }, 'by type, not by key');
 });
 
+test('the name and hint of the ID number are words of the host, but asking for it is a rule', () => {
+  const mine = { 'join.student_id': 'optional', 'join.student_id_label': 'NIM', 'join.student_id_hint': '' };
+  const words = { 'join.student_id_label': 'NIM', 'join.student_id_hint': '' };
+  assert.deepEqual(applyPreset(mine, file.settings, {}), words, 'an empty hint is kept too');
+  const quick = file.presets.find((p) => p.key === 'quick_test')!.values;
+  assert.deepEqual(applyPreset(mine, file.settings, quick), { ...quick, ...words });
+  assert.equal(isActive({ ...quick, ...words }, file.settings, quick), true);
+  assert.equal(isActive({ ...quick, 'join.student_id': 'optional' }, file.settings, quick), false);
+  assert.deepEqual(applyPreset(mine, file.settings, { 'join.student_id': 'required', 'join.student_id_label': 'NISN' }), { ...mine, 'join.student_id': 'required', 'join.student_id_label': 'NISN' }, 'an own preset has its own');
+  assert.equal(isStored(mine, file.settings, { 'join.student_id': 'optional' }), false, 'so the preset can still be given them');
+});
+
 test('a preset is active when applying it changes nothing', () => {
   const active = (values: Record<string, unknown>) => file.presets.filter((p) => isActive(values, file.settings, p.values)).map((p) => p.key);
   assert.deepEqual(active({}), ['classroom']);

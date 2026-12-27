@@ -256,7 +256,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: SettingsPage }) 
 
         {/* Leaving a field saves at once. */}
         <div onBlur={() => auto.leave()} className="border-ground bg-surface p-3 pb-6 max-md:rounded-t-3xl max-md:border-t-8 md:rounded-3xl md:border-8 md:p-6">
-          <PresetLine settings={settings} values={values} refused={refused} address={settingsAddress(quiz)} onApply={applying} onShow={() => goTo(refused[0])} />
+          <PresetLine host={page.host} settings={settings} values={values} refused={refused} address={settingsAddress(quiz)} onApply={applying} onShow={() => goTo(refused[0])} />
           <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-x-4 px-1">
             <p className="font-medium">{changed.length ? t.changed(changed.length) : t.allDefault}</p>
             {changed.length > 0 && (

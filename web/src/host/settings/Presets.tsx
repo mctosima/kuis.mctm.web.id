@@ -9,6 +9,7 @@ import { later } from '../editor/parts';
 import { Note } from '../editor/QuestionForm';
 import { inTime } from '../editor/saving.ts';
 import { HostButton, HostLink } from '../HostButton';
+import { loginChange } from '../Login';
 import { Confirm, Modal } from '../Modal';
 import { isActive, isStored, type Values } from './values.ts';
 
@@ -16,6 +17,8 @@ const t = words.settings.presets;
 const small = 'px-3! text-accent';
 
 interface Props {
+  /** Whose quiz this is. The server refuses the page when somebody else is logged in now. */
+  host: number;
   settings: Definition[];
   values: Values;
   /** The settings on the page with a value that the server refused. */
@@ -27,29 +30,59 @@ interface Props {
   onShow: () => void;
 }
 
+const LOGIN = ['login_required', 'not_host', 'other_account'];
+const LoginLink = ({ address, className }: { address: string; className?: string }) => (
+  <HostLink href={address} target="_blank" className={cn(small, className)}>
+    {t.login}
+  </HostLink>
+);
+
 /** Which preset the quiz has now, and the button to choose another one. */
 export function PresetLine(props: Props) {
-  const { settings, values } = props;
+  const { host, settings, values, address } = props;
   const [list, setList] = useState<PresetList | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Problem['kind'] | null>(null);
+  /** Somebody logged in or out at this browser: nothing is shown until the server says that it is still the same teacher. What was typed stays. */
+  const [hidden, setHidden] = useState(false);
+  const login = useRef(loginChange());
   const [open, setOpen] = useState(false);
   /** An answer that was asked for before a change is too old. */
   const turn = useRef(0);
   const load = useCallback(async () => {
-    const mine = ++turn.current;
-    setFailed(false);
+    const mine = ++turn.current, asked = loginChange();
+    if (asked !== login.current) setHidden(true);
+    setFailed(null);
     try {
-      const now = await inTime<PresetList>('/api/presets');
-      if (mine === turn.current) setList(now);
-    } catch {
-      if (mine === turn.current) setFailed(true);
+      const now = await inTime<PresetList>(`/api/presets?host=${host}`);
+      if (mine !== turn.current) return;
+      login.current = asked;
+      setList(now);
+      setHidden(false);
+    } catch (p) {
+      if (mine !== turn.current) return;
+      const { kind } = p as Problem;
+      setFailed(kind);
+      if (kind === 'other_account') { // nothing stays for the next account
+        setList(null);
+        setOpen(false);
+      }
     }
-  }, []);
+  }, [host]);
   useEffect(() => void load(), [load]);
+  useEffect(() => {
+    const check = () => loginChange() !== login.current && void load();
+    window.addEventListener('storage', check);
+    window.addEventListener('pageshow', check);
+    return () => {
+      window.removeEventListener('storage', check);
+      window.removeEventListener('pageshow', check);
+    };
+  }, [load]);
 
-  const active = list && (list.own.find((p) => isActive(values, settings, p.values))?.name ?? list.builtin.find((p) => isActive(values, settings, p.values))?.label);
+  const shown = hidden ? null : list;
+  const active = shown && (shown.own.find((p) => isActive(values, settings, p.values))?.name ?? shown.builtin.find((p) => isActive(values, settings, p.values))?.label);
   const button = (text: string, onClick: () => void) => (
-    <HostButton id="preset" aria-haspopup={list ? 'dialog' : undefined} onClick={onClick} className="-mr-3 px-3! text-accent">
+    <HostButton id="preset" aria-haspopup={shown ? 'dialog' : undefined} onClick={onClick} className="-mr-3 px-3! text-accent">
       {text}
     </HostButton>
   );
@@ -57,13 +90,14 @@ export function PresetLine(props: Props) {
     <>
       <div data-preset className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 rounded-2xl bg-tile px-4 py-1.5 md:px-5">
         <p role="status" className="min-w-0 flex-1 basis-40 text-lg break-words">
-          {!list && failed ? t.failed : (
+          {!shown && failed ? (t.hidden[failed] ?? t.failed) : (
             <>
-              {t.line} <strong className="font-bold">{!list ? t.loading : (active ?? t.mix)}</strong>
+              {t.line} <strong className="font-bold">{!shown ? t.loading : (active ?? t.mix)}</strong>
             </>
           )}
         </p>
-        {list
+        {!shown && failed && LOGIN.includes(failed) && <LoginLink address={address} />}
+        {shown
           ? button(t.choose, () => {
               setOpen(true);
               void load(); // perhaps changed in another window
@@ -73,11 +107,13 @@ export function PresetLine(props: Props) {
       {list && (
         <PresetDialog
           {...props}
-          open={open}
+          open={open && !hidden}
+          hidden={hidden}
           list={list}
           onList={(change) => {
             turn.current++;
             setList((now) => now && { ...now, own: change(now.own) });
+            if (loginChange() !== login.current) void load(); // it was waiting for an answer that is now too old
           }}
           onReload={load}
           onClose={() => {
@@ -96,6 +132,7 @@ export function PresetLine(props: Props) {
 
 interface DialogProps extends Props {
   open: boolean;
+  hidden: boolean;
   list: PresetList;
   onList: (change: (own: OwnPreset[]) => OwnPreset[]) => void;
   onReload: () => void;
@@ -119,7 +156,7 @@ interface Notice {
 }
 
 /** Also there while the dialog is closed: it keeps what was typed and the change that is on its way, and says on the page when that fails. */
-function PresetDialog({ settings, values, refused, address, onApply, onShow, open, list, onList, onReload, onClose }: DialogProps) {
+function PresetDialog({ host, settings, values, refused, address, onApply, onShow, open, hidden, list, onList, onReload, onClose }: DialogProps) {
   /** The new preset that is being typed. */
   const [draft, setDraft] = useState({ name: '', forNew: false });
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -168,7 +205,7 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, ope
         onList((own) => own.filter((one) => one.id !== at));
         moveOn(rowOf(at), 'own-presets');
       }
-      if (['preset_not_found', 'preset_name_taken', 'preset_limit'].includes(problem.kind)) onReload(); // another window changed them
+      if (['other_account', 'preset_not_found', 'preset_name_taken', 'preset_limit'].includes(problem.kind)) onReload(); // another window changed them
     }
     setBusy(null);
   };
@@ -177,16 +214,17 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, ope
       const others = own.map((one) => (one.id === preset.id ? preset : preset.for_new ? { ...one, for_new: false } : one));
       return others.includes(preset) ? others : [...others, preset];
     });
+  const pathOf = (preset: OwnPreset) => `/api/presets/${preset.id}?host=${host}`;
   const change = (preset: OwnPreset, method: 'PUT' | 'PATCH', body: object, say: (now: OwnPreset) => string, then?: () => void) =>
     run(preset.id, preset.name, async () => {
-      const now = await inTime<OwnPreset>(`/api/presets/${preset.id}`, method, body);
+      const now = await inTime<OwnPreset>(pathOf(preset), method, body);
       put(now);
       then?.();
       return { at: preset.id, text: say(now) };
     });
   const remove = (preset: OwnPreset) =>
     run(preset.id, preset.name, async () => {
-      await inTime(`/api/presets/${preset.id}`, 'DELETE');
+      await inTime(pathOf(preset), 'DELETE');
       onList((own) => own.filter((one) => one.id !== preset.id));
       moveOn(rowOf(preset.id), 'own-presets'); // its button is gone
       return { at: 'own', text: t.deleted(preset.name) };
@@ -195,7 +233,7 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, ope
     event.preventDefault();
     if (blocked) return; // Enter works without the button
     void run('new', draft.name.trim(), async () => {
-      const made = await inTime<OwnPreset>('/api/presets', 'POST', { name: draft.name, values, for_new: draft.forNew });
+      const made = await inTime<OwnPreset>(`/api/presets?host=${host}`, 'POST', { name: draft.name, values, for_new: draft.forNew });
       put(made);
       setDraft((now) => (now.name === draft.name ? { name: '', forNew: false } : now)); // perhaps already typing the next one
       return { at: 'new', text: t.saved(made.name) };
@@ -209,11 +247,7 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, ope
   const failure = ({ problem }: Notice, text: string) => (
     <>
       <Note blocked>{text}</Note>
-      {['login_required', 'not_host'].includes(problem ?? '') && (
-        <HostLink href={address} target="_blank" className={cn(small, 'ml-4')}>
-          {t.login}
-        </HostLink>
-      )}
+      {LOGIN.includes(problem ?? '') && <LoginLink address={address} className="ml-4" />}
     </>
   );
   const said = (at: Notice['at']) => (
@@ -324,8 +358,8 @@ function PresetDialog({ settings, values, refused, address, onApply, onShow, ope
 
   return (
     <>
-      <div id="preset-failed" role="status" className={cn(!open && notice?.problem && 'mt-1.5 px-4 md:px-5')}>
-        {!open && notice?.problem && failure(notice, t.about(notice.about ?? '', notice.text))}
+      <div id="preset-failed" role="status" className={cn(!open && !hidden && notice?.problem && 'mt-1.5 px-4 md:px-5')}>
+        {!open && !hidden && notice?.problem && failure(notice, t.about(notice.about ?? '', notice.text))}
       </div>
       {open && (
         <Modal label={t.title} sheet onClose={close}>

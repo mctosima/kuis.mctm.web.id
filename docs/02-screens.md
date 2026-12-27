@@ -163,6 +163,8 @@ At `/host?atur=12`, for the owner of the quiz. It is linked from the start page 
 - **A change goes on after the dialog is closed.** When it fails, the page says so below that line, and so does the dialog. No other change starts until there is an answer.
 - **"Ganti isinya" is also offered for the active preset** when the quiz has the host's own words, such as a discussion prompt, and the preset does not have the same ones.
 - **Escape while typing a new name** cancels only that.
+- **After a login or logout in another window** of the same browser, the page hides the presets and asks the server again. For the same teacher they come back, with what was typed.
+  For anybody else the line at the top says why they are hidden.
 - When the presets cannot be loaded, the line at the top says so and the settings still work.
 
 ## Visual rules

@@ -243,6 +243,8 @@ export interface SettingsState {
 /** Only for the settings screen: the warm-up question contains its answer. */
 export interface SettingsPage extends SettingsState, Pick<QuizContent, 'limits' | 'types'> {
   title: string;
+  /** The number of the account that owns the quiz; 0 without login. */
+  host: number;
   /** What differs from the defaults. */
   values: Record<string, unknown>;
   groups: { key: string; label: string }[];

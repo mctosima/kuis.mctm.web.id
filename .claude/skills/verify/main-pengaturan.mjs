@@ -4,7 +4,7 @@
 // Yang diperiksa: mengubah tiap jenis pengaturan (termasuk mematikan satu), simpan otomatis, muat ulang, nilai yang salah tidak menahan yang benar,
 // peringatan, kembalikan ke bawaan lalu urungkan, cari, pengaturan yang belum dikenal halaman, kuis diubah atau dihapus di jendela lain (juga saat yang dikirim salah), simpan sebagai
 // kuis baru (juga dari editor soal, dengan pratinjau HP yang memakai aturan kuis itu), putus koneksi, server sibuk, sesi habis, permainan yang benar-benar memakai nilai baru, halaman awal tanpa kunci jawaban,
-// kuis yang sedang berjalan tidak diambil alih (juga lewat tautan ke halaman awal), preset (pakai, urungkan, simpan, untuk kuis baru, ganti isi, ganti nama, hapus, dan yang gagal, juga saat dialognya sudah ditutup), dan ukuran tombol di HP. Galat server yang sulit dibuat sungguhan (401, 503) ditirukan di jaringan.
+// kuis yang sedang berjalan tidak diambil alih (juga lewat tautan ke halaman awal), preset (pakai, urungkan, simpan, untuk kuis baru, ganti isi, ganti nama, hapus, dan yang gagal, juga saat dialognya sudah ditutup, dan bersama nomor ID), dan ukuran tombol di HP. Galat server yang sulit dibuat sungguhan (401, 503) ditirukan di jaringan.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -584,7 +584,7 @@ if (empty) await run('Preset di laptop', async () => {
   await t.page.keyboard.press('Enter');
   is('applying closes the dialog and offers to undo', [await soon(t.focus, 'undo'), await line(), await dialog.count()], ['undo', 'Preset: Ujian singkat', 0]);
   await t.saved();
-  const quick = { 'confidence.enabled': false, 'discussion.enabled': false, 'discussion.prompt': 'Ayo bahas', 'leaderboard.show': 'never', 'podium.enabled': false, 'reveal.correct_answer': 'at_end', 'shuffle_options': 'per_player', 'warmup.enabled': false };
+  const quick = { 'confidence.enabled': false, 'discussion.enabled': false, 'discussion.prompt': 'Ayo bahas', 'join.student_id': 'required', 'leaderboard.show': 'never', 'podium.enabled': false, 'reveal.correct_answer': 'at_end', 'shuffle_options': 'per_player', 'warmup.enabled': false };
   is('its values are stored, the rest is reset, and the words of the host stay', await stored(id), quick);
   await t.page.keyboard.press('Enter');
   is('undo brings everything back', await soon(line, 'Preset: campuranmu sendiri'), 'Preset: campuranmu sendiri');
@@ -717,7 +717,7 @@ if (empty) await run('Preset di laptop', async () => {
   await t.field('time_limit').fill('50');
   await t.saved();
   let down = true;
-  await t.page.route('**/api/presets', (route) => (down ? route.fulfill({ status: 503, json: { error: 'failed' } }) : route.fallback()));
+  await t.page.route('**/api/presets?*', (route) => (down ? route.fulfill({ status: 503, json: { error: 'failed' } }) : route.fallback()));
   await t.page.reload();
   await t.see('Preset belum bisa dimuat.');
   is('the settings work without presets', await t.field('time_limit').inputValue(), '50');
@@ -858,6 +858,32 @@ if (empty) await run('Preset: dialog ditutup di tengah jalan', async () => {
   go();
   await t.see('Preset ini tidak ada lagi.');
   is('and a preset that is gone', [await settled(), await next.inputValue()], ['preset-name', 'Sedang mengetik lagi']);
+  await t.page.close();
+  for (const p of await presets()) await send('DELETE', `/api/presets/${p.id}`);
+});
+
+if (empty) await run('Preset dan nomor ID', async () => {
+  const words = { 'join.student_id_hint': '', 'join.student_id_label': 'NIM' }, id = await newQuiz('Nomor', { 'join.student_id': 'optional', ...words }), t = await screen(id);
+  const line = () => t.page.locator('[data-preset] > p').innerText(), dialog = t.page.locator('dialog');
+  const use = async (name) => { await t.click('Pilih preset'); await t.click(`Pakai preset ${name}`); await t.saved(); };
+  await use('Ujian singkat');
+  const after = await stored(id);
+  is('a test asks for the number, in the words of the host', [await line(), after['join.student_id'], after['join.student_id_label'], after['join.student_id_hint']], ['Preset: Ujian singkat', 'required', 'NIM', '']);
+  await t.click('Urungkan');
+  await t.saved();
+  is('undo brings the old choice back', await stored(id), { 'join.student_id': 'optional', ...words });
+  await t.click('Pilih preset');
+  await t.page.locator('#preset-name').fill(`Kampus ${stamp}`);
+  await t.click('Simpan preset');
+  await t.see(`Preset “Kampus ${stamp}” sudah disimpan.`);
+  is('an own preset has all three', (await presets())[0].values, { 'join.student_id': 'optional', ...words });
+  await t.click('Tutup');
+  await use('Kelas');
+  is('the defaults ask for no number, but keep the words', [await line(), await stored(id)], ['Preset: Kelas', words]);
+  const plain = await newQuiz('Polos', {});
+  await t.open(`/host?atur=${plain}`);
+  await use(`Kampus ${stamp}`);
+  is('and an own preset brings its words to another quiz', [await stored(plain), await dialog.count()], [{ 'join.student_id': 'optional', ...words }, 0]);
   await t.page.close();
   for (const p of await presets()) await send('DELETE', `/api/presets/${p.id}`);
 });
