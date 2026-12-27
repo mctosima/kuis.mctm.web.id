@@ -180,8 +180,9 @@ development, only the computer that runs the server can open the teacher page.
   - Before a window loads again, it waits until the server can be reached. So "Keluar" without internet does not turn the projector into an error page.
 - **Windows without a game** (`Login.tsx`) hide when that mark changes, also when a sleeping window finds out only once it is looked at. They ask the server who is logged in, and show the page again
   only to the same teacher. Until then it stays in the memory of the browser, invisible, because it can hold unsaved text. When another teacher logs in, it is removed.
+  The browser does not tell the window that left the mark, so after a logout without an answer that window hides and asks by itself.
 - An expired session does not stop a class: a window that is connected stays connected. After a lost connection or a reload, the teacher must log in again.
-  When a lost connection takes a final screen away like this, logging in again in the same window brings it back, but only for the teacher of that game.
+  When a lost connection takes a final screen away like this, logging in again, in the same window or another one, brings it back, but only for the teacher of that game.
 - A game that was opened while login was off cannot be continued after turning it on, and the other way around.
 - The server keeps a copy of all open sessions in memory. Anyone can send a made-up session, so checking one never reaches the database. A row changed
   by hand in `users` or `sessions` therefore counts after the next login or restart.

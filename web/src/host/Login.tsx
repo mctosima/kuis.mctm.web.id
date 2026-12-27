@@ -63,6 +63,8 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
   const turn = useRef(0);
   /** The login or logout that the last question to the server came after. Undefined until the first one, which waits for the answer from Google. */
   const known = useRef<string | null>(undefined);
+  /** "Keluar" was pressed here, and its answer was lost. */
+  const leaving = useRef(false);
   /** Asks who is logged in now. Only the answer to the last question counts. */
   const ask = (signal?: AbortSignal) => {
     const mine = ++turn.current;
@@ -71,7 +73,9 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
       (now) => {
         if (mine !== turn.current) return;
         const same = now.login === account?.login && now.user?.email === account.user?.email;
-        if (open && !same && now.login && !now.user) return setAway('logged_out');
+        const left = leaving.current;
+        leaving.current = false;
+        if (open && !same && now.login && !now.user) return left ? location.replace(listAddress) : setAway('logged_out');
         if (!open || !same) {
           setAccount(now);
           if (signal) setProblem(null); // not on the first load: it may be why the login failed
@@ -94,11 +98,11 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
     returned.catch((p: Problem) => setProblem(p)).then(() => ask());
   }, []);
   const focused = useRef<Element | null>(null);
+  const hide = () => {
+    if (!away) focused.current = document.activeElement;
+    flushSync(() => setAway('checking'));
+  };
   useEffect(() => {
-    const hide = () => {
-      if (!away) focused.current = document.activeElement;
-      flushSync(() => setAway('checking'));
-    };
     // Somebody logged in or out in another window. This one may still show questions and answers of the teacher before.
     const elsewhere = () => {
       if (known.current === undefined || loginChange() === known.current) return false;
@@ -153,7 +157,16 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
     });
   };
   const start = () => !busy && run(call<{ url: string }>('/api/login/start', 'POST').then(({ url }) => location.assign(url)));
-  const leave = () => !busy && run(change('/api/logout').then(() => location.replace(listAddress)));
+  /** Without an answer it may have worked, so this window hides like the others, which the browser tells about it. */
+  const unsure = (p: Problem) => {
+    if (p.kind === 'offline') {
+      leaving.current = true;
+      hide();
+      check();
+    }
+    throw p; // when the page comes back, it says why the teacher is still logged in
+  };
+  const leave = () => !busy && run(change('/api/logout').then(() => location.replace(listAddress), unsure));
 
   const alert = problem && (
     <p role="alert" className="mt-6 max-w-[40ch] text-xl font-semibold text-bad">

@@ -70,8 +70,10 @@ const forget = (room: Room) => {
 
 /** The game whose final screen this window lost because nobody was logged in any more. The start page does not offer a finished game. */
 const AFTER_LOGIN = `${KEY}:after-login`;
+/** Whether that happened since this page was loaded. Its teacher can then also log in in another window, and this page goes on by itself. */
+let lostHere = false;
 const takeAfterLogin = () => {
-  if (!backFromGoogle) return null;
+  if (!backFromGoogle && !lostHere) return null; // the teacher chose to open the list
   const [room] = readRooms(savedHere.get(AFTER_LOGIN));
   savedHere.set(AFTER_LOGIN, null);
   if (!room || !mine(room)) return null;
@@ -126,7 +128,9 @@ function Host() {
 
   const lostFinal = refused && stopped.reason === 'login_required' && state?.phase === 'finished';
   useEffect(() => {
-    if (lostFinal) savedHere.set(AFTER_LOGIN, room);
+    if (!lostFinal) return;
+    savedHere.set(AFTER_LOGIN, room);
+    lostHere = true;
   }, [lostFinal, room]);
 
   const shown = room !== null && !gone && !refused;
@@ -218,7 +222,10 @@ function Start({ onOpen, onReturn }: { onOpen: (room: Room) => void; onReturn: (
   useEffect(() => {
     // Somebody is logged in now. The server decides whether it is the teacher of this game.
     const room = takeAfterLogin();
-    if (room) onReturn(room);
+    if (!room) return;
+    // This page still has the old final screen in its memory. It must not come up, not even for a moment, before the server has accepted who is logged in.
+    if (lostHere) location.reload();
+    else onReturn(room);
   }, [onReturn]);
   /** Whether this browser has a game that can go on; null until the server has answered. */
   const [running, setRunning] = useState<boolean | null>(null);

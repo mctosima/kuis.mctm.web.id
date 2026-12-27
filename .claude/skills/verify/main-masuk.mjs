@@ -55,6 +55,8 @@ const open = async (context, path) => {
   return page;
 };
 const seen = (l) => l.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+const canSee = (l) => l.evaluateAll((all) => all.some((e) => e.checkVisibility({ visibilityProperty: true })));
+const visible = (l) => l.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false);
 const button = (p, name) => p.getByRole('button', { name, exact: true });
 const enter = (p) => button(p, 'Masuk dengan Google');
 const list = (p) => p.getByRole('heading', { name: 'Kuis saya' });
@@ -167,9 +169,8 @@ const before = problems.length;
 await laptop.route('**/api/logout', async (route) => { await route.fetch(); await route.abort(); });
 await button(one, 'Keluar').click();
 ok((await seen(enter(two))) && (await game(two).count()) === 0, 'and closes after logging out, also when the answer to that is lost');
+ok((await seen(enter(one))) && (await list(one).count()) === 0, 'and the window where "Keluar" was pressed ends at the login page too');
 await laptop.unroute('**/api/logout');
-await one.goto(`${base}/host?daftar`);
-await enter(one).waitFor();
 for (let i = problems.length; i-- > before;) if (problems[i].includes('ERR_FAILED')) problems.splice(i, 1); // the lost answer itself
 
 // Masuk yang sudah kedaluwarsa: jendela yang terhubung berjalan terus, sampai ada yang masuk di laptop yang sama.
@@ -210,7 +211,9 @@ await expecting('ERR_INTERNET_DISCONNECTED', async () => {
   await button(one, 'Keluar').click();
   await one.getByRole('alert').waitFor();
   ok(await stays(two), 'logging out without internet leaves the game on the screen');
+  ok((await visible(button(one, 'Coba lagi'))) && !(await canSee(list(one))), 'but hides the quizzes where "Keluar" was pressed');
   await laptop.setOffline(false);
+  ok((await visible(list(one))) && (await canSee(one.getByRole('alert'))) && (await button(one, 'Keluar').getAttribute('aria-disabled')) === 'false', 'which come back with the internet, and say that it did not work');
   await two.waitForFunction(() => window.same !== true, null, { timeout: 15_000 }).catch(() => {});
   ok(await seen(button(two, 'Tutup ruang')), 'and the game is there when the internet is back');
 });
@@ -239,6 +242,30 @@ for (const [who, m] of [[B, 'the final screen comes back after logging in again'
 await logOut(two);
 await logIn(two, B);
 
+// Sama, tetapi masuk lagi di jendela lain: halaman masuk di jendela ini berganti sendiri menjadi layar akhirnya.
+const expireBoth = async () => { await expireAtEnd(); await one.goto(`${base}/host?daftar`); await enter(one).waitFor(); };
+await openRoom(two);
+await playToEnd(two, await device(mobile));
+await expireBoth();
+await logIn(one, B);
+ok(await seen(final(two)), 'the final screen also comes back after logging in again in another window');
+await expireBoth();
+await two.goto(`${base}/host?daftar`);
+await enter(two).waitFor();
+await logIn(one, B);
+ok((await seen(list(two))) && (await two.waitForTimeout(500), await game(two).count()) === 0, 'but not over the list that the teacher opened');
+await openRoom(two);
+await playToEnd(two, await device(mobile));
+await expireBoth();
+two.refused = null; two.states = 0;
+await two.evaluate(() => new MutationObserver(() => document.querySelector('[data-game]') && sessionStorage.setItem('flash', 'yes')).observe(document.body, { childList: true, subtree: true }));
+await logIn(one, A);
+await two.waitForFunction(() => performance.getEntriesByType('navigation')[0].type === 'reload');
+ok((await seen(button(two, 'Buka ruang tunggu'))) && (await two.evaluate(() => sessionStorage.getItem('flash') === null)) && (await two.waitForTimeout(500), await game(two).count()) === 0 && two.states === 0 && two.refused === 'not_yours', `nor for another teacher (${two.refused})`);
+await logOut(one);
+await logIn(one, B);
+await two.goto(`${base}/host?daftar`);
+
 // Pengajar yang sama masuk lagi: kuisnya menyambung sendiri.
 await openRoom(two);
 await laptop.clearCookies();
@@ -263,8 +290,6 @@ await older.close();
 // Jendela tanpa kuis yang berjalan (K-091): soal, pengaturan, dan daftar kuis juga tersembunyi sesudah "Keluar" di jendela lain, tanpa kehilangan tulisan.
 const awayTitle = (p) => p.getByText('Masuk lagi untuk membuka halaman ini', { exact: true });
 const goOn = (p) => button(p, 'Sudah masuk, lanjutkan');
-const canSee = (l) => l.evaluateAll((all) => all.some((e) => e.checkVisibility({ visibilityProperty: true })));
-const visible = (l) => l.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false);
 const send = (p, method, path, body) => p.evaluate(async ([method, path, body]) => (await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })).json(), [method, path, body]);
 for (const [name, options] of [['laptop', { viewport: { width: 1280, height: 800 } }], ['hp', mobile]]) {
   const shared = await device(options);
