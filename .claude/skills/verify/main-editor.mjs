@@ -175,6 +175,7 @@ await run('Pilihan, urutan, dan urungkan', async () => {
   is('undo after saving brings the mark back', await t.checked(), 'O(n log n)');
   await t.click('Kembalikan');
   is('second undo', await t.page.locator('textarea[id^=q-option-]').evaluateAll((all) => all.map((e) => e.value)), complete[0].options);
+  await soon(t.focus, 'q-options'); // "Kembalikan" memindahkan fokus sedikit kemudian; di komputer yang sibuk itu bisa sesudah baris berikut
   await t.page.locator('#q-title').focus();
   for (const key of ['Tab', 'Tab', 'Enter', 'Enter']) await t.page.keyboard.press(key);
   is('keyboard: two down', (await t.rows())[2], complete[0].text);
