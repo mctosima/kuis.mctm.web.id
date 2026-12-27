@@ -156,10 +156,10 @@ const file = await waiting, path = join(out, 'laporan.csv');
 await file.saveAs(path);
 const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date());
 is('the name of the file', file.suggestedFilename(), `Laporan ${title} ${day}.csv`);
-const safe = (v) => (/^\p{L}\P{Nd}*$/u.test(v) || !v ? `"${v}"` : `"=""${v.replaceAll('"', '""""')}"""`);
+const safe = (v) => (/^(?!(Benar|Salah)$)\p{L}\P{Nd}*$/u.test(v) || !v ? `"${v}"` : `"=""${v.replaceAll('"', '""""')}"""`);
 is('the file has what was played', readFileSync(path, 'utf8').split('\r\n'), [
   '\ufeff"Nama";"NIM";"Jumlah benar";"Jumlah soal";"Tidak menjawab";"Poin permainan";"Soal 1 (pertama)";"Soal 1 (jawab ulang)";"Soal 2"',
-  ...played.map(([name, nim, right, blank, marks]) => [safe(name), safe(nim), right, 2, blank, points[name], ...marks.map((m) => `"${m}"`)].join(';')), '',
+  ...played.map(([name, nim, right, blank, marks]) => [safe(name), safe(nim), right, 2, blank, points[name], ...marks.map(safe)].join(';')), '',
 ]);
 
 await page.reload();

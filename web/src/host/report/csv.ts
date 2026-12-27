@@ -16,12 +16,13 @@ const quote = (text: string) => `"${text.replaceAll('"', '""')}"`;
 
 /**
  * A text that somebody typed, for a spreadsheet. Opening a CSV file turns 00123 into 123, 12345678901234567890 into 1.23E+19, 1-2 into a date, and
- * runs whatever starts with = + - or @. Only words without digits are safe as they are. Everything else becomes a formula that is one fixed text,
- * ="00123", in which nothing runs. A mark in front, such as ' or a tab, would stay in the cell and break looking the number up in a class list.
+ * runs whatever starts with = + - or @. Only words without digits are safe as they are, except true and false, which with Indonesian settings are also
+ * benar and salah. Everything else becomes a formula that is one fixed text, ="00123", in which nothing runs. A mark in front, such as ' or a tab, would stay in the cell and break looking the number up in a class
+ * list. Excel allows 255 characters in such a text; the server allows 40 for a number and for what the host calls it, and 20 for a name.
  */
 export function cell(text: string) {
   const line = text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim();
-  return line === '' || /^\p{L}\P{Nd}*$/u.test(line) ? quote(line) : quote(`=${quote(line)}`);
+  return line === '' || /^(?!(?:true|false|benar|salah)$)\p{L}\P{Nd}*$/iu.test(line) ? quote(line) : quote(`=${quote(line)}`);
 }
 
 /**
@@ -38,7 +39,7 @@ export function toCsv(report: Report) {
     ),
     ...inOrder(report).map((p) => [
       cell(p.name), ...(id_label ? [cell(p.student_id ?? '')] : []), p.correct, questions.length, p.blank, p.points,
-      ...p.marks.flatMap((marks) => [...marks].map((mark) => quote(t.marks[mark] ?? ''))),
+      ...p.marks.flatMap((marks) => [...marks].map((mark) => cell(t.marks[mark] ?? ''))),
     ]),
   ];
   return `\ufeff${rows.map((row) => `${row.join(';')}\r\n`).join('')}`;

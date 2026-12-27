@@ -43,9 +43,9 @@ after a revote. `web/src/host/report/csv.ts` makes it in the browser from the re
 |---|---|
 | Semicolons | Excel splits at the list separator of the computer, which is `;` with Indonesian settings. Google Sheets finds it by itself. Excel with English settings shows one column until the file is imported with "Data > From Text/CSV" |
 | UTF-8 with a byte order mark | Otherwise Excel breaks letters with accents. A first line `sep=;` would switch this off, and would be a row in Google Sheets |
-| `="00123"` for a typed text that has a digit or does not start with a letter | Keeps leading zeros, long numbers, and `1-2` as they are, and nothing in it can run as a formula. A `'` or a tab in front would stay in the cell and break looking a number up in a class list |
+| `="00123"` for a typed text that has a digit, does not start with a letter, or is a word for true or false. Also for what the host calls the ID number, and for "Benar" and "Salah" | Keeps leading zeros, long numbers, and `1-2` as they are, and nothing in it can run as a formula. With Indonesian settings, LibreOffice turns a plain "Benar" into the logical value TRUE. A `'` or a tab in front would stay in the cell and break looking a number up in a class list. Excel allows 255 characters in such a text; the longest here has 40 |
 
-Tried with LibreOffice, not yet with Excel or Google Sheets. In LibreOffice, choose the semicolon and turn on "Evaluate formulas"; without that the cell shows `="00123"`, still as text. Another program
+Tried with LibreOffice, not yet with Excel or Google Sheets. Expected in Excel: opening the file works, and "Data > From Text/CSV" shows `="00123"` as text, because it does not run formulas. In LibreOffice, choose the semicolon and turn on "Evaluate formulas"; without that the cell shows `="00123"`, still as text. Another program
 that does not know formulas shows that too. Saving the file again as CSV in a spreadsheet drops this protection.
 
 ## ID number

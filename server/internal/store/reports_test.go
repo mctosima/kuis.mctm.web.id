@@ -25,6 +25,7 @@ func TestReportsBelongToTheirHost(t *testing.T) {
 	hub := game.NewHub(game.DefaultLimits, s)
 	type played struct {
 		id    int64
+		quiz  int64
 		token string
 		press func(string)
 	}
@@ -60,10 +61,7 @@ func TestReportsBelongToTheirHost(t *testing.T) {
 		hub.Handle(ani, game.Message{Type: "answer", PhaseID: screen.state().PhaseID, Option: 1, Level: &level})
 		press("close")
 		press("reveal")
-		if err := s.DeleteQuiz(t.Context(), host, quiz.ID); err != nil { // the report must not need it
-			t.Fatal(err)
-		}
-		return played{one[int64](t, db, `select id from kuis.games where code = $1 and title = $2`, code, quiz.Title), token, press}
+		return played{one[int64](t, db, `select id from kuis.games where code = $1 and title = $2`, code, quiz.Title), quiz.ID, token, press}
 	}
 	mine, theirs, local, running := open(host, "satu"), open(other, "dua"), open(0, "tiga"), open(host, "berjalan")
 	for _, g := range []played{mine, theirs, local} {
@@ -76,6 +74,12 @@ func TestReportsBelongToTheirHost(t *testing.T) {
 	s, _ = testStore(t)
 	defer closeStore(t, s)
 
+	// The reports must not need the quizzes. Not while the queue still writes to these games: PostgreSQL may then refuse the deletion as a deadlock.
+	for owner, g := range map[int64]played{host: mine, other: theirs, 0: local} {
+		if err := s.DeleteQuiz(t.Context(), owner, g.quiz); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, c := range []struct {
 		host int64
 		own  played

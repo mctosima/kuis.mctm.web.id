@@ -414,3 +414,18 @@ func TestRestoreReportsAnUnreachableDatabase(t *testing.T) {
 		t.Errorf("without a database: %d, %v", n, err)
 	}
 }
+
+// A release can add a setting while a class plays. The game goes on with the default of that setting.
+func TestRestoreAGameFromBeforeASetting(t *testing.T) {
+	tb, rec := playRecorded(t, `{`+noWarmup+`}`, "Ani")
+	tb.press("start")
+	old, err := rec.LoadGames(t.Context(), tb.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(old[0].Settings, "report.grade_round")
+	g, err := restoreGame(old[0], tb.clock, DefaultLimits)
+	if err != nil || g.phase != paused || g.rules.GradeRound != "last" {
+		t.Fatalf("%+v, %v", g, err)
+	}
+}

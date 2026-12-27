@@ -27,6 +27,7 @@ const shown = (value: string) => {
   const fixed = /^="((?:[^"]|"")*)"$/.exec(value);
   if (fixed) return fixed[1].replaceAll('""', '"');
   assert.match(value, /^(\p{L}\P{Nd}*)?$/u, `a spreadsheet would change or run ${value}`);
+  assert.doesNotMatch(value, /^(true|false|benar|salah)$/i, 'a spreadsheet makes this a logical value');
   return value;
 };
 
@@ -34,8 +35,8 @@ test('the table has the number correct, the points, and each round apart', () =>
   assert.equal(
     toCsv(report()),
     '\ufeff"Nama";"NIM";"Jumlah benar";"Jumlah soal";"Tidak menjawab";"Poin permainan";"Soal 1 (pertama)";"Soal 1 (jawab ulang)";"Soal 3"\r\n' +
-      '"Ani";"=""007""";1;2;1;-400;"Salah";"Benar";"Tidak menjawab"\r\n' +
-      '"Budi";"=""10""";1;2;1;-400;"Salah";"Benar";"Tidak menjawab"\r\n',
+      '"Ani";"=""007""";1;2;1;-400;"=""Salah""";"=""Benar""";"Tidak menjawab"\r\n' +
+      '"Budi";"=""10""";1;2;1;-400;"=""Salah""";"=""Benar""";"Tidak menjawab"\r\n',
   );
 });
 
@@ -46,7 +47,7 @@ test('without an ID number there is no column for it, also when a server sends o
 });
 
 test('ID numbers stay as they were typed', () => {
-  for (const id of ['00123', '12345678901234567890', '1E5', '1-2', '3/4', '12,5', '1.000', '٠٠١٢', 'A-007', 'MAR12', '-5', 'ＡＢ', 'TI 2026/01']) assert.equal(shown(parse(`\ufeff${cell(id)}\r\n`)[0][0]), id);
+  for (const id of ['00123', '12345678901234567890', '1E5', '1-2', '3/4', '12,5', '1.000', '٠٠١٢', 'A-007', 'MAR12', '-5', 'ＡＢ', 'TI 2026/01', 'TRUE', 'false', 'Trueman', 'Benar', 'SALAH']) assert.equal(shown(parse(`\ufeff${cell(id)}\r\n`)[0][0]), id);
 });
 
 test('nothing that a player typed can run or leave its cell', () => {
@@ -60,6 +61,11 @@ test('nothing that a player typed can run or leave its cell', () => {
     const clean = name.replace(/[\r\n\t\u2028]+/g, ' ').trim();
     assert.deepEqual([rows[0][1], rows[1][0], rows[1][1]].map(shown), [clean, clean, clean]);
   }
+});
+
+test('the longest texts that the server accepts fit in a formula of Excel', () => {
+  // server/internal/game/hub.go and join.student_id_label. Excel refuses a fixed text of more than 255 characters.
+  for (const text of ['"'.repeat(40), '😀'.repeat(40)]) assert.ok(cell(text).length < 255, `${cell(text).length}`);
 });
 
 test('everybody has a row, also with the same ID number or none', () => {
