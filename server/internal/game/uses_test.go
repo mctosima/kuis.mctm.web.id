@@ -63,7 +63,7 @@ func TestUsesIsKnownInTheLobby(t *testing.T) {
 		{quiz("Satu", "b", "```go\nx\n```"), []string{"code"}},
 		{quiz("$$x$$", "b", "```go\nx\n```"), []string{"math", "code"}},
 	} {
-		g, err := newGame(c.quiz, "1", "t", time.Unix(1000, 0))
+		g, err := newGame(c.quiz, 0, "1", "t", time.Unix(1000, 0))
 		if err != nil {
 			t.Fatal(err)
 		}

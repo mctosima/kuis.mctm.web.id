@@ -194,7 +194,7 @@ These protect the server or the players, so only the server configuration (Marti
   is complete. Above it, questions longer than 300 characters are shortened to 300. Both numbers are constants in
   `server/internal/game/shorten.go`. Options are not shortened, because two long ones could then look the same.
 - The 120-player total, 200 quizzes per host, the R2 cap, upload sizes, [limits per address](06-technical.md#limits-per-address), and session length.
-- How many whole quizzes are handled at once (3), and how many bytes of quizzes may be on their way at once (about 21 MB, a quarter of it for one host):
+- How many whole quizzes are handled at once (3, of which 2 for one host), and how many bytes of quizzes may be on their way at once (about 21 MB, a quarter of it for one host):
   [memory](06-technical.md#memory). They are in `server/bounded.go`.
 - Reconnect hold (5 minutes) and abandoned-game timeout (30 minutes), because they keep seats occupied.
 - Host approval.

@@ -430,11 +430,17 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request, host int64) 
 }
 
 // checkGame tells a window whether the game that its browser remembers can still go on, without attaching to it.
+// other means that it can, but only for the account that opened it.
 // It is a POST so that the token stays out of addresses and logs.
-func (s *server) checkGame(w http.ResponseWriter, r *http.Request, _ int64) {
+func (s *server) checkGame(w http.ResponseWriter, r *http.Request, host int64) {
 	var ask struct{ Code, Token string }
 	if !readBody(w, r, &ask) {
 		return
 	}
-	reply(w, http.StatusOK, map[string]bool{"running": s.hub.Running(ask.Code, ask.Token)})
+	running, other := s.hub.Running(ask.Code, ask.Token, host)
+	answer := map[string]bool{"running": running}
+	if other {
+		answer["other"] = true
+	}
+	reply(w, http.StatusOK, answer)
 }

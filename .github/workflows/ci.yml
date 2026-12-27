@@ -126,6 +126,8 @@ jobs:
         run: PW="$RUNNER_TEMP/pw" timeout 420 node .claude/skills/verify/main-pengaturan.mjs --out screenshots/settings
       - name: Play a quiz with math and code
         run: PW="$RUNNER_TEMP/pw" timeout 240 node .claude/skills/verify/main-rumus.mjs --out screenshots/math
+      - name: Share a laptop between two teachers, with login on
+        run: PW="$RUNNER_TEMP/pw" timeout 300 node .claude/skills/verify/main-masuk.mjs --out screenshots/login
       - name: Check the start pages on phone and laptop sizes
         run: |
           id=$(curl -fsS http://localhost:3109/api/quizzes -d '{"title": "Dasar Algoritma", "from": 0}' | jq .id)

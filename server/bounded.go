@@ -19,6 +19,8 @@ const (
 	// The database works on two at a time, so more slots than this only hold more memory:
 	// two in the database, and one that is being decoded.
 	quizSlots = 3
+	// One fewer for one host, so that nobody's requests keep all the others waiting.
+	quizSlotsPerHost = quizSlots - 1
 	// Bodies that are on their way in or out, or wait for a slot. They are counted in
 	// bytes, so ordinary quizzes, which are far smaller than the limit, hardly count.
 	maxMoving = 8 * (maxQuestionsBody + 1)
@@ -35,22 +37,45 @@ type quizMemory struct {
 	moving *semaphore.Weighted
 
 	mu    sync.Mutex
-	hosts map[int64]*semaphore.Weighted // stays small, because few accounts may host
+	hosts map[int64]*hostMemory // stays small, because few accounts may host
 }
+
+// hostMemory is the most that one host may use of each.
+type hostMemory struct{ slots, moving *semaphore.Weighted }
 
 func (m *quizMemory) init() {
 	m.slots = semaphore.NewWeighted(quizSlots)
 	m.moving = semaphore.NewWeighted(maxMoving)
-	m.hosts = map[int64]*semaphore.Weighted{}
+	m.hosts = map[int64]*hostMemory{}
 }
 
-// slot waits until this request may handle a whole quiz.
-func (m *quizMemory) slot(ctx context.Context) (release func(), err error) {
+func (m *quizMemory) of(host int64) *hostMemory {
 	m.once.Do(m.init)
-	if err := m.slots.Acquire(ctx, 1); err != nil {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	own := m.hosts[host]
+	if own == nil {
+		own = &hostMemory{slots: semaphore.NewWeighted(quizSlotsPerHost), moving: semaphore.NewWeighted(maxMovingPerHost)}
+		m.hosts[host] = own
+	}
+	return own
+}
+
+// slot waits until this request may handle a whole quiz. The host's own limit comes
+// first, so whoever waits for it takes nothing from the others.
+func (m *quizMemory) slot(ctx context.Context, host int64) (release func(), err error) {
+	own := m.of(host)
+	if err := own.slots.Acquire(ctx, 1); err != nil {
 		return nil, err
 	}
-	return func() { m.slots.Release(1) }, nil
+	if err := m.slots.Acquire(ctx, 1); err != nil {
+		own.slots.Release(1)
+		return nil, err
+	}
+	return func() {
+		m.slots.Release(1)
+		own.slots.Release(1)
+	}, nil
 }
 
 // reserve waits until n more bytes may be in memory for this host. keep gives back
@@ -59,25 +84,18 @@ func (m *quizMemory) reserve(ctx context.Context, host, n int64) (keep func(int6
 	if n == 0 {
 		return func(int64) {}, nil // not behind the ones that wait
 	}
-	m.once.Do(m.init)
-	m.mu.Lock()
-	own := m.hosts[host]
-	if own == nil {
-		own = semaphore.NewWeighted(maxMovingPerHost)
-		m.hosts[host] = own
-	}
-	m.mu.Unlock()
-	if err := own.Acquire(ctx, n); err != nil {
+	own := m.of(host)
+	if err := own.moving.Acquire(ctx, n); err != nil {
 		return nil, err
 	}
 	if err := m.moving.Acquire(ctx, n); err != nil {
-		own.Release(n)
+		own.moving.Release(n)
 		return nil, err
 	}
 	return func(left int64) {
 		if left < n {
 			m.moving.Release(n - left)
-			own.Release(n - left)
+			own.moving.Release(n - left)
 			n = left
 		}
 	}, nil
@@ -143,7 +161,7 @@ func withoutBrowser(ctx context.Context) (context.Context, context.CancelFunc) {
 }
 
 func (s *server) inSlot(r *http.Request, body io.Reader, answer *heldAnswer, host int64, next hostHandler) error {
-	release, err := s.memory.slot(r.Context())
+	release, err := s.memory.slot(r.Context(), host)
 	if err != nil {
 		return fmt.Errorf("no slot: %w", err)
 	}

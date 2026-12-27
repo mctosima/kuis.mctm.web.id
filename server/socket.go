@@ -8,11 +8,13 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
 
 	"kuis/internal/game"
+	"kuis/internal/login"
 )
 
 const (
@@ -33,6 +35,9 @@ type link struct {
 	once   sync.Once
 	done   chan struct{}
 	reason string
+	// The login that this window belongs to has ended. Not the same as done, because the connection may have been closed
+	// for another reason before, and a message on its way to a slow browser keeps it open for some seconds.
+	loggedOut atomic.Bool
 }
 
 func (l *link) Send(v any) {
@@ -166,7 +171,11 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 	var session *game.Session
 	switch hello.Type {
 	case "host":
-		session, err = s.hub.Host(hello, l)
+		if s.login != nil {
+			// Known before the check, so a logout at the same moment is seen by one of the two.
+			defer s.windows.add(s.login.SessionKey(r), l)()
+		}
+		session, err = s.host(r, hello, l)
 		// The laptop may be on another network than when the game was opened.
 		if address := s.address(); err == nil && address != "" {
 			l.Send(map[string]string{"type": "address", "join_url": address})
@@ -196,7 +205,70 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
+		if l.loggedOut.Load() {
+			return
+		}
 		s.hub.Handle(session, m)
+	}
+}
+
+const (
+	errLoginRequired game.Error = "login_required"
+	errNotHost       game.Error = "not_host"
+)
+
+// host attaches a teacher's window. The game's token is in the browser, also after logging out, so with login on the
+// window must also be logged in as the account that opened the game.
+func (s *server) host(r *http.Request, hello game.Message, l *link) (*game.Session, error) {
+	if s.login == nil {
+		return s.hub.Host(hello, 0, l)
+	}
+	u, err := s.user(r)
+	switch {
+	case errors.Is(err, login.ErrNoSession):
+		return nil, errLoginRequired
+	case err != nil:
+		return nil, err // not an answer for the page, so it tries again by itself
+	case !u.MayHost():
+		return nil, errNotHost
+	}
+	return s.hub.Host(hello, u.ID, l)
+}
+
+// windows knows the teachers' connections of each login session, so that logging out ends them at once. A session that
+// expires does not: a class goes on until the window has to connect again. Its zero value is ready to use.
+type windows struct {
+	mu   sync.Mutex
+	open map[string]map[*link]bool // by login.SessionKey
+}
+
+func (w *windows) add(session string, l *link) (remove func()) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.open == nil {
+		w.open = map[string]map[*link]bool{}
+	}
+	if w.open[session] == nil {
+		w.open[session] = map[*link]bool{}
+	}
+	w.open[session][l] = true
+	return func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if delete(w.open[session], l); len(w.open[session]) == 0 {
+			delete(w.open, session)
+		}
+	}
+}
+
+// cut closes the connections of a session that has ended, and nothing they send from now on counts. The pages connect
+// again and are told why they may not.
+func (w *windows) cut(session string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for l := range w.open[session] {
+		l.loggedOut.Store(true)
+		l.Close("logged_out")
 	}
 }
 

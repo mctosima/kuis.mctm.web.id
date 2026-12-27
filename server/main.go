@@ -37,6 +37,7 @@ type server struct {
 	quizzes   library.Library
 	login     *login.Login // nil when Google login is off
 	memory    quizMemory
+	windows   windows
 	limits    *limits // nil means the default ones, without Cloudflare
 }
 

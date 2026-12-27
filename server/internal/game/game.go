@@ -80,6 +80,7 @@ type player struct {
 // Game is guarded by the Hub's mutex.
 type Game struct {
 	code          string
+	owner         int64 // account that opened it; 0 when login was off
 	hostTokenHash []byte
 	title         string
 	rules         settings.Rules
@@ -106,12 +107,12 @@ type Game struct {
 	onSaved func(*player, *answer)
 }
 
-func newGame(quiz Quiz, code, token string, now time.Time) (*Game, error) {
+func newGame(quiz Quiz, owner int64, code, token string, now time.Time) (*Game, error) {
 	rules, err := settings.Resolve(quiz.Settings)
 	if err != nil {
 		return nil, err
 	}
-	g := &Game{code: code, hostTokenHash: hash(token), title: quiz.Title, rules: rules, phase: lobby, hostLastSeen: now}
+	g := &Game{code: code, owner: owner, hostTokenHash: hash(token), title: quiz.Title, rules: rules, phase: lobby, hostLastSeen: now}
 	if rules.WarmupEnabled {
 		g.items = append(g.items, &item{q: rules.WarmupQuestion, rules: warmupRules(rules), warmup: true})
 	}

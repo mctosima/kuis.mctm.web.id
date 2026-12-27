@@ -130,6 +130,7 @@ for (let i = 0; i < 14; i++) { const before = host.last.remaining_ms; await host
 const given = await seconds(); ok(given > 200, `question 1 has ample time: ${given} s`);
 // Jendela kedua di browser yang sama (K-079): judul kuis dan /host tidak mengambil alih kuis ini; hanya "Lanjutkan" yang boleh.
 const here = (p) => p.getByRole('button', { name: 'Lanjutkan di sini' });
+// Bentuk dari versi lama aplikasi: satu ruang, bukan daftar.
 const remember = (code, token) => second.evaluate((room) => localStorage.setItem('kuis:host', JSON.stringify(room)), { type: 'host', code, token, joinUrl: base });
 const live = (p) => p.getByRole('button', { name: /^Tutup soal/ }), resume = (p) => p.getByRole('link', { name: 'Lanjutkan kuis yang berjalan' });
 const replaced = (p) => p.getByText('Kuis ini dibuka di jendela lain.');
@@ -202,7 +203,7 @@ if (offered) {
   // Ruang kedua dari jendela lain: setiap jendela tetap pada kuisnya sendiri.
   await second.goto(`${base}/host?kuis=0`); await second.getByRole('button', { name: 'Buka ruang tunggu' }).click();
   await second.getByRole('button', { name: 'Tutup ruang' }).waitFor();
-  const offer = () => second.evaluate(() => JSON.parse(localStorage.getItem('kuis:host'))?.code);
+  const offer = () => second.evaluate(() => JSON.parse(localStorage.getItem('kuis:host'))?.[0]?.code);
   await host.reload(); await live(host).waitFor();
   ok(await second.getByRole('button', { name: 'Tutup ruang' }).isVisible(), 'with a second room open, a reload returns to its own game');
   ok((await offer()) === second.last.code, 'and leaves the newer game on offer');
@@ -215,7 +216,7 @@ if (offered) {
   await third.getByRole('button', { name: 'Tutup ruang' }).click();
   await third.getByRole('alertdialog').getByRole('button', { name: 'Tutup ruang' }).click();
   await third.getByRole('heading', { name: 'Kuis saya' }).waitFor(); await third.close();
-  const again = (code) => second.waitForFunction((code) => JSON.parse(localStorage.getItem('kuis:host'))?.code === code, code, { timeout: 5_000 }).then(() => true, () => false);
+  const again = (code) => second.waitForFunction((code) => JSON.parse(localStorage.getItem('kuis:host'))?.[0]?.code === code, code, { timeout: 5_000 }).then(() => true, () => false);
   await host.getByRole('button', { name: '+15 detik' }).click();
   ok(await again(host.last.code), 'when the newer game is over, the older one is offered again');
   await here(second).click(); await second.getByRole('button', { name: 'Buka ruang tunggu' }).waitFor();
