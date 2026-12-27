@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"kuis/internal/game"
+	"kuis/internal/images"
 	"kuis/internal/library"
 	"kuis/internal/login"
 	"kuis/internal/store"
@@ -37,6 +38,8 @@ type server struct {
 	quizzes   library.Library
 	login     *login.Login // nil when Google login is off
 	memory    quizMemory
+	images    images.Store // nil when images are off
+	uploads   quizMemory   // only its slots, see addImage
 	windows   windows
 	limits    *limits // nil means the default ones, without Cloudflare
 }
@@ -70,7 +73,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("login: %v", err)
 	}
-	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port, quizzes: quizzes, login: accounts, limits: newLimits(defaultRates, *cloudflare)}
+	pictures, err := openImages(db)
+	if err != nil {
+		log.Fatalf("images: %v", err)
+	}
+	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port, quizzes: quizzes, login: accounts, images: pictures, limits: newLimits(defaultRates, *cloudflare)}
 	if _, err := s.sample(); err != nil {
 		log.Fatalf("%s: %v", *quiz, err)
 	}
@@ -158,6 +165,7 @@ func (s *server) routes(web string) http.Handler {
 	api.HandleFunc("PUT /api/quizzes/{id}/questions", s.hostOnly(s.bounded(maxQuestionsBody, 0, s.saveQuestions)))
 	api.HandleFunc("GET /api/quizzes/{id}/settings", s.hostOnly(s.bounded(0, maxSettingsBody, s.settings)))
 	api.HandleFunc("PUT /api/quizzes/{id}/settings", s.hostOnly(s.bounded(maxSettingsBody, 0, s.saveSettings)))
+	api.HandleFunc("POST /api/images", s.hostOnly(s.addImage))
 	api.HandleFunc("POST /api/games", s.hostOnly(s.bounded(maxQuizBody, 0, s.createGame)))
 	api.HandleFunc("POST /api/games/check", s.hostOnly(s.checkGame))
 	if s.login != nil {
@@ -167,6 +175,9 @@ func (s *server) routes(web string) http.Handler {
 	}
 	for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"} {
 		mux.Handle(method+" /api/", s.api(api))
+	}
+	if own, ok := s.images.(*images.Memory); ok {
+		mux.Handle("GET /media/{key}", own)
 	}
 	mux.HandleFunc("GET /ws", s.socket)
 	mux.HandleFunc("GET /version", version)

@@ -193,7 +193,9 @@ These protect the server or the players, so only the server configuration (Marti
 - 30,000 characters for all question texts together in the recap on phones, so it arrives in time. Up to that, every question
   is complete. Above it, questions longer than 300 characters are shortened to 300. Both numbers are constants in
   `server/internal/game/shorten.go`. Options are not shortened, because two long ones could then look the same.
-- The 120-player total, 200 quizzes per host, the R2 cap, upload sizes, [limits per address](06-technical.md#limits-per-address), and session length.
+- The 120-player total, 200 quizzes per host, [limits per address](06-technical.md#limits-per-address), and session length.
+- For [images](06-technical.md#images): JPEG or PNG, at most 500 KB and 1600 pixels on the longest side, 1000 images per host, and 2 GB for all hosts together. They are in
+  `server/internal/images/images.go`. At most 3 are uploaded at once, of which 2 by one host.
 - How many whole quizzes are handled at once (3, of which 2 for one host), and how many bytes of quizzes may be on their way at once (about 21 MB, a quarter of it for one host):
   [memory](06-technical.md#memory). They are in `server/bounded.go`.
 - Reconnect hold (5 minutes) and abandoned-game timeout (30 minutes), because they keep seats occupied.

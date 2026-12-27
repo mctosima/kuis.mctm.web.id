@@ -28,7 +28,10 @@ IDs are never reused.
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready. Do K-091 first |
 | K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Ready |
 | K-018 | Paste questions from AI | Valid questions are imported, and invalid ones are marked and can be fixed | P1 | M | In review |
-| K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Ready. Split it before work starts |
+| K-019a | Images in questions: the server accepts, checks, and stores an image | A host can upload a JPEG or PNG, it is stored in the `kuis-media` bucket, and the [limits](06-technical.md#images) are enforced. Teachers see nothing of it yet | P2 | M | In review |
+| K-019b | Images in questions: the editor | A question has an `image`. A teacher chooses one, the browser shrinks it, and it can be removed. The phone preview shows it, and errors are clear | P2 | M | Ready |
+| K-019c | Images in questions: the game | The image shows on phones, the projector, and in the recap. It is loaded early without telling which question comes next, and a tap enlarges it on a phone | P2 | M | Waiting (K-019b) |
+| K-019d | Images in questions: cleaning up | An image that no quiz and no game uses anymore is deleted from the bucket, also one whose upload stopped halfway, and then no longer counts toward the limits | P2 | S | Waiting (K-019b) |
 | K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default | P2 | L | Ready |
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Ready |
 | K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent | P3 | S | Ready |
