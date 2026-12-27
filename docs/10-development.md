@@ -17,8 +17,8 @@ Approved by Martin on 2026-12-24. They apply to everyone who changes this repo, 
 |---|---|
 | 1. Idea | Goes into the [backlog](BACKLOG.md) first, even in the middle of other work |
 | 2. Branch | `main` always works. No direct changes: every change starts on its own branch, such as `feat/…`, `fix/…`, `docs/…`, `ci/…` |
-| 3. Build | One small feature per pull request (PR). Split anything that can be used or reviewed on its own |
-| 4. Verify | Run `/verify`: automated tests, a full game with one teacher and several players, and a look at phone and laptop screens |
+| 3. Build | One small feature per pull request (PR). Split anything that can be used or reviewed on its own. See [Keeping it fast](#keeping-it-fast) |
+| 4. Verify | Run `/verify`: the tests and browser scripts of what changed, and a look at phone and laptop screens. GitHub runs all of them |
 | 5. PR | Only Martin opens and merges PRs. The agent gives the exact command, and Martin runs it with `!` |
 | 6. Checks | GitHub Actions must pass before a merge. The `main` branch is protected, so GitHub enforces this |
 | 7. Review | A reviewer other than the author checks the code before the merge. See [Code review](#code-review) |
@@ -26,6 +26,18 @@ Approved by Martin on 2026-12-24. They apply to everyone who changes this repo, 
 
 **One topic per working session.** When a discussion with an AI agent drifts to another topic, the agent suggests a new session, records
 decisions in `docs/`, and writes an opening message for it (`/handover`).
+
+## Keeping it fast
+
+Martin's rules since 2026-12-27. All tests before a merge, his approval before a release, and a test for every bug fix stay as they were.
+
+- **Small fixes go together.** Three to five small known issues share one PR. A feature still gets its own.
+- **Locally, run what the change touches.** GitHub runs every test before the merge, and a merge waits for it.
+- **Changes to documents only skip the tests on GitHub** (`deploy/docs-only.sh` decides). For those, Martin runs one command that opens the PR
+  and merges it as soon as the checks pass.
+- **At most two pieces of work at the same time,** on all devices together. More of them only wait for each other and conflict.
+- **Merge a large feature in steps, switched off,** and switch it on when it is complete.
+- **The backlog is updated once for a group of PRs,** in the last one of the group or in a PR of its own, not in every PR.
 
 ## Who does the work
 
@@ -36,9 +48,19 @@ Martin's rule since 2026-12-27: the main session does the work itself, and decid
 
 Martin's rule since 2026-12-24: no code is merged without a completed review. Changes to docs only can skip it.
 
+Since 2026-12-27 the depth follows the risk:
+
+| Change | Review when Codex and Copilot cannot |
+|---|---|
+| **High risk:** login and accounts, who may see or save what, scoring and game rules, when answers are sent, the database, uploads, limits, workflows and releases | `/code-review high` |
+| Everything else that is a feature or changes how something works | `/code-review high` |
+| **Small and low risk:** texts, spacing, colors, or a small fix, and nothing from the first row | `/code-review low` |
+
+When in doubt, it is high risk. A PR with several fixes gets the depth of its riskiest one.
+
 1. After the PR is opened, read its reviews and comments. Codex or Copilot on GitHub is the first choice.
-2. **When neither completes a review** (limit reached, failed, or no answer after 15 minutes), run a separate reviewer: `/code-review high` on the whole
-   PR. It runs apart from the session that wrote the code and reads the diff without the author's explanation.
+2. **When neither completes a review** (limit reached, failed, or no answer after 15 minutes), run a separate reviewer: `/code-review` on the whole
+   PR, with the depth from the table. It runs apart from the session that wrote the code and reads the diff without the author's explanation.
 3. Check whether each finding is real. Fix the real ones in the same PR, with a test where possible, and run `/verify` again. When a fix changes
    how something works, review that fix too.
 4. Tell Martin which reviewer was used, what was found, and what was not fixed. Only then say that the PR can be merged. Martin still merges.
@@ -47,12 +69,12 @@ Martin's rule since 2026-12-24: no code is merged without a completed review. Ch
 
 A PR is ready when:
 
-- [ ] It does one thing, and its backlog item is linked.
+- [ ] It does one thing, or is one group of small fixes, and its backlog items are linked.
 - [ ] `/verify` passed after the last code change, and the PR says what was tried and what was not. Changes to docs only can skip it.
 - [ ] A code review was completed, and its real findings are fixed.
 - [ ] A bug fix has an automated test that fails without the fix.
 - [ ] New behavior that someone may want to change is a setting, tested with a non-default value.
-- [ ] `docs/`, [`README.md`](../README.md), [`BACKLOG.md`](BACKLOG.md), and [`CHANGELOG.md`](CHANGELOG.md) match the change.
+- [ ] `docs/`, [`README.md`](../README.md), and [`CHANGELOG.md`](CHANGELOG.md) match the change, and so does [`BACKLOG.md`](BACKLOG.md) in the last PR of a group.
 - [ ] No keys, private addresses, or student data are included.
 
 ## Switching between tablet and laptop
