@@ -679,17 +679,40 @@ await run('Gambar soal', async () => {
   await input.setInputFiles(garis);
   is('an image that was chosen in its field keeps the focus there', await soon(t.focus, 'q-image'), 'q-image');
   await t.see('Gambar soal 3 diganti.');
-  for (const way of ['paste', 'drop']) {
+  for (const [way, text] of [['paste', ''], ['paste', 'gambar.png'], ['drop', '']]) { // Finder di Mac memberi nama berkasnya sebagai teks
     await t.page.locator('#q-text').click();
     await t.page.keyboard.press(lineEnd);
     const last = await t.page.locator('#q-image img').getAttribute('src').catch(() => null);
-    is(`${way}: the browser does nothing else with it`, await give(way), false);
+    is(`${way}: the browser does nothing else with it`, await give(way, text), false);
     is(`${way}: it becomes the image`, await soon(async () => { const now = await t.page.locator('#q-image img').getAttribute('src'); return now !== last; }, true), true);
     await sleep(100);
     await t.page.keyboard.type(` ${way}`);
     is(`${way}: the next keys still go into the text`, [await t.focus(), (await t.value('q-text')).endsWith(` ${way}`)], ['q-text', true]);
   }
   await t.saved();
+
+  // Keluar sementara gambarnya masih diunggah, lalu server menolaknya untuk seterusnya: halamannya tetap terbuka dan alasannya terlihat.
+  {
+    let answerNow;
+    const until = new Promise((done) => (answerNow = done)), asked = sent;
+    const refuseLate = async (route) => { sent++; await until; t.expected = true; await route.fulfill({ status: 409, json: refuse(409, 'image_limit').body }); };
+    await t.page.route('**/api/images?*', refuseLate);
+    await input.setInputFiles(garis);
+    while (sent === asked) await sleep(50);
+    await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+    await t.see('Masih ada gambar yang belum terunggah');
+    answerNow();
+    await t.see('sudah mencapai batas');
+    await sleep(500);
+    is('an image that is refused while leaving keeps the page open', [new URL(t.page.url()).search, await t.page.getByText('Masih ada gambar yang belum terunggah').count()], [`?edit=${id}`, 0]);
+    await t.shot('gambar-ditolak-saat-keluar');
+    await t.page.getByRole('link', { name: 'Kuis saya' }).click();
+    await t.page.waitForURL((url) => !url.search.includes('edit'), { timeout: 5000 });
+    is('the teacher who has seen it can leave', new URL(t.page.url()).search, '?daftar');
+    await t.page.unroute('**/api/images?*', refuseLate);
+    await t.open(`/host?edit=${id}`);
+    await t.button('Ganti gambar soal ini').waitFor();
+  }
 
   // Keluar sementara gambarnya masih diunggah: gambar yang lalu masuk disimpan dulu, juga bila penyimpanannya lambat atau baru berhasil sesudah diulang.
   for (const [how, answer] of [['a slow save', { wait: 1000 }], ['a lost connection', 'putus']]) {

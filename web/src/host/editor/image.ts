@@ -33,6 +33,13 @@ export function measure(head: Uint8Array): { jpeg: boolean; pixels?: number } {
   return { jpeg: true };
 }
 
+/** Whether pasted text is only the name of the pasted file, as when a file is copied in the Finder of a Mac. The Finder can leave out the ending. */
+export function isNameOf(text: string, file: string): boolean {
+  const first = text.split(/[\r\n]/, 1)[0].trim().normalize(); // several files: one name on each line
+  const name = file.normalize();
+  return first !== '' && (first === name || first === name.replace(/\.[^.]+$/, ''));
+}
+
 /** The size with this longest side at most. Nothing is made larger. */
 export function fit(width: number, height: number, side: number): [number, number] {
   const scale = Math.min(1, side / Math.max(width, height));

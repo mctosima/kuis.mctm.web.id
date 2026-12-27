@@ -11,7 +11,7 @@ import { Confirm } from '../Modal';
 import { useShownAgain } from '../useShownAgain';
 import { type Answer, Autosave } from './autosave.ts';
 import { copier } from './copy.ts';
-import { prepare } from './image.ts';
+import { isNameOf, prepare } from './image.ts';
 import { ImageField } from './ImageField';
 import { later, LeaveDialog, link, Opening, Scene, useLeaving } from './parts';
 import { type Held, PasteWindow } from './PasteWindow';
@@ -69,7 +69,10 @@ type Removed =
   | { kind: 'image'; name: string; key: number; image: string; now?: string };
 
 /** The picture that is pasted. Text goes first: cells of a spreadsheet come with a picture of themselves. */
-const pictureIn = (data: DataTransfer) => (data.types.includes('text/plain') ? undefined : [...data.files].find((file) => file.type.startsWith('image/')));
+const pictureIn = (data: DataTransfer) => {
+  const file = [...data.files].find(({ type }) => type.startsWith('image/'));
+  return file && (!data.types.includes('text/plain') || isNameOf(data.getData('text/plain'), file.name)) ? file : undefined;
+};
 
 /** On a phone, the question that is open is remembered in the browser history, so the back button returns to the list. */
 const inHistory = (): number | undefined => history.state?.soal;
@@ -149,6 +152,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const waiting = list.filter((e) => sending.has(e.key));
   const failedImage = waiting.find((e) => sending.get(e.key)?.failed);
   const lostImage = waiting.some((e) => !sending.get(e.key)?.failed || sending.get(e.key)?.again);
+  const refusedImages = waiting.filter((e) => sending.get(e.key)?.failed && !sending.get(e.key)?.again).length;
   // The question can have moved, and even be deleted: then it has the image when it is brought back.
   useLayoutEffect(() => {
     landed.current = (key, image) => {
@@ -191,7 +195,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
     addImage(entry.key, file); // the focus stays, because the teacher can be typing
   };
 
-  const { leaving, stay, leaveNow, link: way } = useLeaving(auto, dirty || held.questions > 0 || lostImage);
+  const { leaving, stay, leaveNow, link: way } = useLeaving(auto, dirty || held.questions > 0 || lostImage, refusedImages);
   const losing = lostImage || held.questions > 0 || (pasting && held.text);
   useEffect(() => {
     if (!losing) return;

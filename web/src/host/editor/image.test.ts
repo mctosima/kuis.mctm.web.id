@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compress, fit, measure, SMALL, TARGET } from './image.ts';
+import { compress, fit, isNameOf, measure, SMALL, TARGET } from './image.ts';
 
 const max = { bytes: 500_000, side: 1600 };
 
@@ -20,6 +20,12 @@ test('the size is read from the start of the file', () => {
     ['nothing', [], { jpeg: false }],
   ];
   for (const [name, bytes, want] of cases) assert.deepEqual(measure(new Uint8Array(bytes)), want, name);
+});
+
+test('the name of a copied file is not text to paste', () => {
+  for (const text of ['grafik.png', 'grafik', 'grafik.png\npeta.png', ' grafik.png ']) assert.ok(isNameOf(text, 'grafik.png'), text);
+  assert.ok(isNameOf('cafe\u0301.png', 'caf\u00e9.png'), 'a Mac can write é as two characters');
+  for (const text of ['', 'Nilai\t80', 'grafik.png menunjukkan', 'lain.png']) assert.ok(!isNameOf(text, 'grafik.png'), text);
 });
 
 test('the longest side fits, and nothing is made larger', () => {
