@@ -6,7 +6,9 @@
 // lagi; pengajar berikutnya tidak ditawari dan ditolak; pengajar pertama bisa melanjutkan sesudah masuk lagi, juga bila pengajar berikutnya membuka ruang
 // sendiri; layar akhir yang sudah ditutup server dan jendela yang masuknya sudah kedaluwarsa juga tertutup;
 // masuk yang ditolak dan keluar tanpa internet tidak mengganggu kuis; layar akhir kembali sesudah masuk lagi;
-// editor soal, tempel dari AI, pengaturan, halaman mulai, dan "Kuis saya" juga tersembunyi, dan kembali utuh hanya untuk pengajar yang sama.
+// editor soal, tempel dari AI, pengaturan, halaman mulai, dan "Kuis saya" juga tersembunyi, dan kembali utuh hanya untuk pengajar yang sama;
+// preset hilang dari halaman begitu pengajarnya keluar, juga namanya di pemberitahuan "Urungkan"; dan bila browser tidak memberi tahu halamannya,
+// server sendiri yang menjaga preset pengajar lain.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -449,7 +451,8 @@ for (const [name, options] of [['laptop', { viewport: { width: 1280, height: 800
   });
 
   // Pengajar berikutnya: tidak ada yang tersisa, juga tidak di dalam halaman yang tersembunyi, dan tulisannya tidak tersimpan ke akunnya.
-  await expecting('404 (Not Found)', async () => {
+  // 403: halaman pengaturan yang tersembunyi menanyakan presetnya, dan server menolak akun lain.
+  await expecting('403 (Forbidden)', () => expecting('404 (Not Found)', async () => {
     await logIn(door, B);
     for (const [where, [p]] of Object.entries(windows)) {
       await awayTitle(p).waitFor({ state: 'detached' });
@@ -460,7 +463,7 @@ for (const [name, options] of [['laptop', { viewport: { width: 1280, height: 800
     const { quizzes: own } = await send(door, 'GET', '/api/quizzes');
     ok(own.every((q) => !/rahasia/i.test(q.title)) && (await stored()) === undefined, `${name}: nor in their own quizzes`);
     await shot(editor, `${name}-editor-pengajar-berikutnya`);
-  });
+  }));
   await logOut(door);
   await logIn(door, A);
   ok((await stored()) === 'Soal rahasia yang belum tersimpan?', `${name}: and the quiz of the first teacher is as it was last saved`);
@@ -484,6 +487,107 @@ await expecting('ERR_FAILED', async () => {
   ok((await canSee(button(visitor, 'Keluar'))) && (await canSee(visitor.getByRole('alert'))), 'an account that may not host is told that "Keluar" did not work');
 });
 await guest.close();
+
+// Preset: halaman pengaturan yang ditinggal terbuka tidak menampilkan preset siapa pun sesudah keluar, dan tidak menyimpan ke akun pengajar berikutnya.
+{
+  const shared = await device({ viewport: { width: 1280, height: 860 } }), mine = await open(shared, '/host'), other = await open(shared, '/host');
+  const send = (method, path, data) => shared.request.fetch(base + path, { method, data }).then((r) => r.json());
+  const own = async () => (await send('GET', '/api/presets')).own.map((p) => p.name);
+  const quizOf = async (title) => (await send('POST', '/api/quizzes', { title })).id;
+  const line = (p) => p.locator('[data-preset] > p').innerText(), sheet = (p) => p.locator('dialog');
+  const shows = (p, text) => seen(p.locator('[data-preset] > p', { hasText: text }));
+  await logIn(mine, A);
+  const quizzes = []; // sebelum ada preset untuk kuis baru, jadi semuanya masih bawaan
+  for (let i = 1; i <= 4; i++) quizzes.push(await quizOf(`Milik Ani ${i}`));
+  await send('POST', '/api/presets', { name: 'Rahasia Ani', values: { time_limit: 40 }, for_new: true });
+  const notice = (p) => p.locator('[data-undo] [role=status]').innerText(), copied = await open(shared, '/host?daftar');
+  const applied = async (p, quiz) => {
+    await p.goto(`${base}/host?atur=${quiz}`);
+    await button(p, 'Pilih preset').click();
+    await button(p, 'Pakai preset Rahasia Ani').click();
+    await p.locator('#status', { hasText: 'Tersimpan' }).waitFor();
+  };
+  await applied(mine, quizzes[0]);
+  await applied(copied, quizzes[1]);
+  ok((await notice(mine)) === 'Preset “Rahasia Ani” dipakai.', 'applying a preset says its name');
+  await button(mine, 'Pilih preset').click();
+  await mine.locator('#preset-name').fill('Ketikan Ani');
+  ok((await line(mine)) === 'Preset: Rahasia Ani', 'a teacher sees the own preset');
+
+  const before = problems.length;
+  await logOut(other);
+  // Seluruh halaman tersembunyi (K-091), dan presetnya juga tidak lagi ada di dalamnya.
+  const inside = (p, text) => p.locator('[data-preset] > p', { hasText: text }).waitFor({ state: 'attached', timeout: 10_000 }).then(() => true, () => false);
+  ok((await visible(awayTitle(mine))) && !(await canSee(mine.locator('[data-preset]'))), 'logging out in another window hides the presets with the page');
+  ok((await inside(mine, 'kamu sudah keluar')) && (await mine.locator('#preset-name').count()) === 0 && !(await mine.content()).includes('Rahasia Ani'), 'and nothing of them stays inside the hidden page');
+  ok((await mine.locator('[data-undo] [role=status]').textContent()) === 'Preset dipakai.', 'also in the notice with "Urungkan"');
+  ok((await mine.locator('[data-preset] a').getAttribute('href')) === `/host?atur=${quizzes[0]}`, 'the way to log in leads back to this quiz');
+  await shot(mine, 'preset-sesudah-keluar');
+  await logIn(other, A);
+  ok((await seen(mine.locator('#preset-name'))) && (await mine.locator('#preset-name').inputValue()) === 'Ketikan Ani' && (await line(mine)) === 'Preset: Rahasia Ani', 'they come back for the same teacher, with what was typed');
+  ok((await notice(mine)) === 'Preset “Rahasia Ani” dipakai.', 'and so does the name in the notice');
+  ok(await mine.evaluate(() => document.querySelector('dialog[open]').contains(document.activeElement)), 'and the keyboard is in the dialog again');
+
+  await logOut(other);
+  await logIn(other, B);
+  for (const p of [mine, copied]) {
+    ok((await visible(p.getByText('Kuis ini tidak ada. Mungkin sudah dihapus.'))) && (await p.locator('[data-preset], [data-undo], dialog').count()) === 0 && !/Rahasia Ani|Ketikan Ani/.test(await p.content()), 'the next teacher finds nothing of them');
+  }
+
+  // Browser yang tidak memberi tahu jendela lain: halamannya tetap terbuka, dan server sendiri yang menjaga presetnya.
+  const silently = async (who) => {
+    await shared.clearCookies();
+    const token = await shared.request.post(`${base}/api/login/start`).then((r) => r.json()).then(({ url }) => new URL(url).searchParams);
+    const id_token = await fetch(`${base}/test/google?${new URLSearchParams({ email: who, nonce: token.get('nonce') })}`).then((r) => r.text());
+    ok((await shared.request.post(`${base}/api/login`, { data: { id_token, state: token.get('state') } })).ok(), 'somebody else logs in without a sign to the other windows');
+  };
+  const way = (p, name) => p.locator('[data-preset]').getByRole('link', { name, exact: true });
+  await logOut(other);
+  await logIn(other, A);
+  await applied(mine, quizzes[2]);
+  await applied(copied, quizzes[3]);
+  await silently(B);
+  for (const p of [mine, copied]) {
+    await button(p, 'Pilih preset').click();
+    ok((await shows(p, 'akun lain sedang masuk')) && (await sheet(p).count()) === 0 && !(await p.content()).includes('Rahasia Ani'), 'the server does not show them to the next teacher either');
+  }
+  ok((await notice(mine)) === 'Preset dipakai.', 'nor does the notice name one');
+  await mine.setViewportSize({ width: 360, height: 780 });
+  await shot(mine, 'preset-akun-lain-hp');
+  ok(await mine.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'and the page fits a phone');
+  await mine.setViewportSize({ width: 1280, height: 860 });
+  await shot(mine, 'preset-akun-lain');
+  const link = way(mine, 'Ganti akun di tab baru');
+  if (await seen(link)) {
+    const [tab] = await Promise.all([shared.waitForEvent('page'), link.click()]);
+    ok(await seen(button(tab, 'Keluar')), 'the way to change the account leads to a page with "Keluar"');
+    await tab.close();
+  } else ok(false, 'there is a way to change the account');
+  await send('POST', '/api/presets', { name: 'Rahasia Budi', values: {} });
+  await button(mine, 'Coba lagi').click();
+  await mine.waitForLoadState('networkidle');
+  ok((await shows(mine, 'akun lain sedang masuk')) && !(await mine.content()).includes('Rahasia Budi'), 'and the page that was left open does not show theirs');
+  ok(JSON.stringify(await own()) === '["Rahasia Budi"]', 'they have only their own');
+  await button(mine, 'Urungkan').click();
+  ok((await seen(mine.getByText('Semua masih memakai aturan bawaan.'))) && (await mine.locator('[data-undo]').count()) === 0, '"Urungkan" still works there');
+  await copied.getByLabel('Tanya keyakinan').first().click();
+  await button(copied, 'Simpan sebagai kuis baru').click();
+  await button(copied, 'Pilih preset').waitFor();
+  ok((await notice(copied)) === 'Preset dipakai.' && !(await copied.content()).includes('Rahasia Ani'), 'nor does the name come back when they save the page as their own quiz');
+  const fresh = await send('GET', `/api/quizzes/${await quizOf('Milik Budi')}/settings`);
+  ok(Object.keys(fresh.values).length === 0, 'and a new quiz of theirs does not start with the preset of the teacher before');
+
+  // Juga untuk simpan yang sudah diketik.
+  await other.goto(`${base}/host?atur=${await quizOf('Milik Budi 2')}`);
+  await button(other, 'Pilih preset').click();
+  await other.locator('#preset-name').fill('Titipan Budi');
+  await silently(A);
+  await button(other, 'Simpan preset').click();
+  ok((await shows(other, 'akun lain sedang masuk')) && (await sheet(other).count()) === 0, 'a save from the page of another teacher is refused');
+  ok(JSON.stringify(await own()) === '["Rahasia Ani"]', 'and nothing was added to the presets of the one who is logged in');
+  for (let i = problems.length; i-- > before;) if (/status of (401|403|404)/.test(problems[i])) problems.splice(i, 1); // the refusals themselves
+  await shared.close();
+}
 
 // Pengajar yang memakai HP, lalu keluar di tab lain.
 const teacher = await open(phone, '/host');

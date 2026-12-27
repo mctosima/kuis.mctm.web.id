@@ -25,6 +25,15 @@ func TestCleanTitle(t *testing.T) {
 	}
 }
 
+func TestCleanPresetName(t *testing.T) {
+	long := strings.Repeat("é", library.MaxPresetName)
+	for in, want := range map[string]string{" Kelas \n 7A\u200b ": "Kelas 7A", long: long, long + "x": "", " ": ""} {
+		if got, err := library.CleanPresetName(in); got != want || (want == "") != errors.Is(err, library.ErrPresetName) {
+			t.Errorf("%q: %q, %v", in, got, err)
+		}
+	}
+}
+
 func TestCheckQuestions(t *testing.T) {
 	limits := library.MaxContent
 	x := func(n int) string { return strings.Repeat("é", n) }

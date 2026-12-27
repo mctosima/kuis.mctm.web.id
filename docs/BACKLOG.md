@@ -26,13 +26,12 @@ IDs are never reused.
 |---|---|---|---|---|---|
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready |
 | K-013 | Host requests and approval | A request emails the admin, who approves or refuses it on the Admin page | P1 | M | Ready. Do K-091 first |
-| K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset | P1 | M | Ready |
+| K-017 | Presets and a host's own defaults | A host can apply, save, and reset a preset: [how it works](09-configuration.md#presets) | P1 | M | In review |
 | K-019 | Images in questions | Images are stored in the `kuis-media` bucket, shrunk in the browser, limits are enforced, errors are clear, and a tap enlarges the image on a phone | P2 | L | Ready. Split it before work starts |
-| K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default | P2 | L | Ready |
+| K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default. The preset Santai uses generated nicknames | P2 | L | Ready |
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Ready |
-| K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent | P3 | S | Ready |
+| K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent. The preset Ujian singkat turns them off | P3 | S | Ready |
 | K-024 | Share a quiz by link | Another host gets their own copy | P3 | S | Ready |
-| K-025 | ID number, separate from the name | The host turns it on as optional or required and can change its label and hint; it appears only in the report (K-033, until then it is only stored), never on the projector or other phones: [rules](04-reports.md#id-number) | P1 | M | In review |
 | K-026 | Betting with a balance | A host can turn it on instead of confidence levels and set the starting balance, the bet amounts, and what is won or lost: [design](01-gameplay.md#betting-with-a-balance) | P2 | L | Ready. Split it before work starts |
 
 ## Later
@@ -65,7 +64,7 @@ IDs are never reused.
 | K-088 | After going back to an older server version, games opened by the newer version do not continue, because `restoreGame` (`server/internal/game/restore.go`) refuses settings that it does not know. Idea: filter with `settings.Known`, also for the per-question settings | P3 | S | Ready |
 | K-089 | "Data yang disimpan" on the join page opens in the same tab, and coming back loses what was typed (name, ID number, typed code) | P3 | S | Ready |
 | K-090 | If the connection drops after the server gives a seat but before the phone receives its token, the retry says that the name is already taken | P3 | S | Ready |
-| K-091 | After logging out in one window, other open windows without a game keep what they show: "Kuis saya", the start page, the settings, and the editor with its questions and answers, also those pasted from an AI. The next person at a shared laptop can read them, but not save or open anything as that teacher. Hide them as after the back button (`Login.tsx`), and keep unsaved text | P2 | S | In review. Do it before K-013 |
+| K-091 | After logging out in one window, other open windows without a game keep what they show: "Kuis saya", the start page, the settings, and the editor with its questions and answers, also those pasted from an AI. The next person at a shared laptop can read them, but not save or open anything as that teacher. "Simpan sebagai kuis baru" there puts a copy into their own account. Only the presets are hidden already (K-017). Hide the rest as after the back button (`Login.tsx`), and keep unsaved text | P2 | S | In review. Do it before K-013 |
 | K-092 | "Tempel dari AI", rare AI mistakes: `Jum\'at` keeps a visible backslash. A real line break in front of `u` or `i` inside `$$…$$` gets an extra backslash when `\\{` is there too. JSON in single quotes, or with `>` in front of its lines, is refused with a message (`web/src/host/editor/paste.ts`) | P3 | S | Ready |
 
 ## Ideas, not approved
