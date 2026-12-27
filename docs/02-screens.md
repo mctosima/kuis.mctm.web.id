@@ -95,7 +95,7 @@ How it works, at `/host?edit=12`:
 - **An image** is added below the question with "Tambah gambar", or by pasting or dropping it on the question. "Ganti" and "Hapus" stand below it, and "Kembalikan" undoes both. While images are
   off on the server, there is no such button.
   - While it is uploaded, the teacher can go on with this or another question. The status says "Mengunggah…", and leaving the page warns.
-  - "Simpan sebagai kuis baru" keeps the images. When another account is logged in by then, everything except the images goes along, and the page says how many are missing.
+  - "Simpan sebagai kuis baru" keeps the images. When another account is logged in and the browser did not tell the page, everything except the images goes along, and the page says how many are missing (K-093).
   - When it fails, the question says why and what to do, and offers "Coba lagi" when that can help. The list and the status show it too, so it is noticed from another question.
 - **The phone preview shows the open question as players see it,** while typing. It stands beside the question in windows of 1280 px and wider. In smaller ones
   "Lihat di HP" opens it, on a phone over the whole screen.
@@ -118,7 +118,12 @@ How it works, at `/host?edit=12`:
 - **A running game is only for the teacher who opened it.** After "Keluar", every window of that login with a game shows the login page, also after a reload or the back
   button. The next teacher on the same laptop is not offered the game. The first one is, after logging in again, also when
   the next teacher opened a game in the meantime: [login](06-technical.md#login). A login that is refused, or "Keluar" without internet, leaves the game on the screen.
-- **After the browser's back button** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
+  A final screen that was lost because the login expired comes back when its teacher logs in again, in the same window or another one, also after another teacher was logged in meanwhile, unless that window has had another game since.
+- **"Keluar" in one window also hides the others at once:** "Kuis saya", the start page, the settings, and the question editor. They come back by themselves, with unsaved text and
+  open dialogs, when the same teacher logs in again. For another teacher they start afresh.
+- **"Keluar" without an answer** hides the page in the window where it was pressed too, because it may have worked. That window then ends at the login page, or shows the page again and says that the
+  server did not answer.
+- **After the browser's back button, and after a login or logout in another window,** the page stays hidden until the server says that the same teacher is logged in. Without an answer in 8 seconds it offers
   "Coba lagi", and after logging out it asks to log in again in another tab. Unsaved text is kept meanwhile, unless another teacher logs in.
 
 ### Paste from AI
@@ -135,7 +140,7 @@ The format and what is accepted: [paste from AI](03-quizzes-and-questions.md#pas
 - **Closing it loses nothing,** also with Escape or the back button, as long as the editor is open. Leaving the editor warns while questions wait there, also when the window is closed.
   After a reload the window opens again, but empty. Questions that were left out do not count. The quiz itself is saved, so the button is "Keluar saja". When nothing waits, nothing asks.
 - **When a save, or the check after the browser's back button, finds that the login has ended,** the window is taken off the page. The same teacher finds it as it was, and another teacher
-  finds nothing of it. "Keluar" in another window does not do this by itself yet (K-091).
+  finds nothing of it. "Keluar" in another window does this at once.
 
 ### Quiz settings
 
@@ -168,9 +173,9 @@ At `/host?atur=12`, for the owner of the quiz. It is linked from the start page 
 - **A change goes on after the dialog is closed.** When it fails, the page says so below that line, and so does the dialog. No other change starts until there is an answer.
 - **"Ganti isinya" is also offered for the active preset** when the quiz has the host's own words, such as a discussion prompt, and the preset does not have the same ones.
 - **Escape while typing a new name** cancels only that.
-- **After a login or logout in another window** of the same browser, the page hides the presets and asks the server again. For the same teacher they come back, with what was typed.
-  For anybody else the line at the top says why they are hidden, and the notice with "Urungkan" does not name the preset. When another teacher is logged in, the link there
-  leads to "Kuis saya", where they can log out.
+- **After a login or logout in another window** of the same browser, the whole page is [hidden](#question-editor), and the presets are taken out of it. For the same teacher they come back, with what was typed.
+  When the browser does not tell the page, the server still refuses the presets of another teacher. Then the line at the top says why they are hidden, the notice with "Urungkan"
+  does not name the preset, and the link there leads to "Kuis saya", where the other teacher can log out.
 - When the presets cannot be loaded, the line at the top says so and the settings still work.
 
 ## Visual rules
