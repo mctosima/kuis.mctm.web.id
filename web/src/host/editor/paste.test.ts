@@ -179,6 +179,34 @@ test('the correct answer as a number, a letter, or its text, when that means onl
   const marks = [0, '0', 1].map((correct) => read(list(one('Satu', { correct }), one('Dua'))).questions.map((found) => found.fromZero));
   assert.deepEqual(marks, [[true, true], [true, true], [undefined, undefined]], 'one 0 marks the whole answer');
 });
+test('a number with a zero in front does not cost its question', () => {
+  const answer = read(`{"questions": [${JSON.stringify(one('Satu'))}, {"text": "Dua", "options": ["a", "b"], "correct": 02}, {"no": 03, "text": "Tiga", "options": [007, 7], "correct": 01}]}`);
+  assert.deepEqual([answer.questions.map(({ q }) => [q.text, q.correct]), answer.lost], [[['Satu', 2], ['Dua', 2], ['Tiga', 1]], []]);
+  assert.deepEqual(answer.questions[2].q.options, ['007', '7'], 'as it was written');
+  assert.deepEqual(read('{"no": 01, "text": "x", "options": ["a", "b"], "correct": "02"}').questions[0].q.correct, 2, 'also outside a list');
+  assert.equal(first(one('x', { options: ['02', 'b'], correct: '02' })).correct, 0, 'the second one, or the first with the text 02');
+  assert.equal(read('[{"text": "x", "options": ["a", "b"], "correct": 00}]').questions[0].fromZero, true);
+});
+test('a mistake in the reader itself is not taken for the end of an answer', () => {
+  const { set } = Map.prototype;
+  Map.prototype.set = () => { throw new TypeError('a mistake'); };
+  try {
+    assert.throws(() => readAnswer(list(one('Satu')), rules), TypeError);
+  } finally {
+    Map.prototype.set = set;
+  }
+});
+test('a letter for true or false counts only when it can mean one of them', () => {
+  const at = (correct: string, options?: string[], type = 'true_false') => first({ type, text: 'x', options, correct }).correct;
+  assert.deepEqual(['B', 'b', ' B '].map((c) => at(c)), [0, 0, 0], 'Benar, or option B, which is Salah');
+  assert.deepEqual(['S', 's', 'A', 'a', 'Benar', 'Salah', 'C', 'T'].map((c) => at(c)), [2, 2, 1, 1, 1, 2, 0, 0]);
+  assert.equal(at('B', ['Benar', 'Salah']), 0);
+  assert.deepEqual(['B', 'S', 'A'].map((c) => at(c, ['Salah', 'Benar'])), [2, 1, 1], 'both ways mean the same');
+  assert.deepEqual(['T', 'F', 'B'].map((c) => at(c, ['True', 'False'])), [1, 2, 2]);
+  assert.equal(at('B', ['Betul', 'Keliru']), 0);
+  assert.equal(at('B', ['benar', 'salah'], 'multiple_choice'), 0, 'whatever the type is called');
+  assert.equal(at('B', ['Bandung', 'Medan'], 'multiple_choice'), 2, 'other options have only their letter');
+});
 test('true or false', () => {
   assert.deepEqual(first({ type: 'true_false', text: 'x', correct: false }), { type: 'true_false', text: 'x', options: ['Benar', 'Salah'], correct: 2, explanation: '' });
   assert.equal(first({ text: 'x', options: ['Benar', 'Salah'], correct: 1 }).type, 'true_false');
@@ -219,8 +247,26 @@ test('the prompt follows the limits and types of the server, and its own example
   const types = Object.entries(rules.types).map(([name, size]) => ({ name, ...size }));
   const prompt = id.editor.paste.write({ topic: '', types, limits: { text: 1234, option: 56, explanation: 789 }, room: 17 });
   for (const part of ['2 sampai 6 pilihan', '1.234 karakter', 'setiap pilihan 56', 'penjelasan 789', 'Paling banyak 17 soal', 'dihitung dari 1', '$\\\\frac{1}{2}$', 'tanyakan dulu kepada saya']) assert.ok(prompt.includes(part), part);
-  const { questions, lost, cutOff } = read(prompt);
+  // Other options, so they are not taken for the examples.
+  const { questions, lost, cutOff } = read(prompt.replace('{2}{6}', '{2}{7}').replace('sebuah planet', 'planet'));
   assert.deepEqual([questions.map(({ q }) => check(q, rules)), lost, cutOff], [[[], []], [], false]);
-  assert.equal(questions[0].q.options[0], '$\\frac{2}{6}$');
+  assert.equal(questions[0].q.options[0], '$\\frac{2}{7}$');
   assert.ok(!id.editor.paste.write({ topic: 'Graf', types: types.slice(0, 1), limits: rules.limits, room: 1 }).includes('true_false'));
+});
+test('the examples of the prompt are never questions', () => {
+  const types = Object.entries(rules.types).map(([name, size]) => ({ name, ...size }));
+  const write = (some = types) => id.editor.paste.write({ topic: 'Graf', types: some, limits: rules.limits, room: 9 });
+  assert.equal(reason(write()), 'prompt');
+  assert.equal(reason(write(types.slice(0, 1))), 'prompt');
+  assert.equal(reason(write().replaceAll('\n', '\r\n')), 'prompt');
+  const chat = read(`${write()}\n\nTentu!\n${list(one('Satu'), one('Matahari adalah sebuah planet.'))}`);
+  assert.deepEqual([chat.questions.map(({ q }) => q.text), chat.examples, chat.lost, chat.cutOff], [['Satu', 'Matahari adalah sebuah planet.'], 2, [], false], 'only when all of it is the same');
+  assert.equal(read(list(one('Satu'))).examples, undefined);
+  assert.equal(reason(`${write()}\n{"questions": [{"text": rusak}]}`), 'unreadable');
+  assert.equal(reason(`${write()}\n{"questions": [{"text": "terpo`), 'cut_off');
+  const full = read(`${write()}${list(...Array.from({ length: 100 }, (_, i) => one(`${i}`)))}`);
+  assert.deepEqual([full.questions.length, full.more], [100, 0], 'they take no place');
+});
+test('a type with the name of something that every object has is unknown', () => {
+  for (const type of ['__proto__', 'constructor', 'toString', 'valueOf']) assert.deepEqual(check(first(one('x', { type })), rules).map((i) => i.code), ['type_unknown'], type);
 });

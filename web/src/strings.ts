@@ -18,6 +18,24 @@ const revote: Record<RevoteScoring, string> = {
   unscored: 'Soal ini tidak dinilai.',
 };
 
+/** The questions that the prompt for an AI shows. The page never takes them for questions of the AI. */
+const examples: Record<string, string> = {
+  multiple_choice: String.raw`  {
+    "type": "multiple_choice",
+    "text": "Berapa nilai $\\frac{1}{2} + \\frac{1}{4}$?",
+    "options": ["$\\frac{2}{6}$", "$\\frac{3}{4}$", "$\\frac{1}{6}$", "$\\frac{1}{8}$"],
+    "correct": 2,
+    "explanation": "Samakan penyebutnya: $\\frac{2}{4} + \\frac{1}{4} = \\frac{3}{4}$."
+  }`,
+  true_false: `  {
+    "type": "true_false",
+    "text": "Matahari adalah sebuah planet.",
+    "options": ["Benar", "Salah"],
+    "correct": 2,
+    "explanation": "Matahari adalah bintang."
+  }`,
+};
+
 export const id = {
   appName: 'Khuizzz',
   tagline: 'The smartest draw in the West.',
@@ -335,6 +353,7 @@ export const id = {
         empty: 'Belum ada yang ditempel. Salin jawaban AI, lalu tempel di sini.',
         too_long: 'Teks ini terlalu panjang untuk satu kuis. Tempel sebagian dulu, atau minta AI menulis lebih sedikit soal.',
         no_json: 'Tidak ada soal di teks ini. Pastikan yang disalin adalah jawaban AI, bukan perintahnya, dan AI menjawab dalam format yang diminta. Kalau tidak, kirim perintahnya sekali lagi.',
+        prompt: 'Ini perintahnya, bukan jawaban AI. Kirim perintah ini ke AI, lalu salin dan tempel seluruh jawabannya.',
         no_questions: 'Tidak ada soal yang dikenali di teks ini. Kirim perintahnya sekali lagi ke AI, lalu salin seluruh jawabannya.',
         unreadable: 'Format jawaban ini rusak, jadi soalnya tidak bisa dibaca. Minta AI: “Tulis ulang semuanya sebagai JSON yang benar”, lalu tempel jawaban barunya.',
         cut_off: 'Jawaban AI terpotong sebelum soal pertama selesai. Salin lagi seluruh jawabannya, atau minta AI menulis lebih sedikit soal.',
@@ -353,6 +372,7 @@ export const id = {
           replaced > 0 && `${replaced} soal diganti dengan versi baru dari teks ini.`,
           kept > 0 && `${kept} soal punya versi baru di teks ini, tetapi sudah kamu ubah, jadi versimu yang tetap dipakai.`,
         ].filter(Boolean).join(' '),
+      examplesLeft: (n: number) => `${n} soal contoh dari perintahnya tidak diambil.`,
       more: (n: number, max: number) => `Satu kuis paling banyak ${max} soal, jadi ${n} soal terakhir tidak diambil.`,
       fromZero: 'AI mungkin menghitung nomor jawaban dari 0, bukan dari 1. Kalau begitu, tanda jawaban benar bergeser di semua soal. Periksa satu per satu, atau minta AI menghitung dari 1.',
       use: (n: number) => `Soal ${n}`,
@@ -384,27 +404,12 @@ export const id = {
       added: (n: number, from: number, waiting: number) =>
         `${n === 1 ? `1 soal dari AI ditambahkan sebagai soal ${from}.` : `${n} soal dari AI ditambahkan sebagai soal ${from} sampai ${from + n - 1}.`}${waiting ? ` ${waiting} soal lagi menunggu diperbaiki di “Tempel dari AI”.` : ''}`,
 
+      examples,
       /** What the teacher gives to the AI. types: those that the editor offers. */
       write: ({ topic, types, limits, room }: { topic: string; types: { name: string; min: number; max: number }[]; limits: { text: number; option: number; explanation: number }; room: number }) => {
         const about: Record<string, (min: number, max: number) => string> = {
           multiple_choice: (min, max) => `- "multiple_choice": pilihan ganda dengan ${min} sampai ${max} pilihan, dan tepat satu yang benar. Biasanya 4 pilihan.`,
           true_false: () => '- "true_false": pernyataan yang benar atau salah. Isi "options" selalu ["Benar", "Salah"].',
-        };
-        const examples: Record<string, string> = {
-          multiple_choice: String.raw`  {
-    "type": "multiple_choice",
-    "text": "Berapa nilai $\\frac{1}{2} + \\frac{1}{4}$?",
-    "options": ["$\\frac{2}{6}$", "$\\frac{3}{4}$", "$\\frac{1}{6}$", "$\\frac{1}{8}$"],
-    "correct": 2,
-    "explanation": "Samakan penyebutnya: $\\frac{2}{4} + \\frac{1}{4} = \\frac{3}{4}$."
-  }`,
-          true_false: `  {
-    "type": "true_false",
-    "text": "Matahari adalah sebuah planet.",
-    "options": ["Benar", "Salah"],
-    "correct": 2,
-    "explanation": "Matahari adalah bintang."
-  }`,
         };
         const known = types.filter(({ name }) => about[name]);
         return String.raw`Bantu saya menulis soal kuis untuk kelas saya.

@@ -6,7 +6,7 @@ import { id as words } from '../../strings';
 import { HostButton } from '../HostButton';
 import { later } from './parts';
 import { MathNote, RichHelp } from './RichHelp';
-import { explain, isDraft, type Issue, length, offered, type Question, type Rules } from './questions.ts';
+import { explain, isDraft, type Issue, length, offered, type Question, sizeOf, type Rules } from './questions.ts';
 
 const t = words.editor;
 
@@ -106,7 +106,7 @@ export function QuestionForm({ question: q, rules, problems, index, total, quiet
   const settingIssue = issues.find((i) => i.code === 'setting_invalid');
   const otherIssue = issues.find((i) => !placed.includes(i.code));
   // A type that cannot be played has no limits. Its options stay as they are.
-  const { min, max } = types[q.type] ?? { min: q.options.length, max: q.options.length };
+  const { min, max } = sizeOf(rules, q.type) ?? { min: q.options.length, max: q.options.length };
   const big = length(q.text) <= 90;
 
   const add = () => {

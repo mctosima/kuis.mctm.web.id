@@ -4,6 +4,8 @@ import { id } from '../../strings.ts';
 import { isCommand, isWhole } from './latex.ts';
 import { offered, type Question, type Rules } from './questions.ts';
 
+const examples = Object.values(id.editor.paste.examples).map((text): Fields => new Map(Object.entries(JSON.parse(text))));
+
 export interface Found {
   /** Its place in the answer of the AI, 1 being the first. */
   number: number;
@@ -18,7 +20,7 @@ export interface Found {
 
 export type Lost = { number: number; source: string };
 export type Answer =
-  | { ok: false; reason: 'empty' | 'too_long' | 'no_json' | 'no_questions' | 'unreadable' | 'cut_off' }
+  | { ok: false; reason: 'empty' | 'too_long' | 'no_json' | 'no_questions' | 'unreadable' | 'cut_off' | 'prompt' }
   | {
       ok: true;
       questions: Found[];
@@ -28,6 +30,8 @@ export type Answer =
       cutOff: boolean;
       /** How many come after the most that a quiz can have. */
       more: number;
+      /** How many examples of the prompt were left out, because the prompt was pasted too. */
+      examples?: number;
     };
 
 /** Characters. Twice a full quiz, because of the marks of JSON and its indents. */
@@ -174,7 +178,8 @@ class Reader {
     const plain = PLAIN.exec(this.text)?.[0];
     if (plain === undefined) throw this.text.length - this.at < 5 ? new Cut() : new Wrong();
     this.at += plain.length;
-    return JSON.parse(plain);
+    // JSON has no 02, but it can only mean one number. It stays as it was written, because it can also be an option such as 007.
+    return /^-?0\d/.test(plain) ? plain : JSON.parse(plain);
   }
 
   /** Between two values. One too many before the end is fine. */
@@ -316,6 +321,7 @@ class Reader {
       if (this.text[from] === '[') this.list();
       else this.object(0, fields, () => void (listed = true));
     } catch (e) {
+      if (!(e instanceof Cut || e instanceof Wrong)) throw e;
       if (!listed && like(fields)) {
         if (e instanceof Cut) return (this.cutOff = true);
         this.lose(from);
@@ -367,22 +373,35 @@ function toQuestion(fields: Fields, { limits, types }: Rules): Omit<Found, 'numb
   return {
     q: {
       type, text: text(fields.get('text'), limits.text), options,
-      correct: type === 'true_false' && typeof correct === 'boolean' && options[0].trim().toLowerCase() === yes.toLowerCase() ? (correct ? 1 : 2) : place(correct, options),
+      correct: type === 'true_false' && typeof correct === 'boolean' && options[0].trim().toLowerCase() === yes.toLowerCase() ? (correct ? 1 : 2) : place(correct, options, type),
       explanation: text(fields.get('explanation'), limits.explanation),
     },
     ...(cut && { cut }),
   };
 }
 
+/** Options that a letter can also mean by how they start: "B" is Benar, or option B, which is Salah. */
+const TRUTH = [...id.editor.trueFalse, 'true', 'false'].map((word) => word.toLowerCase());
+
 /** The number of the correct option. Its letter or its exact text will do, as long as it can mean only one of them. Otherwise 0, so the teacher marks it. */
-function place(correct: unknown, options: string[]): number {
+function place(correct: unknown, options: string[], type: string): number {
   if (typeof correct === 'number') return Number.isSafeInteger(correct) && correct > 0 ? correct : 0;
   if (typeof correct !== 'string') return 0;
   const said = correct.trim();
   const same = options.flatMap((option, i) => (option.trim() === said ? [i + 1] : []));
-  const number = /^[1-9]\d?$/.test(said) ? Number(said) : /^[A-Za-z]$/.test(said) ? said.toUpperCase().charCodeAt(0) - 64 : 0;
-  const meant = new Set([...same, ...(number && (number <= options.length || /\d/.test(said)) ? [number] : [])]);
+  const letter = /^[A-Za-z]$/.test(said) ? said.toLowerCase() : null;
+  const starts = options.flatMap((option, i) => {
+    const word = option.trim().toLowerCase();
+    return letter && word.startsWith(letter) && (type === 'true_false' || TRUTH.includes(word)) ? [i + 1] : [];
+  });
+  const number = /^0*[1-9]\d?$/.test(said) ? Number(said) : letter ? letter.charCodeAt(0) - 96 : 0;
+  const meant = new Set([...same, ...starts, ...(number && (number <= options.length || /\d/.test(said)) ? [number] : [])]);
   return meant.size === 1 ? [...meant][0] : 0;
+}
+
+/** Whether it is one of the examples in the prompt, exactly. The teacher may have copied the whole chat. */
+function isExample(fields: Fields, rules: Rules): boolean {
+  return examples.some((own) => own.get('text') === fields.get('text') && JSON.stringify(toQuestion(own, rules).q) === JSON.stringify(toQuestion(fields, rules).q));
 }
 
 export function readAnswer(answer: string, rules: Rules): Answer {
@@ -393,17 +412,20 @@ export function readAnswer(answer: string, rules: Rules): Answer {
   const text = round ? answer.replace(/[“”„]/g, '"') : answer;
   const reader = new Reader(text);
   reader.all();
-  const { found, lost, cutOff } = reader;
+  const { lost, cutOff } = reader;
+  const found = reader.found.filter(({ fields }) => !isExample(fields, rules));
+  const left = reader.found.length - found.length;
   if (!found.length) {
-    const reason = lost.length ? 'unreadable' : cutOff ? 'cut_off' : !/[{[]/.test(text) ? 'no_json' : /"(?:text|options)"/.test(text) ? 'unreadable' : 'no_questions';
+    const reason = lost.length ? 'unreadable' : cutOff ? 'cut_off' : left ? 'prompt' : !/[{[]/.test(text) ? 'no_json' : /"(?:text|options)"/.test(text) ? 'unreadable' : 'no_questions';
     return { ok: false, reason };
   }
   const kept = found.slice(0, rules.limits.questions);
-  const fromZero = found.some(({ fields }) => ['0', 0].includes(fields.get('correct') as number));
+  const fromZero = found.some(({ fields }) => /^0+$/.test(String(fields.get('correct'))));
   return {
     ok: true,
     questions: kept.map(({ number, fields, guessed }) => ({ number, ...toQuestion(fields, rules), ...(guessed && { guessed }), ...(fromZero && { fromZero }) })),
     lost, cutOff,
     more: found.length - kept.length,
+    ...(left && { examples: left }),
   };
 }

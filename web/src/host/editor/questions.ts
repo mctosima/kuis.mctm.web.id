@@ -29,10 +29,14 @@ export const isDraft = (issue: Issue) => draftCodes.includes(issue.code);
 /** Characters as the server counts them, so one emoji is not two. */
 export const length = (text: string) => [...text].length;
 
+/** How many options a type may have, or undefined for one that the server does not know. A pasted type can have any name, also "constructor". */
+export const sizeOf = ({ types }: Pick<Rules, 'types'>, type: string) => (Object.hasOwn(types, type) ? types[type] : undefined);
+
 /** What this page can see by itself. A wrong setting is only known to the server. */
-export function check(q: Question, { limits, types }: Rules): Issue[] {
+export function check(q: Question, rules: Rules): Issue[] {
+  const { limits } = rules;
   const list: Issue[] = [];
-  const size = types[q.type];
+  const size = sizeOf(rules, q.type);
   if (!size) list.push({ code: 'type_unknown' });
   else if (q.options.length < size.min) list.push({ code: 'options_too_few' });
   else if (q.options.length > size.max) list.push({ code: 'options_too_many' });
@@ -121,8 +125,10 @@ export function move<T>(list: T[], from: number, to: number): T[] {
 }
 
 /** A new question starts with four options, when its type may have that many. */
-export const startOptions = (type: string, { types }: Rules) =>
-  type === 'true_false' ? [...t.trueFalse] : Array<string>(Math.max(types[type]?.min ?? 0, Math.min(types[type]?.max ?? 4, 4))).fill('');
+export const startOptions = (type: string, rules: Rules) => {
+  const { min, max } = sizeOf(rules, type) ?? { min: 0, max: 4 };
+  return type === 'true_false' ? [...t.trueFalse] : Array<string>(Math.max(min, Math.min(max, 4))).fill('');
+};
 
 export const emptyQuestion = (rules: Rules): Question => ({ type: offered[0], text: '', options: startOptions(offered[0], rules), correct: 0, explanation: '' });
 
@@ -131,7 +137,7 @@ export function changeType(entry: Entry, type: string, rules: Rules): Entry {
   if (type === q.type) return entry;
   const kept = { options: q.options, correct: q.correct };
   // From a type that this server cannot play, the options are worth more than empty ones.
-  const fits = !other && !rules.types[q.type] && type === offered[0] && q.options.length > 0;
+  const fits = !other && !sizeOf(rules, q.type) && type === offered[0] && q.options.length > 0;
   return { ...entry, q: { ...q, type, ...(other ?? (fits ? kept : { options: startOptions(type, rules), correct: 0 })) }, other: fits ? undefined : kept };
 }
 
@@ -139,15 +145,17 @@ export function changeType(entry: Entry, type: string, rules: Rules): Entry {
 export const isBlank = (q: Question) => !q.text.trim() && !q.explanation.trim() && q.correct === 0 && q.options.every((o) => !o.trim());
 
 /** What is wrong, said beside its field. */
-export function explain(issue: Issue, q: Question, { limits, types }: Rules): string {
+export function explain(issue: Issue, q: Question, rules: Rules): string {
+  const { limits } = rules;
+  const size = sizeOf(rules, q.type);
   const over = (text: string, limit: number) => t.over(length(text) - limit, limit);
   switch (issue.code) {
     case 'option_empty':
-      return q.options.length > (types[q.type]?.min ?? 0) ? t.issues.optionEmptyExtra : t.issues.option_empty;
+      return q.options.length > (size?.min ?? 0) ? t.issues.optionEmptyExtra : t.issues.option_empty;
     case 'options_too_few':
-      return t.tooFew(types[q.type]?.min ?? 0);
+      return t.tooFew(size?.min ?? 0);
     case 'options_too_many':
-      return t.tooMany(types[q.type]?.max ?? 0);
+      return t.tooMany(size?.max ?? 0);
     case 'text_too_long':
       return over(q.text, limits.text);
     case 'option_too_long':

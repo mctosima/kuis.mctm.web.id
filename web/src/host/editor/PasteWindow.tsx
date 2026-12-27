@@ -178,6 +178,7 @@ export function PasteWindow({ open, rules, room, onClose, onAdd, onHold }: Props
                 )}
                 {answer && (answer.cutOff || answer.lost.length > 0) && <p className="font-medium text-pretty">{t.nextAnswer}</p>}
                 {answer && answer.known + answer.replaced + answer.kept > 0 && <Notice>{t.repeated(answer.known, answer.replaced, answer.kept)}</Notice>}
+                {answer?.examples && <Notice>{t.examplesLeft(answer.examples)}</Notice>}
                 {answer && answer.more > 0 && <Notice>{t.more(answer.more, rules.limits.questions)}</Notice>}
                 {items.some((item) => item.use && item.fromZero) && <Notice>{t.fromZero}</Notice>}
                 {damaged.length > 1 && (
@@ -333,7 +334,7 @@ function Card({ item, rules, editing, onEdit, onChange, onRepair }: CardProps) {
           <input type="checkbox" checked={use} onChange={(e) => onChange((old) => ({ ...old, use: e.target.checked }))} className="size-6 shrink-0 accent-accent" />
           {t.use(number)}
         </label>
-        <p className="text-mute">{use ? id.editor.types[q.type] : t.left}</p>
+        <p className="text-mute">{use ? offered.includes(q.type) && id.editor.types[q.type] : t.left}</p>
       </div>
       {use && (hurt || wrong || item.cut || item.guessed) && (
         <div className="mt-1 mb-3 space-y-2">

@@ -14,7 +14,7 @@ import { type Held, PasteWindow } from './PasteWindow';
 import { PreviewColumn, PreviewDialog } from './PhonePreview';
 import { QuestionForm } from './QuestionForm';
 import { QuestionList } from './QuestionList';
-import { changeType, content, emptyQuestion, type Entry, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, type Rules } from './questions.ts';
+import { changeType, content, emptyQuestion, type Entry, inQuestion, isDraft, move, phoneRules, problems, type Question, removeOption, removeSetting, report, restoreOption, sizeOf, type Rules } from './questions.ts';
 import { inTime, refusal, refusedHost } from './saving.ts';
 import { Message, Trouble } from './Trouble';
 import { useAutosave } from './useAutosave';
@@ -79,7 +79,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const [said, setSaid] = useState('');
   const [asking, setAsking] = useState(false);
   const [looking, setLooking] = useState(false);
-  const [pasting, setPasting] = useState(false);
+  const [pasting, setPasting] = useState(pasteInHistory); // a reload keeps the place in the history, so the window too
   const [held, setHeld] = useState<Held>({ questions: 0, text: false });
   /** The paste window went back in the history by itself. */
   const wentBack = useRef(false);
@@ -231,7 +231,7 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
   const home = last?.kind === 'option' ? list.find((e) => e.key === last.key) : undefined;
   const full = !last ? null
     : last.kind === 'question' ? (list.length >= rules.limits.questions ? t.undoFullQuestions : null)
-    : !home || home.q.options.length >= (rules.types[home.q.type]?.max ?? Infinity) ? t.undoFullOptions
+    : !home || home.q.options.length >= (sizeOf(rules, home.q.type)?.max ?? Infinity) ? t.undoFullOptions
     : null;
   const undo = () => {
     if (!last || full) return;
@@ -314,19 +314,24 @@ function Board({ quiz: first, loaded }: { quiz: number; loaded: QuizContent }) {
       {dirty ? t.saving : t.saved}
     </p>
   );
-  const addButton =
-    list.length < rules.limits.questions ? (
-      <>
+  const hasRoom = list.length < rules.limits.questions;
+  const addButton = (
+    <>
+      {hasRoom ? (
         <HostButton primary onClick={add} className="w-full">
           <Plus aria-hidden className="size-5" /> {t.add}
         </HostButton>
+      ) : (
+        <p className="py-2 text-mute">{t.fullQuiz(rules.limits.questions)}</p>
+      )}
+      {/* A full quiz takes no more, but those that wait there must stay in reach. */}
+      {(hasRoom || held.questions > 0) && (
         <HostButton onClick={openPaste} className="mt-2 w-full bg-tile hover:bg-cactus!">
           <ClipboardPaste aria-hidden className="size-5" /> {t.paste.open}
         </HostButton>
-      </>
-    ) : (
-      <p className="py-2 text-mute">{t.fullQuiz(rules.limits.questions)}</p>
-    );
+      )}
+    </>
+  );
 
   const notice = last && (
     <Undo beside={list.length > 0} name={last.name} full={full} onUndo={undo}>

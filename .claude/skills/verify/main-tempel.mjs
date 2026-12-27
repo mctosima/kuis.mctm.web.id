@@ -320,6 +320,45 @@ await run('Jawaban lanjutan, teks yang dibetulkan, tanda kutip, dan keluar dari 
   await t.page.close();
 });
 
+await run('Muat ulang di jendela tempel, di HP', async () => {
+  const id = await newQuiz('Muat ulang', [q('Satu', ['a', 'b'], 1)]), t = await screen(id, 'phone');
+  await t.click('Tempel dari AI');
+  await t.page.reload();
+  await t.page.locator('h1').first().waitFor();
+  is('the window is still open', await soon(t.window, 1), 1);
+  await t.click('Tutup');
+  is('and closes', await soon(t.window, 0), 0);
+  await sleep(200);
+  await t.page.locator('ol button').first().click();
+  await t.see('Soal 1 dari 1');
+  await t.click('Semua soal');
+  is('back from a question is the list, not the window', [await soon(() => t.page.locator('ol').isVisible(), true), await t.window()], [true, 0]);
+  await t.click('Tempel dari AI');
+  await t.page.reload();
+  await t.see('1. Salin perintah untuk AI');
+  await t.page.goBack();
+  is('the back button closes it after a reload too', [await soon(t.window, 0), new URL(t.page.url()).search, await t.page.locator('ol').isVisible()], [0, `?edit=${id}`, true]);
+  await t.page.close();
+});
+
+await run('Perintahnya sendiri, huruf untuk benar atau salah, dan jenis yang aneh', async () => {
+  const id = await newQuiz('Aneh'), t = await screen(id, 'phone');
+  await t.click('Tempel dari AI');
+  const prompt = await t.page.getByLabel('Perintah untuk AI', { exact: true }).inputValue();
+  await t.paste(prompt);
+  await t.see('Ini perintahnya, bukan jawaban AI.');
+  is('the prompt itself has no questions', await t.page.locator('[data-question]').count(), 0);
+  await t.shot('hp-perintah-ditempel');
+  const letter = { type: 'true_false', text: 'Air mendidih pada 100 °C.', options: ['Benar', 'Salah'], correct: 'B', explanation: '' };
+  await t.paste(`${prompt}\n${wrap(good[2], letter, { ...good[2], text: 'x', type: '__proto__' }, { ...good[2], text: 'y', type: 'constructor' })}`);
+  await t.see('2 soal contoh dari perintahnya tidak diambil.');
+  is('only what is sure can be added', [await t.page.locator('[data-question]').count(), await t.main()], [4, 'Tambahkan 1 soal']);
+  is('the letter B is not guessed', await t.card(2).getByText('jawaban benar').first().isVisible());
+  is('layout with that notice', await t.layout(), fine);
+  await t.shot('hp-contoh');
+  await t.page.close();
+});
+
 await run('Jawaban yang menghitung dari 0', async () => {
   const id = await newQuiz('Dari nol'), t = await screen(id);
   await t.click('Tempel dari AI');
@@ -359,6 +398,23 @@ await run('Batas jumlah soal', async () => {
   await t.page.close();
 });
 
+await run('Kuis penuh, dan masih ada soal yang menunggu', async () => {
+  const id = await newQuiz('Penuh', Array.from({ length: 99 }, (_, i) => q(`Lama ${i}`, ['a', 'b'], 1))), t = await screen(id);
+  await t.click('Tempel dari AI');
+  await t.paste(wrap(good[2], wrong));
+  await t.page.locator('#paste-add').click();
+  await t.see('Sudah 100 soal, paling banyak untuk satu kuis.');
+  is('the way to the waiting one stays', await t.button('Tempel dari AI').count(), 1);
+  await t.button('Tempel dari AI').scrollIntoViewIfNeeded();
+  await t.shot('laptop-penuh');
+  await t.click('Tempel dari AI');
+  is('and it is there', await t.card(1).innerText().then((s) => s.includes('Australia')));
+  await t.card(1).getByRole('checkbox').uncheck();
+  await t.click('Tutup');
+  is('once nothing waits, it goes', await soon(() => t.button('Tempel dari AI').count(), 0), 0);
+  await t.page.close();
+});
+
 await run('Keluar akun, akun lain, dan sesi habis', async () => {
   const id = await newQuiz('Rahasia', [q('Soal lama', ['a', 'b'], 1)]);
   const user = (email) => ({ login: true, user: { email, name: email, role: 'admin' }, may_host: true });
@@ -394,9 +450,9 @@ await run('Keluar akun, akun lain, dan sesi habis', async () => {
   me = user('budi');
   const puts = t.puts;
   await back();
-  await soon(() => t.window(), 0);
-  await t.page.locator('h1').first().waitFor();
-  is('another teacher finds nothing', [await t.window(), await traces()], [0, false]);
+  // Riwayat browser masih di jendela tempel, jadi jendelanya terbuka lagi, tetapi kosong. (Di server asli, kuis ini tidak terbuka untuk pengajar lain.)
+  await t.page.getByLabel('Jawaban AI', { exact: true }).waitFor();
+  is('another teacher finds nothing', [await t.page.locator('#paste-answer').inputValue(), await t.page.locator('#paste-topic').inputValue(), await t.page.locator('[data-question]').count(), await traces()], ['', '', 0, false]);
   await sleep(2500);
   is('and nothing of it was saved', [t.puts - puts, (await stored(id)).length], [0, 1]);
   await t.page.close();

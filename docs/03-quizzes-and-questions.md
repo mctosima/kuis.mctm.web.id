@@ -59,7 +59,9 @@ What is accepted (`web/src/host/editor/paste.ts`):
 
 - Text around the JSON, a Markdown code block, a list without `{"questions": …}`, single questions, and an answer in several parts.
 - Small mistakes: a comma too many, a quote inside a text without a backslash, round quotes, a missing type or missing options of `true_false`, and a correct answer given as a letter or
-  as the text of an option, when it can mean only one.
+  as the text of an option, when it can mean only one. A number may start with a zero, such as `02`.
+- **The letters B and S in `true_false`:** S is "Salah". B can be "Benar" or option B, which is "Salah", so the teacher marks the correct answer.
+- **The examples of the prompt are left out,** when the prompt or a whole chat was pasted, and the page says so. Only questions that are exactly the same count as examples.
 - **An answer that was cut off** keeps its complete questions, and the page says that the rest is missing. A question that cannot be read, also one without its end, does not cost the
   others; the page says which one it was. The pasted text stays until its questions are added.
 - **A next answer** comes behind the questions that are there, and nothing that is there goes away or loses a change. A question that is there already is not repeated.
