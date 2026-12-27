@@ -73,6 +73,7 @@ type Rules struct {
 	StudentIDHint        string   `json:"join.student_id_hint"`
 	JoinLate             string   `json:"join.late"`
 	JoinMaxPlayers       *int     `json:"join.max_players"`
+	GradeRound           string   `json:"report.grade_round"`
 }
 
 // Resolve merges layers over the Khuizzz defaults; later layers win.

@@ -5,7 +5,8 @@
     {"key": "time", "label": "Waktu dan alur"},
     {"key": "discussion", "label": "Diskusi dan jawab ulang"},
     {"key": "display", "label": "Tampilan"},
-    {"key": "joining", "label": "Peserta"}
+    {"key": "joining", "label": "Peserta"},
+    {"key": "report", "label": "Laporan"}
   ],
   "settings": [
     {"key": "confidence.enabled", "group": "scoring", "common": true, "type": "bool", "per_question": true, "default": true,
@@ -120,7 +121,7 @@
        {"value": "off", "label": "Tidak diminta"},
        {"value": "optional", "label": "Boleh dikosongkan"},
        {"value": "required", "label": "Wajib diisi"}], "default": "off",
-     "label": "Minta nomor ID", "help": "Peserta mengisinya setelah nama. Untuk sekarang nomornya hanya disimpan dan belum bisa dilihat di aplikasi ini."},
+     "label": "Minta nomor ID", "help": "Peserta mengisinya setelah nama. Nomornya hanya tampil di laporan, bukan di layar kelas atau di HP."},
     {"key": "join.student_id_label", "group": "joining", "type": "text", "max": 40, "default": "Nomor ID",
      "needs": {"key": "join.student_id", "in": ["optional", "required"]},
      "label": "Sebutan nomor ID", "help": "Misalnya NIM, NISN, atau nomor karyawan."},
@@ -132,7 +133,14 @@
        {"value": "blocked", "label": "Tidak boleh masuk"}], "default": "allowed",
      "label": "Peserta terlambat", "help": ""},
     {"key": "join.max_players", "group": "joining", "type": "int", "min": 1, "max": 120, "default": null, "null_label": "Sesuai batas server", "start": 40,
-     "label": "Jumlah peserta paling banyak", "help": ""}
+     "label": "Jumlah peserta paling banyak", "help": ""},
+
+    {"key": "report.grade_round", "group": "report", "type": "enum", "values": [
+       {"value": "first", "label": "Jawaban pertama"},
+       {"value": "last", "label": "Jawaban ulang"},
+       {"value": "best", "label": "Yang terbaik dari keduanya"}], "default": "last",
+     "needs": {"key": "discussion.enabled", "in": [true]},
+     "label": "Jumlah benar di laporan dihitung dari", "help": "Hanya untuk soal yang dijawab ulang, dan tidak mengubah poin. Bila dari jawaban ulang, peserta yang tidak menjawab ulang tidak dihitung benar."}
   ],
   "presets": [
     {"key": "classroom", "label": "Kelas", "help": "Aturan bawaan Khuizzz, dengan keyakinan, diskusi, dan papan peringkat.", "values": {}},

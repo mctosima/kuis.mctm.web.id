@@ -77,6 +77,8 @@ export interface HostView {
   leaderboard?: ScoreRow[];
   podium?: ScoreRow[];
   key?: RecapEntry[];
+  /** On the final screen, the number of its report. Missing without a database, and from an older server. */
+  report?: number;
 }
 
 export type RevoteScoring = 'half_half' | 'last' | 'first' | 'unscored';
@@ -233,6 +235,67 @@ export interface PresetList {
   own: OwnPreset[];
   own_max: number;
   name_max: number;
+}
+
+/** One finished game in the list of reports. */
+export interface ReportEntry {
+  id: number;
+  title: string;
+  opened_at: string;
+  players: number;
+}
+
+export interface ReportList {
+  /** Without one there are never any reports. */
+  database: boolean;
+  /** The newest first. */
+  reports: ReportEntry[];
+  more: boolean;
+}
+
+export interface QuestionReport {
+  /** As shown in the game. */
+  number: number;
+  text: string;
+  options: string[];
+  /** Index into options, like the counts of a round. */
+  correct: number;
+  multiplier: number;
+  /** The class never got to see the correct answer, so the page hides it until the teacher asks. */
+  secret: boolean;
+  /** Two after a revote. percent: correct, of those who answered. */
+  rounds: { counts: number[]; answered: number; percent: number }[];
+}
+
+export interface PlayerReport {
+  name: string;
+  student_id?: string;
+  /** Questions, by the round in grade_round. */
+  correct: number;
+  /** Questions without any answer. */
+  blank: number;
+  points: number;
+  /** One text per question, with one sign per round: + correct, x wrong, - no answer. */
+  marks: string[];
+}
+
+/** Only for the teacher of a finished game: correct answers, names, and ID numbers. */
+export interface Report {
+  id: number;
+  title: string;
+  opened_at: string;
+  changed: ChangedSetting[];
+  /** What the host called the ID number. Missing when the game did not ask for one. */
+  id_label?: string;
+  grade_round: 'first' | 'last' | 'best';
+  warmup: boolean;
+  /** Questions in the quiz, without the warm-up. Only those whose result was shown are in the report. */
+  total: number;
+  letters: boolean;
+  /** Answers or players may be missing, because they were not stored. */
+  incomplete: boolean;
+  questions: QuestionReport[];
+  players: PlayerReport[];
 }
 
 /** What the server says about the settings after every save. */

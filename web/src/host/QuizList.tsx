@@ -4,7 +4,7 @@ import { call, offlineText, type Problem } from '../api';
 import { Logo } from '../Logo';
 import { id } from '../strings';
 import type { QuizEntry, QuizList as List } from '../types';
-import { HostButton, HostLink, resumeAddress, settingsAddress } from './HostButton';
+import { HostButton, HostLink, reportAddress, resumeAddress, settingsAddress } from './HostButton';
 import { Modal } from './Modal';
 import { useShownAgain } from './useShownAgain';
 
@@ -69,9 +69,14 @@ export function QuizList({ running }: { running: boolean }) {
           {t.title}
         </h1>
         {list && (
-          <HostButton primary onClick={() => setDialog({ kind: 'create' })} className="min-h-12 px-6 text-lg">
-            {t.create}
-          </HostButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <HostLink href={reportAddress()} className="min-h-12 text-lg text-accent">
+              {id.report.list}
+            </HostLink>
+            <HostButton primary onClick={() => setDialog({ kind: 'create' })} className="min-h-12 px-6 text-lg">
+              {t.create}
+            </HostButton>
+          </div>
         )}
       </div>
       {running && (

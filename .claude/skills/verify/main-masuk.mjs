@@ -6,7 +6,7 @@
 // lagi; pengajar berikutnya tidak ditawari dan ditolak; pengajar pertama bisa melanjutkan sesudah masuk lagi, juga bila pengajar berikutnya membuka ruang
 // sendiri; layar akhir yang sudah ditutup server dan jendela yang masuknya sudah kedaluwarsa juga tertutup;
 // masuk yang ditolak dan keluar tanpa internet tidak mengganggu kuis; layar akhir kembali sesudah masuk lagi;
-// editor soal, tempel dari AI, pengaturan, halaman mulai, dan "Kuis saya" juga tersembunyi, dan kembali utuh hanya untuk pengajar yang sama;
+// editor soal, tempel dari AI, pengaturan, laporan, halaman mulai, dan "Kuis saya" juga tersembunyi, dan kembali utuh hanya untuk pengajar yang sama;
 // preset hilang dari halaman begitu pengajarnya keluar, juga namanya di pemberitahuan "Urungkan"; dan bila browser tidak memberi tahu halamannya,
 // server sendiri yang menjaga preset pengajar lain, dan gambar soal tidak ikut ke akun berikutnya;
 // gambar yang sedang diunggah atau gagal saat pengajarnya keluar tidak hilang, tidak terlihat, dan tidak masuk ke akun berikutnya.
@@ -330,6 +330,11 @@ await older.close();
 // Jendela tanpa kuis yang berjalan (K-091): soal, pengaturan, dan daftar kuis juga tersembunyi sesudah "Keluar" di jendela lain, tanpa kehilangan tulisan.
 const awayTitle = (p) => p.getByText('Masuk lagi untuk membuka halaman ini', { exact: true });
 const goOn = (p) => button(p, 'Sudah masuk, lanjutkan');
+const aReport = {
+  id: 7, title: 'Laporan rahasia', opened_at: '2026-12-27T03:00:00Z', changed: [], id_label: 'NIM', grade_round: 'last', warmup: false, total: 1, letters: true, incomplete: false,
+  questions: [{ number: 1, text: 'Soal rahasia?', options: ['Ya', 'Tidak'], correct: 0, multiplier: 1, secret: false, rounds: [{ counts: [1, 0], answered: 1, percent: 100 }] }],
+  players: [{ name: 'Peserta rahasia', student_id: 'NIM-RAHASIA-007', correct: 1, blank: 0, points: 1000, marks: ['+'] }],
+};
 const send = (p, method, path, body) => p.evaluate(async ([method, path, body]) => (await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })).json(), [method, path, body]);
 for (const [name, options] of [['laptop', { viewport: { width: 1280, height: 800 } }], ['hp', mobile]]) {
   const shared = await device(options);
@@ -358,10 +363,15 @@ for (const [name, options] of [['laptop', { viewport: { width: 1280, height: 800
   await quizzes.getByText('Kuis rahasia').first().waitFor();
   await button(quizzes, 'Buat kuis').click();
   await quizzes.locator('#quiz-title').fill('Judul yang belum disimpan');
+  // Laporan butuh database, yang tidak ada di server uji ini, jadi jawabannya dibuat di sini: hanya pemilik kuisnya yang mendapatkannya.
+  await shared.route('**/api/reports/7', (route) => (email === A ? route.fulfill({ json: aReport }) : route.fulfill({ status: 404, json: { error: 'report_not_found' } })));
+  const report = await open(shared, '/host?laporan=7');
+  await report.getByText('Per peserta', { exact: true }).click();
+  await report.getByText('Peserta rahasia').waitFor();
   const asleep = await open(shared, `/host?atur=${id}`);
   await asleep.locator('#title').waitFor();
   await asleep.evaluate(() => { window.sleeping = true; });
-  const windows = { editor: [editor, text(editor)], paste: [paste, paste.locator('#paste-answer')], settings: [settings, settings.locator('#search')], start: [start, button(start, 'Buka ruang tunggu')], 'Kuis saya': [quizzes, quizzes.locator('#quiz-title')] };
+  const windows = { editor: [editor, text(editor)], paste: [paste, paste.locator('#paste-answer')], settings: [settings, settings.locator('#search')], start: [start, button(start, 'Buka ruang tunggu')], 'Kuis saya': [quizzes, quizzes.locator('#quiz-title')], report: [report, report.getByText('Peserta rahasia')] };
   for (const [p] of Object.values(windows)) await p.evaluate(() => { window.same = true; });
 
   await expecting('401 (Unauthorized)', async () => {

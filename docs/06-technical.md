@@ -151,7 +151,7 @@ after a restart: paused -> the state it was in
 - **An [ID number](04-reports.md#id-number) goes along in `join` as `student_id`.** A phone knows only the code before it joins, so it first sends none. When everything else is right and the
   quiz asks for one, the answer is an `error` with `required`, `label`, `hint`, and `max`: `student_id_needed` (not sent), `student_id_missing` (empty but required), or
   `student_id_too_long`. Nobody gets a seat, and the phone joins again with the number, which may be empty when it is optional. A `join` with a token never needs it.
-- **The server passes the number on to the database and does not keep it in the game,** so no `state` can contain it. It is never logged or sent back. Without a database it is gone.
+- **The server passes the number on to the database and does not keep it in the game,** so no `state` can contain it. It is never logged, and sent only in the [report](#reports). Without a database it is gone.
 
 ## Login
 
@@ -266,7 +266,7 @@ Whoever has to wait does so for at most the 10 seconds of a request, and then ge
 waiting ends. Only a save (`PUT`) that has fully arrived is still made within that time, so a teacher who closes the editor does not lose the last
 edits. A copy or a new game is not, because nobody would be there to use it.
 A new request that handles whole quizzes must use `bounded` too. So does a save of the [settings](#changing-settings), although it is small (at most 64 KB): it
-must not get lost either when the teacher closes the page, and one that arrives too slowly must be tried again instead of being called wrong. The [presets](#presets) use it too,
+must not get lost either when the teacher closes the page, and one that arrives too slowly must be tried again instead of being called wrong. A [report](#reports) and the [presets](#presets) use it too,
 except for deleting one, because 20 of them can be 1.3 MB together.
 
 Measured on 2026-12-25 with 20 full-size saves at the same moment, a real Postgres, and 0.1 second per query: 204 to 218 MB before, and 68 to 70 MB after.
@@ -377,6 +377,28 @@ Only for the host who owns them, because a warm-up question in a preset contains
 - The other errors are `preset_name_taken` and `preset_limit` (409), `preset_name_invalid` (400), and `preset_not_found` (404).
 - Saves of one host wait for each other (an advisory lock in the database), so the limit and the single mark also hold when two arrive together.
 
+## Reports
+
+Only for the host who opened the game, and only once it is finished, because a report has the correct answers, names, and ID numbers. What it shows is in [04-reports.md](04-reports.md#the-report).
+
+| Request | Answer |
+|---|---|
+| `GET /api/reports`, with `?before=` the `id` of the last one for older ones | `reports` (`id`, `title`, `opened_at`, `players`; the newest first, at most 50), `more`, and `database`: false when the server has none, and then there are no reports |
+| `GET /api/reports/{id}` | `title`, `opened_at`, `incomplete`, `changed` (settings that differ from the defaults), `id_label` (missing when no ID number was asked for), `grade_round`, `total`, `warmup`, `letters`, `questions` (`secret`: the class never got to see the correct answer), and `players` |
+
+- **Both queries filter by `games.host_id` from the session and by `finished_at`.** An unknown game, one that still runs, and one of another host all get `report_not_found` (404). With login off, only games without
+  a host exist. `report_broken` (422) means that the stored game cannot be read.
+- **The numbers come from the game's own code.** `server/internal/game/report.go` rebuilds the game as after a restart and asks it for points and correct answers, so a rule is never written twice.
+- A player's `marks` have one text per question with one sign per round: `+` correct, `x` wrong, `-` no answer. The page makes the CSV file from them, so there is no address with a file.
+- The final screen gets `host.report`, the number of its report, but no ID number. The restart after a release does not read ID numbers either (`FinishedGame` does, in `store/reports.go`).
+- **The end of a game can be stored before the last answers,** because each player's writes go their own way. So `report_saving` (409) comes back while something about a player of this game still waits in the server's queue.
+  Before the end itself is stored, the answer is still `report_not_found`. The list does show the game while it is saving; its number of players may still rise.
+- **That lasts at most a minute after the end,** by the database's clock. The end went through the same queue, so the database was reachable then, and a write that hangs is tried again within 7 seconds. What still fails after
+  about 8 tries may fail forever, and must not keep the report away. It then opens with `incomplete`: true.
+- **`incomplete` also stays when a player has no score.** The score is the last write about a player, so without it the server stopped too early or the database refused something. The server does not write a score after a
+  refused write, and does not fill in missing scores after a restart. Two losses stay invisible: a player whose joining was never stored has no row at all, and answers that were lost while the game still ran
+  are also missing from its final screen when it continues.
+
 ## Configuration
 
 Gameplay code reads every rule from the game's resolved settings, never from constants. Tests must include non-default
@@ -448,7 +470,7 @@ before the phone is told it was saved.
 
 - In a live game, the correct answer is never sent to phones or the laptop before the reveal, so it cannot be read from the browser. The
   [question editor](#editing-questions) is separate from the game, and sends it only to the logged-in owner of the quiz.
-- Only the owning host can control a game, and see, change, open, or delete a quiz or a preset. For another host it does not exist.
+- Only the owning host can control a game, and see, change, open, or delete a quiz or a preset, or read a [report](#reports). For another host it does not exist.
 - A host can have 200 quizzes and 20 presets, and the size of a quiz is limited, to protect the free database. This is server configuration, not a host setting.
 - The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
 - Connections, wrong codes, and login requests are [limited per address](#limits-per-address), but loosely, because a whole class usually shares one Wi-Fi address.

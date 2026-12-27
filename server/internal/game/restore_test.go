@@ -288,6 +288,19 @@ func TestAbandonedGameIsFinishedNotReopened(t *testing.T) {
 	}
 }
 
+// The server stopped before the scores of a finished game were stored, so answers may be missing too. Scores made up
+// from what is left would hide that from the report.
+func TestRestartDoesNotHideMissingScores(t *testing.T) {
+	tb, rec := playRecorded(t, `{`+noWarmup+`}`, "Ani")
+	tb.press("start")
+	tb.pick("Ani", 1, 2)
+	tb.press("close", "reveal", "end")
+	rec.answers, rec.scores = nil, nil
+	if n, err := NewHub(DefaultLimits, rec).Restore(t.Context()); n != 1 || err != nil || len(rec.scores) != 0 {
+		t.Errorf("%d opened, %v, scores %v", n, err, rec.scores)
+	}
+}
+
 func TestPausedGameEndsWithoutItsTeacher(t *testing.T) {
 	tb, rec := playRecorded(t, `{`+noWarmup+`}`, "Ani")
 	tb.press("start")
@@ -412,5 +425,20 @@ func TestRestoreReportsAnUnreachableDatabase(t *testing.T) {
 	}
 	if n, err := NewHub(DefaultLimits, nil).Restore(t.Context()); n != 0 || err != nil {
 		t.Errorf("without a database: %d, %v", n, err)
+	}
+}
+
+// A release can add a setting while a class plays. The game goes on with the default of that setting.
+func TestRestoreAGameFromBeforeASetting(t *testing.T) {
+	tb, rec := playRecorded(t, `{`+noWarmup+`}`, "Ani")
+	tb.press("start")
+	old, err := rec.LoadGames(t.Context(), tb.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(old[0].Settings, "report.grade_round")
+	g, err := restoreGame(old[0], tb.clock, DefaultLimits)
+	if err != nil || g.phase != paused || g.rules.GradeRound != "last" {
+		t.Fatalf("%+v, %v", g, err)
 	}
 }

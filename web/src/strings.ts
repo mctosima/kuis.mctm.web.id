@@ -7,8 +7,10 @@ const minus = (text: string) => text.replace('-', '−');
 export const score = (n: number) => minus(number.format(n));
 export const gain = (n: number) => (n > 0 ? '+' : '') + minus(number.format(n));
 export const letter = (i: number) => String.fromCharCode(65 + i);
+export const numbered = (n: number) => `Soal ${n}`;
 export const spacedCode = (code: string) => `${code.slice(0, 3)}\u00a0${code.slice(3)}`;
 
+const dateAndTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
 const listing = new Intl.ListFormat('id-ID', { type: 'conjunction' });
 
 const revote: Record<RevoteScoring, string> = {
@@ -166,7 +168,8 @@ export const id = {
         title: 'Siapa yang bisa melihatnya',
         points: [
           'Seisi kelas: nama panggilan di layar depan, serta total poin dan poin setiap soal di papan peringkat. Dari poin itu, orang lain bisa menebak apakah kamu benar dan seberapa yakin. Diagram jawaban hanya menampilkan jumlah, tanpa nama.',
-          'Nomor ID tidak tampil di layar kelas, di HP peserta lain, atau di halaman pengajar. Nanti nomor ini akan tampil di laporan untuk pengajar yang membuka kuisnya.',
+          'Pengajar yang membuka kuisnya: laporan berisi nama panggilan, nomor ID, setiap jawabanmu benar atau salah, dan poinmu. Berkas laporan yang diunduh pengajar tersimpan di perangkatnya sendiri, di luar Khuizzz.',
+          'Nomor ID tidak dikirim ke layar kelas selama kuis atau ke HP peserta lain.',
           'Pengelola Khuizzz: semua data di atas, untuk menjalankan dan memperbaiki aplikasi.',
           'Layanan yang kami pakai: Google untuk masuk, Cloudflare untuk mengantar situs dan menyimpan gambar soal, dan Supabase untuk menyimpan data di Seoul, Korea Selatan. Seperti situs lain, layanan ini juga menerima alamat internet (IP) perangkatmu atau server kami.',
         ],
@@ -247,7 +250,7 @@ export const id = {
     list: 'Daftar soal',
     back: 'Kuis saya',
     allQuestions: 'Semua soal',
-    question: (n: number) => `Soal ${n}`,
+    question: numbered,
     empty: 'Kuis ini belum punya soal. Yang kamu tulis langsung tersimpan sendiri.',
     writeFirst: 'Tulis soal pertama',
     add: 'Tambah soal',
@@ -704,6 +707,81 @@ Aturan format:
     },
     broken: 'Ada pengaturan kuis ini yang tidak bisa dipakai lagi.',
     fix: 'Perbaiki pengaturan',
+  },
+
+  report: {
+    list: 'Laporan',
+    none: 'Belum ada kuis yang selesai dimainkan. Laporannya muncul di sini begitu sebuah kuis berakhir.',
+    noDatabase: 'Laporan membutuhkan database, dan server ini berjalan tanpa database. Hasil kuis di sini hanya ada di layar akhir dan tidak disimpan.',
+    older: 'Tampilkan yang lebih lama',
+    loadingOlder: 'Memuat…',
+    when: (time: string) => dateAndTime.format(new Date(time)),
+    players: (n: number) => `${n}\u00a0peserta`,
+    /** On the final screen, which the class can see. */
+    open: 'Buka laporan',
+    openLabel: 'Buka laporan di tab baru',
+
+    allDefault: 'Semua aturannya bawaan Khuizzz.',
+    counted: (n: number, total: number) => (n === total ? `Semua ${total} soal dihitung.` : `${n} dari ${total} soal dihitung. Yang hasilnya tidak sempat ditampilkan tidak masuk laporan.`),
+    warmup: 'Soal pemanasan juga tidak masuk.',
+    noQuestions: 'Kuis ini berakhir sebelum ada hasil soal yang ditampilkan, jadi belum ada yang bisa dihitung.',
+    noPlayers: 'Tidak ada peserta di kuis ini.',
+    incomplete: 'Laporan ini mungkin belum lengkap: ada jawaban atau peserta yang belum tersimpan. Muat ulang halaman ini beberapa menit lagi. Kalau pesan ini masih ada, datanya kemungkinan hilang, jadi periksa dulu sebelum dipakai untuk nilai.',
+    /** For questions whose answer the class never got to see. */
+    secret: (n: number, shown: boolean) =>
+      `Kuis ini diatur untuk tidak pernah menampilkan jawaban benar ${n === 1 ? 'satu soal' : `${n} soal`} ke kelas${shown ? '. Sekarang jawabannya terlihat di halaman ini.' : ', jadi di sini jawabannya disembunyikan.'}`,
+    showSecret: 'Tampilkan jawaban benar',
+    hideSecret: 'Sembunyikan jawaban benar',
+    secretHere: 'Jawaban benar disembunyikan',
+
+    view: 'Lihat hasil',
+    byQuestion: 'Per soal',
+    byPlayer: 'Per peserta',
+    private: (label?: string) => `“Per peserta” dan berkas CSV berisi data pribadi: nama, ${label ? `${label}, ` : ''}dan hasil tiap orang. Jangan buka di layar kelas.`,
+    download: 'Unduh CSV',
+    downloadNote: 'Berkas CSV bisa dibuka di Excel atau Google Sheets.',
+
+    /** Of one question. */
+    percent: (n: number) => `${Math.round(n)}% benar`,
+    ofAnswered: (n: number) => (n === 0 ? 'tidak ada jawaban' : `dari ${n} jawaban`),
+    rounds: ['Pertama', 'Jawab ulang'],
+    answers: (n: number) => (n === 0 ? 'tidak ada jawaban' : `${n} jawaban`),
+    noAnswer: 'Tidak menjawab',
+    peopleLabel: 'peserta',
+
+    /** Of the players. */
+    name: 'Nama',
+    correct: 'Jumlah benar',
+    points: 'Poin permainan',
+    ofTotal: (n: number, total: number) => `${n} dari ${total}`,
+    blank: (n: number) => `${n} tidak dijawab`,
+    noId: 'Tidak diisi',
+    grade: {
+      first: 'Untuk soal yang dijawab ulang, yang dihitung jawaban pertama.',
+      last: 'Untuk soal yang dijawab ulang, yang dihitung jawaban ulangnya. Peserta yang tidak menjawab ulang tidak dihitung benar.',
+      best: 'Untuk soal yang dijawab ulang, cukup salah satu jawabannya benar.',
+    },
+    pointsNote: 'Poin permainan ikut dipengaruhi aturan poin seperti keyakinan, jadi untuk nilai pakai jumlah benar.',
+
+    csv: {
+      file: 'Laporan',
+      name: 'Nama',
+      correct: 'Jumlah benar',
+      of: 'Jumlah soal',
+      blank: 'Tidak menjawab',
+      points: 'Poin permainan',
+      round: (n: number, round: number) => `${numbered(n)} (${round === 0 ? 'pertama' : 'jawab ulang'})`,
+      marks: { '+': 'Benar', x: 'Salah', '-': 'Tidak menjawab' } as Record<string, string>,
+    },
+
+    problems: {
+      report_not_found: 'Laporan ini tidak ada. Kalau kuisnya baru saja berakhir, tunggu sebentar lalu coba lagi.',
+      report_saving: 'Kuisnya baru saja berakhir dan jawabannya masih disimpan. Tunggu sebentar, lalu coba lagi.',
+      report_broken: 'Laporan ini tidak bisa dibaca. Datanya masih tersimpan, jadi hubungi pengelola Khuizzz.',
+      failed: 'Laporan belum bisa dimuat. Coba lagi sebentar lagi.',
+      login_required: 'Sesi masukmu sudah berakhir.',
+      not_host: 'Akun ini belum bisa membuka laporan.',
+    } as Record<string, string>,
   },
 
   host: {

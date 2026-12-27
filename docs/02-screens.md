@@ -68,7 +68,7 @@ before it is meant to be public.
 | Question editor (Editor soal) | Question list on the left, question in the middle, phone preview on the right: [decisions](#question-editor) |
 | Paste from AI (Tempel dari AI) | A window of the question editor: prompt to copy, paste box, then the questions with their errors: [how it works](#paste-from-ai) |
 | Quiz settings (Pengaturan kuis) | Common settings first, the rest under "Lanjutan": [how it works](#quiz-settings). [Presets](#presets) are at the top |
-| Reports (Laporan) | Misconception map, results per question and per player, export |
+| Reports (Laporan) | List of finished games, then results per question and per player, and a CSV file: [how it works](#reports). The misconception map comes with K-032 |
 | Profile (Profil) | Name, photo, game history, delete account |
 | Admin (Admin, Martin only) | Host requests, host list, server and R2 usage |
 
@@ -179,6 +179,21 @@ At `/host?atur=12`, for the owner of the quiz. It is linked from the start page 
   does not name the preset, and the link there leads to "Kuis saya", where the other teacher can log out.
 - When the presets cannot be loaded, the line at the top says so and the settings still work.
 
+### Reports
+
+At `/host?laporan`, and `/host?laporan=12` for one game. What it counts is in [04-reports.md](04-reports.md#the-report).
+
+- **Look:** plain, like "Kuis saya", with the normal text size. The bars are those of the projector's result, with letters and a word for the correct answer, so never color alone.
+  They always show a part of the whole class, so that questions can be compared.
+- **"Buka laporan" on the final screen opens a new tab,** so the final screen stays. That screen is on the projector, so a report always opens with "Per soal", without names, also after a reload.
+- **Correct answers that the class never saw** (`reveal.correct_answer` is "never") are hidden there too, with the percentage and the green bar. One button above the questions,
+  "Tampilkan jawaban benar", shows them all, and becomes "Sembunyikan jawaban benar". The bars and the number of answers always show.
+- **"Coba lagi" repeats what failed:** loading the report, the list, or its next page. A game that is still being saved is in the list, and its report asks to try again in a moment.
+- A report that may miss answers says so above everything else, so before the results and "Unduh CSV".
+- **The warning about personal data stands above both views,** so the teacher reads it before choosing "Per peserta" or "Unduh CSV".
+- On phones the ID number stands below the name instead of in its own column.
+- The list shows 50 games at a time. "Tampilkan yang lebih lama" adds the next ones.
+
 ## Visual rules
 
 - Base components come from **Konsta UI** (MIT). Laptop screens are custom-built with the same colors and spacing.
@@ -206,3 +221,5 @@ At `/host?atur=12`, for the owner of the quiz. It is linked from the start page 
 | Quiz settings / Advanced / Restore defaults / Undo that | Pengaturan kuis / Lanjutan / Kembalikan ke bawaan / Urungkan |
 | Preset / Use / Manage / Use for new quizzes | Preset / Pakai / Atur / Pakai untuk kuis baru |
 | Lock lobby | Kunci ruang |
+| Reports / Per question / Per player | Laporan / Per soal / Per peserta |
+| Number correct / Game points / Download CSV | Jumlah benar / Poin permainan / Unduh CSV |

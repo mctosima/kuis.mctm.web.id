@@ -39,6 +39,7 @@ that you know it?*
   Presets set everything at once, and you can save your own, also as the start of every new quiz.
 - **Write without losing anything.** The question editor works on a laptop and on a phone, saves by itself, says which questions are unfinished,
   and never overwrites what was changed in another window. A phone preview shows each question as players will see it, while you type.
+- **A report after every game.** See how the class answered each question, before and after the discussion, and download each player's results as a CSV file. The number correct stays separate from the game points, so betting never affects a grade.
 - **Math and code.** Write LaTeX between dollar signs and code between backticks, in questions, answers, and explanations. Broken LaTeX never breaks a question.
 - **Let an AI write the first version.** Copy the prompt into any AI, paste its answer, and check each question before it joins the quiz. No API key or cost.
 - **Speed earns nothing by default.** Time only breaks ties, unless the quiz turns on a speed bonus.
@@ -87,7 +88,7 @@ cd ../server && go run .
 3. Press **Mulai**.
 
 On a Mac, you can double-click `start.command` instead of using the terminal. To use your own questions, press **Buat kuis**
-in **Kuis saya**, or duplicate the sample quiz and press **Edit soal**. Without a database, your quizzes are gone when the server stops. The sample itself is
+in **Kuis saya**, or duplicate the sample quiz and press **Edit soal**. Without a database, your quizzes are gone when the server stops, and there are no reports. The sample itself is
 [`server/sample-quiz.json`](server/sample-quiz.json); changes to that file apply to the next game.
 
 ## How it is built
@@ -108,7 +109,7 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 | Folder | What is inside |
 |---|---|
 | [`server/`](server) | Go server: game state machine, scoring, settings, WebSocket, Google login, saving to Postgres |
-| [`web/`](web) | React front end: `src/player` for phones, `src/host` for the teacher and the projector, `src/host/editor` for writing questions, `src/host/settings` for the quiz settings, `src/rich` for math (KaTeX) and code (Shiki) |
+| [`web/`](web) | React front end: `src/player` for phones, `src/host` for the teacher and the projector, `src/host/editor` for writing questions, `src/host/settings` for the quiz settings, `src/host/report` for the reports, `src/rich` for math (KaTeX) and code (Shiki) |
 | [`supabase/`](supabase) | Database migrations |
 | [`deploy/`](deploy) | Automatic releases after approval: [how they work](docs/06-technical.md#deployment) |
 | [`docs/`](docs/README.md) | Design documents, from gameplay to every setting |
@@ -121,7 +122,7 @@ Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.j
 - [x] **First private release:** database, Google login for hosts, and a site for the first tests
 - [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen with presets, math and code, pasting questions from AI, and ID numbers when joining (done), images, betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
-- [ ] **Reports:** misconception map, exports, follow-up quizzes
+- [ ] **Reports:** results per question and per player with a CSV file (done), misconception map, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access
 
 See the [backlog](docs/BACKLOG.md) for details, the [changelog](docs/CHANGELOG.md) for what is new, and the
