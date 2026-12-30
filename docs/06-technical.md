@@ -83,6 +83,8 @@ Done on 2026-12-24. Needed again only for a new VM or a new key, from the laptop
 On the VM, `journalctl -u kuis-update` shows what happened. After changing `server.env`, run
 `kuis-update --now`: it starts the running version again with the new settings, and shows the result. On a rebuilt VM the same command starts the
 version that was approved last. The script does not update itself: when `deploy/kuis-update` changes, copy it again.
+When the VM cannot reach the database directly, set `NETWORK=container:<name>` in `deploy.conf`: the server then uses the network of that
+container, which must publish `127.0.0.1:$PORT` to 3109 itself.
 
 ### Where secrets live
 
