@@ -156,6 +156,6 @@ script=$t/kuis-update
 cp kuis-update "$script"
 while IFS='=' read -r key value; do sed -i "s#^$key=.*#$key=$value#" "$script"; done <"$t/conf/deploy.conf"
 rm "$t/conf/deploy.conf"
-release 2 $((now + 9))
+release 2 $((now + 10))
 expect 'it works without deploy.conf' ok 2
 echo 'All passed.'
