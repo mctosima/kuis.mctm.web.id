@@ -77,6 +77,10 @@ Not planned until Martin approves them.
 | K-060 | Choose the words the app uses, such as guru, dosen, or instruktur, and kelas or sesi | The text now assumes "pengajar" and "kelas" |
 | K-061 | English UI | Other audiences; all text is already in one file |
 | K-062 | A host's own accent color and logo | Schools and training companies |
+| K-097 | An animation when the winners are shown, on the podium of the final result | A bigger ending; the final result now appears without motion. Plays only when `podium.enabled` is on, and not with reduced motion |
+| K-098 | Background music, for example in the lobby and while players answer | A livelier room. On the laptop only, with its own on/off setting, next to the sound effects (K-023). It needs music that we may use, and must not sound like Kahoot |
+| K-099 | A theme or header image above the questions, chosen from a few ready-made templates | Quizzes look different from each other. To decide first: question screens are [plain on purpose](11-brand.md#rules) now. It is separate from the image of a question (K-019c) |
+| K-100 | Motion in a few places that adds competitive tension, such as the last seconds of the clock, the reveal, and places changing on the leaderboard | A more exciting game. It never delays answering, can be turned off, and respects reduced motion |
 | K-063 | Extra time for chosen players | Accessibility |
 | K-064 | Polls and questions with several correct answers | Both exist in Kahoot and Wayground |
 | K-065 | Homework with a deadline | The largest gap compared with Kahoot and Wayground |
