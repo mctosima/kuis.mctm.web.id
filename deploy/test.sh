@@ -9,7 +9,7 @@ registry=kuis-test-registry image=localhost:5051/kuis-server name=kuis-test
 export KUIS_CONF_DIR=$t/conf KUIS_STATE_DIR=$t/state
 images() { docker images --digests --format '{{.Repository}}@{{.Digest}}' | grep "^$image@sha256:" || true; }
 clean() {
-  docker rm -f "$registry" "$name" "$name-previous" >/dev/null 2>&1 || true
+  docker rm -f "$registry" "$name" "$name-previous" "$name-network" >/dev/null 2>&1 || true
   images | xargs -r docker rmi -f >/dev/null 2>&1 || true
   rm -rf "$t"
 }
@@ -137,6 +137,13 @@ echo new >"$t/conf/supabase-ca.crt"
 : >"$t/state/handled"
 release 2 $((now + 8))
 expect 'a state file that was cut off does not block releases' ok 2
+
+docker rm -f "$name" >/dev/null
+docker run -d --name "$name-network" -p 127.0.0.1:3199:3109 busybox:1.37 sleep 600 >/dev/null
+echo "NETWORK=container:$name-network" >>"$t/conf/deploy.conf"
+release 1 $((now + 9))
+expect 'the server can use the network of another container' ok 1
+[[ $(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name") == container:* ]] || { echo 'FAILED: own network'; exit 1; }
 
 docker rm -f "$name" >/dev/null
 rm -r "$t/state"
