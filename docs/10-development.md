@@ -55,9 +55,9 @@ unclear which one he means, ask. Only Martin approves a release.
 
 ### Docs-only PRs
 
-Martin's rule since 2026-12-31: the agent may merge a PR without his word when every file in it is in `docs/` (backlog included) and the checks
-pass, and then reports it. Check the list first with `gh pr diff <number> --name-only`. This file holds the working rules, so a change to it
-still waits for "merge", like `CLAUDE.md`, the skills, and code. If Martin asked to stop at "commit" or "PR", stop there. The release still
+Martin's rule since 2026-12-31: the agent may merge a PR without his word when it has only documents in `docs/` (backlog included), and then
+reports it. The only way is `deploy/merge-docs.sh <number>`, which checks the files, the target, and the checks on GitHub. When it refuses, the PR
+waits for "merge", like code, `CLAUDE.md`, the skills, and this file. If Martin asked for "commit", "PR", or `/ship`, stop there. The release still
 waits for his approval.
 
 ### Approving a release
