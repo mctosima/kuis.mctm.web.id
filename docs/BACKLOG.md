@@ -17,6 +17,7 @@ IDs are never reused.
 
 | ID | Item | Priority | Size | Status |
 |---|---|---|---|---|
+| K-103 | Try host requests at the real site with a second Google account (K-013): turn on the switch on the [Admin page](https://kuis.mctm.web.id/admin), ask at `/host`, approve, "Periksa lagi", take access away, and turn the switch off again. Both mails must arrive: only a test mail sent by hand from the VM did so far. Afterwards, name K-013 in the status of `CLAUDE.md` | P1 | S | Waiting for Martin |
 | K-007 | Play the intro when the address is opened directly, once a day on each device, and never from a QR code | P2 | S | Ready |
 | K-009 | Voice: a short guide for friendly Indonesian app text with a light cowboy touch | P2 | S | Ready |
 
