@@ -43,6 +43,7 @@ type server struct {
 	owners    images.Owners // also while images are off
 	uploads   quizMemory    // only its slots, see addImage
 	windows   windows
+	mail      mailer  // nil when no mail is sent
 	limits    *limits // nil means the default ones, without Cloudflare
 }
 
@@ -89,6 +90,9 @@ func main() {
 	s := &server{hub: hub, quizFile: *quiz, publicURL: *public, port: port, quizzes: quizzes, login: accounts, images: pictures, owners: owners, limits: newLimits(defaultRates, *cloudflare)}
 	if db != nil {
 		s.reports = db
+	}
+	if accounts != nil {
+		s.mail = openMail()
 	}
 	if _, err := s.sample(); err != nil {
 		log.Fatalf("%s: %v", *quiz, err)
@@ -189,11 +193,16 @@ func (s *server) routes(web string) http.Handler {
 	api.HandleFunc("GET /api/reports", s.hostOnly(s.listReports))
 	api.HandleFunc("GET /api/reports/{id}", s.hostOnly(s.bounded(0, maxReport, s.report)))
 	api.HandleFunc("POST /api/games", s.hostOnly(s.bounded(maxQuizBody, 0, s.createGame)))
-	api.HandleFunc("POST /api/games/check", s.hostOnly(s.checkGame))
+	api.HandleFunc("POST /api/games/check", s.gameOwner(s.checkGame))
 	if s.login != nil {
 		api.HandleFunc("POST /api/login/start", s.limitLogin(s.startLogin))
 		api.HandleFunc("POST /api/login", s.limitLogin(s.finishLogin))
 		api.HandleFunc("POST /api/logout", s.endLogin)
+		api.HandleFunc("GET /api/host-request", s.anyAccount(s.hostRequest))
+		api.HandleFunc("POST /api/host-request", s.anyAccount(s.askToHost))
+		api.HandleFunc("GET /api/admin/hosts", s.adminOnly(s.listApplicants))
+		api.HandleFunc("PATCH /api/admin/hosts", s.adminOnly(s.openRequests))
+		api.HandleFunc("POST /api/admin/hosts/{id}", s.adminOnly(s.decideRequest))
 	}
 	for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"} {
 		mux.Handle(method+" /api/", s.api(api))

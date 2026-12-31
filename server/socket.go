@@ -233,10 +233,13 @@ func (s *server) host(r *http.Request, hello game.Message, l *link) (*game.Sessi
 		return nil, errLoginRequired
 	case err != nil:
 		return nil, err // not an answer for the page, so it tries again by itself
-	case !u.MayHost():
+	}
+	// A teacher who lost access may finish the game that is running, also after a lost connection.
+	game, err := s.hub.Host(hello, u.ID, l)
+	if err != nil && !u.MayHost() {
 		return nil, errNotHost
 	}
-	return s.hub.Host(hello, u.ID, l)
+	return game, err
 }
 
 // windows knows the teachers' connections of each login session, so that logging out ends them at once. A session that

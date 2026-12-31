@@ -48,9 +48,11 @@ func TestAccounts(t *testing.T) {
 		t.Errorf("an old session: %v", err)
 	}
 
-	// The limited role must not be able to make anyone a host.
-	if _, err := s.pool.Exec(ctx, `update kuis.users set role = 'host' where id = $1`, u.ID); err == nil {
-		t.Error("kuis_server can change roles")
+	// Nobody becomes an admin in the database, and an account never becomes that of somebody else.
+	for _, change := range []string{`role = 'admin'`, `google_sub = 'other'`} {
+		if _, err := s.pool.Exec(ctx, `update kuis.users set `+change+` where id = $1`, u.ID); err == nil {
+			t.Errorf("kuis_server can set %s", change)
+		}
 	}
 	if _, err := db.Exec(ctx, `update kuis.users set role = 'host' where id = $1`, u.ID); err != nil {
 		t.Fatal(err)
