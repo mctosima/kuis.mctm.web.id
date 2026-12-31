@@ -36,6 +36,7 @@ type Request struct {
 	Institution string     `json:"institution"`
 	AskedAt     *time.Time `json:"asked_at,omitempty"`
 	DecidedAt   *time.Time `json:"decided_at,omitempty"`
+	Version     int        `json:"version"` // goes up with every change; 0 when the account never asked
 }
 
 // Applicant is an account that asked to host, or that is a host.
@@ -83,8 +84,8 @@ type Requests interface {
 	Ask(ctx context.Context, user int64, name, institution string) (Request, error)
 	// Applicants lists those who wait first, then the hosts, then the rest. The latest come first.
 	Applicants(ctx context.Context) ([]Applicant, error)
-	// Decide also gives or takes the role, and reports whether anything changed.
-	Decide(ctx context.Context, user int64, d Decision) (a Applicant, changed bool, err error)
+	// Decide also gives or takes the role, and reports whether anything changed. seen is the version that the admin decided about.
+	Decide(ctx context.Context, user int64, seen int, d Decision) (a Applicant, changed bool, err error)
 	RequestsOpen(ctx context.Context) (bool, error)
 	OpenRequests(ctx context.Context, open bool) error
 }
@@ -133,9 +134,19 @@ func MayAsk(open bool, role Role, last Request, waiting int, now time.Time) erro
 	return nil
 }
 
-// After is the status that a decision leads to. The same decision again changes nothing, so it can be repeated. The admin can
-// always change their mind, but only a request that waits can be refused, and only a host can lose access.
-func (d Decision) After(role Role, now Status) (next Status, changed bool, err error) {
+// On is the status that a decision leads to. A page that shows an older version cannot change anything, but the same decision
+// again is no mistake, so it can be repeated when its answer got lost.
+func (d Decision) On(role Role, now Request, seen int) (next Status, changed bool, err error) {
+	next, changed, err = d.after(role, now.Status)
+	if changed && seen != now.Version {
+		return "", false, ErrDecision
+	}
+	return next, changed, err
+}
+
+// after does not look at the version. The admin can always change their mind, but only a request that waits can be refused, and
+// only a host can lose access.
+func (d Decision) after(role Role, now Status) (next Status, changed bool, err error) {
 	switch {
 	case d == Approve && role == Host:
 		return Approved, false, nil

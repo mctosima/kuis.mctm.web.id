@@ -13,9 +13,10 @@ import (
 	"kuis/internal/mail"
 )
 
-// mailer sends a message sometime soon, or gives up and logs it.
+// mailer sends a message sometime soon, or gives up and logs it. Notice is for messages that anyone can cause.
 type mailer interface {
 	Send(to, subject, text string)
+	Notice(to, subject, text string)
 }
 
 // openMail returns nil without a key. Requests then only show on the Admin page.
@@ -26,12 +27,6 @@ func openMail() mailer {
 		return nil
 	}
 	return mail.New(key, cmp.Or(strings.TrimSpace(os.Getenv("MAIL_FROM")), "Khuizzz <khuizzz@mctm.web.id>"))
-}
-
-func (s *server) sendMail(to, subject, text string) {
-	if s.mail != nil {
-		s.mail.Send(to, subject, text)
-	}
 }
 
 // answerRequest says why nothing was stored, or that something went wrong.
@@ -102,9 +97,11 @@ func (s *server) askToHost(w http.ResponseWriter, r *http.Request, u login.User)
 		answerRequest(w, "ask to host", err, map[string]any{"again_at": now.AskAgain()})
 		return
 	}
-	s.sendMail(s.login.AdminEmail(), "Ada permintaan jadi host di Khuizzz", fmt.Sprintf(
-		"Ada yang ingin membuka kuis di Khuizzz.\n\nNama: %s\nInstitusi: %s\nAkun Google: %s\n\nSetujui atau tolak di halaman Admin:\n%s/admin\n",
-		name, institution, u.Email, loginSite(s.publicURL, s.port)))
+	if s.mail != nil {
+		s.mail.Notice(s.login.AdminEmail(), "Ada permintaan jadi host di Khuizzz", fmt.Sprintf(
+			"Ada yang ingin membuka kuis di Khuizzz.\n\nNama: %s\nInstitusi: %s\nAkun Google: %s\n\nSetujui atau tolak di halaman Admin:\n%s/admin\n",
+			name, institution, u.Email, loginSite(s.publicURL, s.port)))
+	}
 	reply(w, http.StatusCreated, map[string]any{"open": true, "request": now, "again_at": nil, "answer_max": login.MaxAnswer})
 }
 
@@ -147,23 +144,23 @@ func (s *server) decideRequest(w http.ResponseWriter, r *http.Request, _ login.U
 	}
 	var ask struct {
 		Decision login.Decision `json:"decision"`
+		Version  *int           `json:"version"` // of the request that the page shows
 	}
 	if !readBody(w, r, &ask) {
 		return
 	}
-	switch ask.Decision {
-	case login.Approve, login.Refuse, login.Revoke:
-	default:
+	known := ask.Decision == login.Approve || ask.Decision == login.Refuse || ask.Decision == login.Revoke
+	if !known || ask.Version == nil {
 		reply(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
 		return
 	}
-	a, changed, err := s.login.Requests().Decide(r.Context(), id, ask.Decision)
+	a, changed, err := s.login.Requests().Decide(r.Context(), id, *ask.Version, ask.Decision)
 	if err != nil {
 		answerRequest(w, "decide about a request to host", err, nil)
 		return
 	}
-	if changed && a.Status == login.Approved {
-		s.sendMail(a.Email, "Kamu sudah bisa membuka kuis di Khuizzz", fmt.Sprintf(
+	if changed && a.Status == login.Approved && s.mail != nil {
+		s.mail.Send(a.Email, "Kamu sudah bisa membuka kuis di Khuizzz", fmt.Sprintf(
 			"Permintaanmu untuk jadi host di Khuizzz sudah disetujui.\n\nMasuk dengan akun Google ini, lalu buat kuis pertamamu:\n%s/host\n",
 			loginSite(s.publicURL, s.port)))
 	}

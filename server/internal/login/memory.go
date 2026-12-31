@@ -89,7 +89,7 @@ func (m *Memory) Ask(_ context.Context, user int64, name, institution string) (R
 	if err := MayAsk(m.open, u.Role, m.requests[user], waiting, now); err != nil {
 		return m.requests[user], err
 	}
-	m.requests[user] = Request{Status: Waiting, Name: name, Institution: institution, AskedAt: &now}
+	m.requests[user] = Request{Status: Waiting, Name: name, Institution: institution, AskedAt: &now, Version: m.requests[user].Version + 1}
 	return m.requests[user], nil
 }
 
@@ -128,20 +128,20 @@ func applicantOf(u User, r Request) Applicant {
 	return AsApplicant(Applicant{User: u.ID, Request: r, Email: u.Email, Google: u.Name})
 }
 
-func (m *Memory) Decide(_ context.Context, user int64, d Decision) (Applicant, bool, error) {
+func (m *Memory) Decide(_ context.Context, user int64, seen int, d Decision) (Applicant, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sub, u, known := m.user(user)
 	if !known {
 		return Applicant{}, false, ErrNoApplicant
 	}
-	next, changed, err := d.After(u.Role, m.requests[user].Status)
+	next, changed, err := d.On(u.Role, m.requests[user], seen)
 	if err != nil || !changed {
 		return applicantOf(u, m.requests[user]), false, err
 	}
 	a := applicantOf(u, m.requests[user])
 	now := time.Now()
-	a.Status, a.DecidedAt = next, &now
+	a.Status, a.DecidedAt, a.Version = next, &now, a.Version+1
 	m.requests[user] = a.Request
 	if u.Role = Player; next == Approved {
 		u.Role = Host

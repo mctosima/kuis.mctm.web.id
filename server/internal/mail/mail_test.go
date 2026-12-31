@@ -77,14 +77,21 @@ func TestSend(t *testing.T) {
 func TestDailyLimit(t *testing.T) {
 	s, now := New("", ""), time.Now()
 	for i := range MaxPerDay {
-		if !s.take(now.Add(time.Duration(i) * time.Minute)) {
+		limit := MaxNotices
+		if i >= MaxNotices {
+			if s.take(now.Add(time.Hour), MaxNotices) {
+				t.Fatal("notices take the places of the others")
+			}
+			limit = MaxPerDay
+		}
+		if !s.take(now.Add(time.Duration(i)*time.Minute), limit) {
 			t.Fatalf("message %d was refused", i+1)
 		}
 	}
-	if s.take(now.Add(23 * time.Hour)) {
+	if s.take(now.Add(23*time.Hour), MaxPerDay) {
 		t.Error("one too many")
 	}
-	if !s.take(now.Add(24*time.Hour)) || s.take(now.Add(24*time.Hour)) {
+	if !s.take(now.Add(24*time.Hour), MaxPerDay) || s.take(now.Add(24*time.Hour), MaxPerDay) {
 		t.Error("after a day, the place of the first message must be free, and no other")
 	}
 }

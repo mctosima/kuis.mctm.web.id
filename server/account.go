@@ -106,7 +106,17 @@ func (s *server) adminOnly(next accountHandler) http.HandlerFunc {
 
 // anyAccount is for everyone who is logged in. Such a request can reach the database, so it counts per address like a login.
 func (s *server) anyAccount(next accountHandler) http.HandlerFunc {
-	return s.limitLogin(s.accountOnly("", func(login.User) bool { return true }, next))
+	return s.limitLogin(s.accountOnly("", anyone, next))
+}
+
+func anyone(login.User) bool { return true }
+
+// gameOwner also lets through an account that lost access, because it may finish its game. What it asks for is only told to the owner.
+func (s *server) gameOwner(next hostHandler) http.HandlerFunc {
+	if s.login == nil {
+		return s.hostOnly(next)
+	}
+	return s.accountOnly("", anyone, func(w http.ResponseWriter, r *http.Request, u login.User) { next(w, r, u.ID) })
 }
 
 // accountOnly lets through accounts that may do this, and tells the others why not.

@@ -47,7 +47,17 @@ func TestHostRequests(t *testing.T) {
 	}
 	decide := func(u login.User, d login.Decision, want login.Status, changed bool) {
 		t.Helper()
-		a, did, err := s.Decide(ctx, u.ID, d)
+		now, err := s.HostRequest(ctx, u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, did, err := s.Decide(ctx, u.ID, now.Version, d)
+		if changed {
+			now.Version++
+		}
+		if a.Version != now.Version {
+			t.Errorf("%s: version %d, want %d", d, a.Version, now.Version)
+		}
 		if err != nil || a.Status != want || did != changed || a.User != u.ID || a.Email != u.Email || a.DecidedAt == nil {
 			t.Errorf("%s: %+v, %v, %v", d, a, did, err)
 		}
@@ -91,12 +101,16 @@ func TestHostRequests(t *testing.T) {
 	decide(ani, login.Approve, login.Approved, false)
 	role(login.Host)
 	ask(ani, login.ErrIsHost)
-	if _, _, err := s.Decide(ctx, ani.ID, login.Refuse); !errors.Is(err, login.ErrDecision) {
+	if _, _, err := s.Decide(ctx, ani.ID, 4, login.Refuse); !errors.Is(err, login.ErrDecision) {
 		t.Errorf("refusing a host: %v", err)
 	}
 	decide(ani, login.Revoke, login.Revoked, true)
 	role(login.Player)
-	if _, _, err := s.Decide(ctx, -1, login.Approve); !errors.Is(err, login.ErrNoApplicant) {
+	if _, _, err := s.Decide(ctx, ani.ID, 1, login.Approve); !errors.Is(err, login.ErrDecision) {
+		t.Errorf("a decision about an old version: %v", err)
+	}
+	role(login.Player)
+	if _, _, err := s.Decide(ctx, -1, 0, login.Approve); !errors.Is(err, login.ErrNoApplicant) {
 		t.Errorf("an unknown account: %v", err)
 	}
 
@@ -197,7 +211,7 @@ func TestDecidingDuringALogin(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	work.Go(func() {
-		if _, _, err := s.Decide(ctx, u.ID, login.Approve); err != nil {
+		if _, _, err := s.Decide(ctx, u.ID, 1, login.Approve); err != nil {
 			t.Error(err)
 		}
 	})
@@ -210,4 +224,63 @@ func TestDecidingDuringALogin(t *testing.T) {
 	if got, err := s.Session(ctx, session); err != nil || got.Role != login.Host || one[login.Role](t, db, role, u.ID) != login.Host {
 		t.Errorf("afterwards: %+v, %v", got, err)
 	}
+}
+
+// Without an answer from the database, the server does not know whether a decision was stored.
+func TestDecidingWithoutAnAnswer(t *testing.T) {
+	s, db := testStore(t)
+	defer closeStore(t, s)
+	ctx := t.Context()
+	u, session := newUser(t, s, "putus")
+	role := func(want login.Role) {
+		t.Helper()
+		if got, err := s.Session(ctx, session); err != nil || got.Role != want {
+			t.Errorf("role %s, %v; want %s", got.Role, err, want)
+		}
+	}
+	if _, err := db.Exec(ctx, `update kuis.users set role = 'host' where id = $1`, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	s.unsureRole(u.ID, login.Approve) // it was stored, and the database can be reached again
+	role(login.Host)
+
+	s.desk.Close()
+	if _, _, err := s.Decide(ctx, u.ID, 0, login.Approve); err == nil {
+		t.Fatal("no error")
+	}
+	role(login.Host) // nobody loses access because of an approval
+	if _, _, err := s.Decide(ctx, u.ID, 0, login.Revoke); err == nil {
+		t.Fatal("no error")
+	}
+	role(login.Player)
+}
+
+// After the admin heard that it is closed, no request may come in.
+func TestClosingWaitsForARequest(t *testing.T) {
+	s, db := testStore(t)
+	defer closeStore(t, s)
+	tx, err := db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), oneAtATime); err != nil { // as a request that is being stored
+		t.Fatal(err)
+	}
+	closed, done := signal()
+	go func() {
+		if err := s.OpenRequests(context.Background(), false); err != nil {
+			t.Error(err)
+		}
+		done()
+	}()
+	select {
+	case <-closed:
+		t.Error("closing did not wait")
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	arrives(t, closed, "closing")
 }

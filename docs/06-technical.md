@@ -201,17 +201,20 @@ An account that may not host can ask for it, and the admin decides (K-013). The 
 
 | Request | Who | Sends | Answer |
 |---|---|---|---|
-| `GET /api/host-request` | Everyone who is logged in | | `open`, the account's own `request` (`status`, `name`, `institution`, `asked_at`, `decided_at`; without `status` when it never asked), `again_at` when it has to wait, and `answer_max` |
+| `GET /api/host-request` | Everyone who is logged in | | `open`, the account's own `request` (`status`, `name`, `institution`, `asked_at`, `decided_at`, `version`; without `status` when it never asked), `again_at` when it has to wait, and `answer_max` |
 | `POST /api/host-request` | Same | `name` and `institution` | The same as above (201) |
 | `GET /api/admin/hosts` | Admin | | `open`, `mail` (whether mail is on), and `accounts`: those who wait, then the hosts, then the rest, the latest first, at most 500 |
 | `PATCH /api/admin/hosts` | Admin | `open` | `open`. It is off until the admin turns it on |
-| `POST /api/admin/hosts/{id}` | Admin | `decision`: `approve`, `refuse`, or `revoke` | The account |
+| `POST /api/admin/hosts/{id}` | Admin | `decision`: `approve`, `refuse`, or `revoke`, and the `version` that the page shows | The account |
 
 - **Refused with:** `requests_closed` (403), `already_host`, `request_waiting`, `request_too_soon` (with `again_at`), `requests_full`, and `request_changed` (409), `name_invalid` and `institution_invalid` (400),
-  `account_not_found` (404), and `not_admin` (403). `request_changed` means that the decision no longer fits, for example because another window decided. The same decision again is not an error.
+  `account_not_found` (404), and `not_admin` (403). `request_changed` means that the page is out of date, for example because another window decided. The same decision again is not an error.
 - **A decision counts at once,** also in windows that are already open, because the role changes in the database and in the copy of the accounts together. A login at the same moment finishes first.
+  When the database gives no answer, the server reads the role again, and takes the access away for now if it cannot.
 - **Limits:** one request per account, 7 days between a refusal and the next request, at most 100 that wait, and per address the same limit as [logins](#limits-per-address). This is server configuration, not a host setting.
-- **Mail** goes through Resend: to `ADMIN_EMAIL` for each request, and to the account when it is approved. At most 30 a day, because the free 100 a day are shared with other projects. The server tries 4 times
+- **A teacher who lost access can finish a running game:** `POST /api/games/check` and the socket still work for the owner of a game, and nothing else does.
+- **Mail** goes through Resend: to `ADMIN_EMAIL` for each request, and to the account when it is approved. At most 30 a day, because the free 100 a day are shared with other projects, and at most 20 of them about
+  requests, so that approvals can always be mailed. The server tries 4 times
   in 11 minutes, and mail that is still waiting is lost when it stops. Nothing depends on it: the Admin page shows every request. The log never has an address.
 
 ## Quizzes
@@ -492,7 +495,7 @@ Mac and from a Claude project, which needs no database password.
 | Table | Content |
 |---|---|
 | `users` | Google account number, email, name, role (player or host; the admin is only in `ADMIN_EMAIL`), last login |
-| `host_requests` | Per account that asked to host: the name and institution as typed, status (`waiting`, `approved`, `refused`, `revoked`), when it asked, and when the admin decided |
+| `host_requests` | Per account that asked to host: the name and institution as typed, status (`waiting`, `approved`, `refused`, `revoked`), when it asked, when the admin decided, and a `version` that goes up with every change |
 | `site` | One row with what the admin turns on for the whole site: `requests_open` |
 | `sessions` | Login sessions (only a hash of the token is stored) and when they end |
 | `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation, and the key of its image; backup distractors come with K-031. A quiz belongs to one host (`host_id`); without login, to the computer that runs the server. The sample quiz file is copied here each time it is opened, and belongs to nobody |

@@ -193,7 +193,7 @@ func (s *server) routes(web string) http.Handler {
 	api.HandleFunc("GET /api/reports", s.hostOnly(s.listReports))
 	api.HandleFunc("GET /api/reports/{id}", s.hostOnly(s.bounded(0, maxReport, s.report)))
 	api.HandleFunc("POST /api/games", s.hostOnly(s.bounded(maxQuizBody, 0, s.createGame)))
-	api.HandleFunc("POST /api/games/check", s.hostOnly(s.checkGame))
+	api.HandleFunc("POST /api/games/check", s.gameOwner(s.checkGame))
 	if s.login != nil {
 		api.HandleFunc("POST /api/login/start", s.limitLogin(s.startLogin))
 		api.HandleFunc("POST /api/login", s.limitLogin(s.finishLogin))

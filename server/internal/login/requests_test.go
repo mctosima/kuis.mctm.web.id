@@ -60,9 +60,13 @@ func TestDecisions(t *testing.T) {
 		{Revoke, Player, Waiting, "", false},
 		{"other", Player, Waiting, "", false},
 	} {
-		next, changed, err := c.d.After(c.role, c.now)
+		next, changed, err := c.d.On(c.role, Request{Status: c.now, Version: 3}, 3)
 		if next != c.next || changed != c.changed || (c.next == "") != errors.Is(err, ErrDecision) {
 			t.Errorf("%s a %s with %q: %q, %v, %v", c.d, c.role, c.now, next, changed, err)
+		}
+		// From a page that shows an older version, only what changes nothing is accepted.
+		if _, changed, err := c.d.On(c.role, Request{Status: c.now, Version: 3}, 2); changed || (err == nil) != (c.next != "" && !c.changed) {
+			t.Errorf("%s a %s with %q, seen too long ago: %v, %v", c.d, c.role, c.now, changed, err)
 		}
 	}
 }

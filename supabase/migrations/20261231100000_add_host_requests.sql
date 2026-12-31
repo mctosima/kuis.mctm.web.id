@@ -5,6 +5,7 @@ create table kuis.host_requests (
   name text not null, -- as typed in the request; kuis.users has the name from Google
   institution text not null,
   status text not null default 'waiting' check (status in ('waiting', 'approved', 'refused', 'revoked')),
+  version integer not null default 1, -- goes up with every change, so a page that shows an older one cannot decide
   asked_at timestamptz not null default now(),
   decided_at timestamptz check ((status = 'waiting') = (decided_at is null))
 );
