@@ -76,22 +76,22 @@ func TestSend(t *testing.T) {
 
 func TestDailyLimit(t *testing.T) {
 	s, now := New("", ""), time.Now()
-	for i := range MaxPerDay {
-		limit := MaxNotices
-		if i >= MaxNotices {
-			if s.take(now.Add(time.Hour), MaxNotices) {
-				t.Fatal("notices take the places of the others")
-			}
-			limit = MaxPerDay
-		}
-		if !s.take(now.Add(time.Duration(i)*time.Minute), limit) {
-			t.Fatalf("message %d was refused", i+1)
+	take := func(what string, after time.Duration, notice, want bool) {
+		t.Helper()
+		if got := s.take(now.Add(after), notice); got != want {
+			t.Errorf("%s: %v, want %v", what, got, want)
 		}
 	}
-	if s.take(now.Add(23*time.Hour), MaxPerDay) {
-		t.Error("one too many")
+	const others = MaxPerDay - MaxNotices
+	for i := range others {
+		take("another message", time.Duration(i)*time.Second, false, true)
 	}
-	if !s.take(now.Add(24*time.Hour), MaxPerDay) || s.take(now.Add(24*time.Hour), MaxPerDay) {
-		t.Error("after a day, the place of the first message must be free, and no other")
+	for i := range MaxNotices { // the others did not take their places
+		take("a notice", time.Minute+time.Duration(i)*time.Second, true, true)
 	}
+	take("over the total", 23*time.Hour, false, false)
+	take("a day after the first", 24*time.Hour, true, false) // there is room, but not for a notice
+	take("a day after the first", 24*time.Hour, false, true)
+	take("only one place was free", 24*time.Hour, false, false)
+	take("a day after the first notice", 24*time.Hour+time.Minute, true, true)
 }

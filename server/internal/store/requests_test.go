@@ -244,6 +244,28 @@ func TestDecidingWithoutAnAnswer(t *testing.T) {
 	s.unsureRole(u.ID, login.Approve) // it was stored, and the database can be reached again
 	role(login.Host)
 
+	// The server gave up while the database was still storing it.
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx, oneAtATime); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `update kuis.users set role = 'player' where id = $1`, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	checked, done := signal()
+	go func() { s.unsureRole(u.ID, login.Revoke); done() }()
+	time.Sleep(200 * time.Millisecond)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	arrives(t, checked, "the role")
+	role(login.Player)
+	s.accounts.setRole(u.ID, login.Host)
+
 	s.desk.Close()
 	if _, _, err := s.Decide(ctx, u.ID, 0, login.Approve); err == nil {
 		t.Fatal("no error")

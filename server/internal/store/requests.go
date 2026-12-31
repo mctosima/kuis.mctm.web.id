@@ -150,8 +150,14 @@ func (s *Store) unsureRole(user int64, d login.Decision) {
 	ctx, cancel := context.WithTimeout(s.ctx, deskTimeout)
 	defer cancel()
 	role := login.Player
-	if err := s.desk.QueryRow(ctx, `select role from kuis.users where id = $1`, user).Scan(&role); err != nil && d != login.Revoke {
-		return
+	batch := &pgx.Batch{}
+	batch.Queue(oneAtATime) // the decision may still be on its way into the database
+	batch.Queue(`select role from kuis.users where id = $1`, user).QueryRow(func(row pgx.Row) error { return row.Scan(&role) })
+	if err := s.desk.SendBatch(ctx, batch).Close(); err != nil {
+		if d != login.Revoke {
+			return
+		}
+		role = login.Player
 	}
 	s.accounts.setRole(user, role)
 }

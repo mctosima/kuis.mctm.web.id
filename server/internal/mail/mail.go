@@ -35,7 +35,12 @@ type Sender struct {
 	client    *http.Client
 
 	mu   sync.Mutex
-	sent []time.Time // in the last 24 hours, notices too
+	sent []sent // in the last 24 hours
+}
+
+type sent struct {
+	at     time.Time
+	notice bool
 }
 
 func New(key, from string) *Sender {
@@ -43,14 +48,14 @@ func New(key, from string) *Sender {
 }
 
 // Send returns at once and tries a few times. The log never names the recipient.
-func (s *Sender) Send(to, subject, text string) { s.send(MaxPerDay, to, subject, text) }
+func (s *Sender) Send(to, subject, text string) { s.send(false, to, subject, text) }
 
 // Notice is Send for a message that anyone can cause.
-func (s *Sender) Notice(to, subject, text string) { s.send(MaxNotices, to, subject, text) }
+func (s *Sender) Notice(to, subject, text string) { s.send(true, to, subject, text) }
 
-func (s *Sender) send(limit int, to, subject, text string) {
-	if !s.take(time.Now(), limit) {
-		log.Printf("mail: %d messages in 24 hours is the limit; %q was not sent", limit, subject)
+func (s *Sender) send(notice bool, to, subject, text string) {
+	if !s.take(time.Now(), notice) {
+		log.Printf("mail: the limit of 24 hours is reached; %q was not sent", subject)
 		return
 	}
 	body, err := json.Marshal(map[string]any{"from": s.from, "to": []string{to}, "subject": subject, "text": text})
@@ -61,16 +66,22 @@ func (s *Sender) send(limit int, to, subject, text string) {
 	go s.deliver(subject, body)
 }
 
-func (s *Sender) take(now time.Time, limit int) bool {
+func (s *Sender) take(now time.Time, notice bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for len(s.sent) > 0 && now.Sub(s.sent[0]) >= 24*time.Hour {
+	for len(s.sent) > 0 && now.Sub(s.sent[0].at) >= 24*time.Hour {
 		s.sent = s.sent[1:]
 	}
-	if len(s.sent) >= limit {
+	notices := 0
+	for _, m := range s.sent {
+		if m.notice {
+			notices++
+		}
+	}
+	if len(s.sent) >= MaxPerDay || notice && notices >= MaxNotices {
 		return false
 	}
-	s.sent = append(s.sent, now)
+	s.sent = append(s.sent, sent{now, notice})
 	return true
 }
 
