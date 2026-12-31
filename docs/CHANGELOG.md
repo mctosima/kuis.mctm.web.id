@@ -47,7 +47,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   - "Unduh CSV" saves the results for a spreadsheet. ID numbers keep their leading zeros, and nothing that a player typed can run as a formula.
   - A report opens without names, because it may be opened on the projector. It also hides correct answers that the quiz never shows to the class, until the teacher asks for them.
   - Just after a game, the report waits until all answers are saved. When some may be missing, it says so.
-- An account can ask to host, with a name and an institution, and the admin approves or refuses it on the new Admin page (K-013). It is off until the admin turns it on there.
+- An account can ask to host, with a name and an institution, and the admin approves or refuses it on the new Admin page (K-013). It is at the real site since 2026-12-31, and off until the admin turns it on there.
   - The admin gets an email for each request, and the account gets one when it is approved. After a refusal it can ask again after 7 days.
   - The admin can take access away. A running game can still be finished, and quizzes and reports are kept.
 - A waiting room can be closed with "Tutup ruang".

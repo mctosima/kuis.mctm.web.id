@@ -25,9 +25,7 @@ IDs are never reused.
 | ID | Item | Done when | Priority | Size | Status |
 |---|---|---|---|---|---|
 | K-073 | Name the shared Google login `mctm.web.id` instead of DALANG, because several projects use it | Google's app name is changed. Google requires a home page and a privacy policy link first, and that policy must cover every project that uses the login; the Khuizzz data page covers only Khuizzz. The real address already shows `mctm.web.id`; only `localhost` shows the old name | P3 | S | Ready |
-| K-013a | Host requests: the server | An account can ask to host, and only the admin can approve, refuse, and take access away. The admin gets an email, and so does an account that is approved: [rules](05-player-and-host-rules.md#asking-to-host) | P1 | M | In review |
-| K-013b | Host requests: the screens | The form "Ajukan jadi host", and the Admin page with the switch, the requests, and the hosts. A teacher who lost access gets back to a running game after a reload. The data page says what is stored, and that Resend sends the mail. Then Resend is set up on the VM | P1 | M | In review |
-| K-102 | Server and R2 usage on the Admin page | The admin sees how full the server, the database, and the images are | P3 | S | Ready, after K-013b |
+| K-102 | Server and R2 usage on the Admin page | The admin sees how full the server, the database, and the images are | P3 | S | Ready |
 | K-021 | Joining settings: generated or real names, required login, email domains | Each option works and is off or neutral by default. The preset Santai uses generated nicknames | P2 | L | Ready |
 | K-022 | Nickname filter with extra words from the host | It can be turned off, with a warning | P2 | M | Ready |
 | K-023 | Sound effects on the laptop | They can be turned off, and phones stay silent. The preset Ujian singkat turns them off | P3 | S | Ready |
@@ -45,7 +43,7 @@ IDs are never reused.
 | K-034 | Follow-up quiz from difficult questions | 4 | P2 | M |
 | K-035 | Player profile, history, and account deletion | 4 | P2 | M |
 | K-036 | Automatic deletion of old guest data, and the data page `/privasi` says so | 4 | P1 | S |
-| K-048 | Open the site to other hosts | 5 | P1 | S |
+| K-048 | Open the site to other hosts, with the switch on the Admin page | 5 | P1 | S |
 | K-041 | Nightly backups to the `kuis-backup` bucket and one tested restore | 5 | P1 | M |
 | K-043 | Official trademark check for the name | 5 | P2 | S |
 | K-044 | Choose a license for the public repo | 5 | P2 | S |

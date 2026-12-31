@@ -213,6 +213,7 @@ An account that may not host can ask for it, and the admin decides (K-013). The 
   When the database gives no answer to a decision that was sent, the server reads the role again. If it cannot, somebody who was losing access has none for now.
 - **Limits:** one request per account, 7 days between a refusal and the next request, at most 100 that wait, and per address the same limit as [logins](#limits-per-address). This is server configuration, not a host setting.
 - **A teacher who lost access can finish a running game:** `POST /api/games/check` and the socket still work for the owner of a game, and nothing else does.
+- **Mail is on at the real site** since 2026-12-31. For a new VM or key, add `RESEND_API_KEY` to `/etc/kuis/server.env` and run `kuis-update --now` while no game is running. Without it the log says so.
 - **Mail** goes through Resend: to `ADMIN_EMAIL` for each request, and to the account when it is approved. At most 30 a day, because the free 100 a day are shared with other projects, and at most 20 of them about
   requests, so that approvals can always be mailed. The server tries 4 times
   in 11 minutes, and mail that is still waiting is lost when it stops. Nothing depends on it: the Admin page shows every request. The log never has an address.
