@@ -42,8 +42,10 @@ fork="$(git merge-base "$base" "$sha")" || refuse "the point where the PR branch
 for ends in "$fork $sha" "$base $result"; do
   git diff --raw -z --no-renames --ignore-submodules=none --no-relative "${ends% *}" "${ends#* }" >> "$changes" || refuse "the changes could not be read"
 done
-# A commit that was undone later still enters the history, so every commit is checked too.
-for c in $(git rev-list --no-merges "$base..$sha"); do
+# A commit that was undone later still enters the history, so every commit is checked too. A merge commit
+# can hold changes that do not show here, so a PR with one is refused.
+[ -z "$(git rev-list --merges "$base..$sha")" ] || refuse "the PR has a merge commit"
+for c in $(git rev-list "$base..$sha"); do
   git diff-tree -r --root --no-commit-id --raw -z --no-renames --ignore-submodules=none "$c" >> "$changes" || refuse "the changes could not be read"
 done
 other=""
@@ -54,9 +56,9 @@ done < "$changes"
 [ -z "$other" ] || refuse "not a note that may be merged without his word:$other"
 
 # Statuses and jobs together. A single one that is red, cancelled, or unfinished stops the merge, also when the tests passed on the laptop.
-# The required ones must be green; other jobs may be skipped. Of a job that ran again, the last run counts.
+# The required ones must be green; other jobs may be skipped. An older cancelled result also stops the merge.
 status="$(api --paginate "repos/{owner}/{repo}/commits/$sha/status?per_page=100" | jq -s '[.[].statuses[] | {name: .context, ok: (.state == "success"), green: (.state == "success")}]')"
-jobs="$(api --paginate "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" | jq -s '[[.[].check_runs[]] | group_by(.name)[] | max_by(.id) | {name: .name, ok: (.status == "completed" and (.conclusion | IN("success", "skipped", "neutral"))), green: (.conclusion == "success")}]')"
+jobs="$(api --paginate "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" | jq -s '[.[].check_runs[] | {name: .name, ok: (.status == "completed" and (.conclusion | IN("success", "skipped", "neutral"))), green: (.conclusion == "success")}]')"
 missing="$(jq -rn --argjson s "$status" --argjson j "$jobs" --argjson required "$REQUIRED" \
   '($s + $j) as $all | [($all[] | select(.ok | not) | .name), ($required - [$all[] | select(.green) | .name])[]] | unique | join(", ")')"
 [ -z "$missing" ] || refuse "not green or missing: $missing"
