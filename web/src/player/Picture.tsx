@@ -58,21 +58,37 @@ export function Picture({ src, className, style, lazy, onSize, children }: Props
   return children ? children(image) : image;
 }
 
+let takenAway = -Infinity;
+/** Whether an enlarged image closed a moment ago without the player asking, because the game went on. A tap meant for the image must not answer. */
+export const justTakenAway = () => performance.now() - takenAway < 600;
+
 /** A tap shows it as large as the screen. The space is there before the image is, so nothing moves under a finger when it arrives. className sets the height. */
 export function ZoomImage({ src, className, lazy, clock }: { src: string; className: string; lazy?: boolean; clock?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const viewing = useRef(false);
+  const view = (next: boolean) => {
+    viewing.current = next;
+    setOpen(next);
+  };
+  // Not useEffect: the answers are already on the screen when it cleans up.
+  useLayoutEffect(
+    () => () => {
+      if (viewing.current) takenAway = performance.now();
+    },
+    [],
+  );
   return (
     <div className={cn('flex items-center', className)}>
       <Picture src={src} lazy={lazy} className="max-h-full max-w-[calc(100%-2.5rem)]">
         {(image) => (
-          <button type="button" aria-label={t.enlarge} aria-haspopup="dialog" onClick={() => setOpen(true)} className="flex h-full max-w-full items-center gap-2 rounded-xl">
+          <button type="button" aria-label={t.enlarge} aria-haspopup="dialog" onClick={() => view(true)} className="flex h-full max-w-full items-center gap-2 rounded-xl">
             {image}
             {/* Beside it, because it could cover what the question is about. */}
             <ZoomIn aria-hidden className="size-8 shrink-0 rounded-full bg-tile p-1.5 text-accent" />
           </button>
         )}
       </Picture>
-      {open && <Viewer src={src} clock={clock} onClose={() => setOpen(false)} />}
+      {open && <Viewer src={src} clock={clock} onClose={() => view(false)} />}
     </div>
   );
 }

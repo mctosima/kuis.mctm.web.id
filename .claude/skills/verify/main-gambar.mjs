@@ -143,7 +143,19 @@ const quiz = await newQuiz('Kuis bergambar', [
   ok((await viewer(bima).count()) === 0, 'the enlarged image closes with the question');
   await main('Diskusikan');
   ok(await shown(rani, one), 'the image is there in the discussion'); await shot(host, 'proyektor-diskusi'); await fits('discussion'); await shot(rani, 'hp-diskusi');
-  await main('Jawab ulang'); ok(await shown(rani, one), 'and in the revote');
+  await picture(rani).tap(); await viewer(rani).waitFor();
+  // Ketukan untuk gambar besar yang tiba tepat saat gurunya memulai jawab ulang.
+  await rani.evaluate(() => new MutationObserver((_, o) => {
+    const option = document.querySelector('main ul button');
+    if (option && !document.querySelector('dialog')) { o.disconnect(); option.click(); window.__early = true; }
+  }).observe(document.body, { childList: true, subtree: true }));
+  await main('Jawab ulang'); await viewer(rani).waitFor({ state: 'detached' });
+  await rani.waitForTimeout(700); // lebih lama dari jedanya
+  const early = await rani.getByText('Seberapa yakin?').isVisible();
+  ok((await rani.evaluate(() => window.__early)) && !early, 'a tap meant for the enlarged image does not answer when the revote starts');
+  if (early) await rani.getByRole('button', { name: 'Ganti jawaban' }).tap();
+  ok(await shown(rani, one), 'the image is there in the revote');
+  await rani.locator('main ul button').nth(1).tap(); ok(await soon(() => rani.getByText('Seberapa yakin?').isVisible()), 'a later tap answers');
   await main('Tutup soal'); await main('Tampilkan hasil');
   await host.getByText('Papan peringkat').first().waitFor(); await shot(host, 'proyektor-hasil'); await fits('result');
   dead = true;

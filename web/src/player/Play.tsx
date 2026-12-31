@@ -6,7 +6,7 @@ import { RichText } from '../rich/RichText';
 import { Clock, cn, Letter } from '../shared';
 import { gain, id, score, spacedCode } from '../strings';
 import type { GameState } from '../types';
-import { ZoomImage } from './Picture';
+import { justTakenAway, ZoomImage } from './Picture';
 import { page, QuestionBody, QuestionHeader } from './Question';
 
 interface Props {
@@ -64,6 +64,8 @@ function Answer({ state, deadline, send }: Props) {
   if (me!.answer?.locked) return <Locked state={state} />;
 
   const shown = [question.text, ...question.options];
+  /** The buttons have only just come under the finger. */
+  const tooSoon = () => justMoved(shown) || justTakenAway();
   if (pick === null || !levels) {
     return (
       <QuestionBody
@@ -75,7 +77,7 @@ function Answer({ state, deadline, send }: Props) {
         ))}
         lettersOnly={question.text === ''}
         onPick={(i) => {
-          if (justMoved(shown)) return;
+          if (tooSoon()) return;
           setPick(i);
           send({ type: 'answer', option: i });
         }}
@@ -98,7 +100,7 @@ function Answer({ state, deadline, send }: Props) {
           <li key={level.label}>
             <button
               type="button"
-              onClick={() => !justMoved(shown) && send({ type: 'answer', option: pick, level: i })}
+              onClick={() => !tooSoon() && send({ type: 'answer', option: pick, level: i })}
               className="w-full rounded-2xl bg-tile px-4 py-3.5 text-left shadow-sm hover:bg-tile/70 active:bg-line"
             >
               <span className="flex flex-wrap items-baseline justify-between gap-x-2">
