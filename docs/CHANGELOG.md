@@ -36,6 +36,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
   It can be replaced and removed, and the phone preview shows it. Images are still turned off on the real site.
 - Images show in the game (K-019c): on phones, on the projector, during the discussion, in the recap and the answer key, and in the report. On a phone, a tap opens the image as large as the screen, and
   two fingers enlarge it. An image that does not load is tried again and never blocks answering. Phones get an image only when its question opens, so nobody can look ahead.
+- An image that no quiz and no game uses anymore is deleted after about a week (K-019d), and then no longer counts toward the limits. Images of games that were played stay, for their reports.
 - "Tempel dari AI" in the question editor (K-018): copy a prompt for any AI, paste its answer, check every question, and add the good ones. Questions with a mistake say why and can be fixed
   there, formulas that lost their backslashes can be repaired, and an answer that was cut off keeps its complete questions. Nothing is saved before the teacher adds it.
 - A quiz can ask players for an ID number, such as a NIM, separate from their name (K-025). The teacher chooses off, optional, or required in the settings, and can change what it is

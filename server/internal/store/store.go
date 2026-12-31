@@ -164,7 +164,7 @@ func checkRole(ctx context.Context, pool *pgxpool.Pool) error {
 	var migrated, powerful bool // migrated: what the newest migrations add is there
 	err := pool.QueryRow(ctx, `
 		select exists (select from pg_attribute where attrelid = to_regclass('kuis.players') and attname = 'student_id') and to_regclass('kuis.presets') is not null
-				and exists (select from pg_attribute where attrelid = to_regclass('kuis.questions') and attname = 'image'),
+				and exists (select from pg_attribute where attrelid = to_regclass('kuis.images') and attname = 'unused_since'),
 			rolsuper or rolcreaterole or coalesce(has_schema_privilege(to_regnamespace('kuis')::oid, 'create'), false)
 		from pg_roles where rolname = current_user`).Scan(&migrated, &powerful)
 	switch {

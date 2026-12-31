@@ -548,6 +548,7 @@ func TestServerNeedsTheNewestMigration(t *testing.T) {
 	for _, c := range []struct{ what, away, back string }{
 		{"the ID number", `alter table kuis.players rename column student_id to not_yet`, `alter table kuis.players rename column not_yet to student_id`},
 		{"presets", `alter table kuis.presets rename to not_yet`, `alter table kuis.not_yet rename to presets`},
+		{"cleaning up images", `alter table kuis.images rename column unused_since to not_yet`, `alter table kuis.images rename column not_yet to unused_since`},
 	} {
 		if _, err := db.Exec(context.Background(), c.away); err != nil {
 			t.Fatal(err)

@@ -315,7 +315,7 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
 - **An image never changes,** so browsers keep it for a year.
 - **The row comes first, then the file.** `kuis.images` gets a row without `stored_at`, the file goes to R2, and then `stored_at` is set. The host gets the key only after that. When R2 refuses
   the file or cannot be reached at all, the row is removed. When it is not certain whether the file arrived, the row stays without `stored_at`, so nothing in the bucket is ever unknown. **A question may only
-  use an image with `stored_at`.** Rows without it count toward the limits until K-019d cleans them up.
+  use an image with `stored_at`.** Rows without it count toward the limits until they are [cleaned up](#cleaning-up-images).
 - **Limits:** 1000 images per host, and 2 GB for all hosts together. One image is let in at a time, so uploads at the same moment cannot pass a limit together.
 - **Uploads never hold up quizzes or a game.** They do not use the slots of [`bounded`](#memory), because sending a file to R2 can take seconds. They have 3 slots of their own, 2 for one
   host, taken before the file is received, so at most 3 files are in memory. The rows use the two connections of "Kuis saya", but not while the file is sent.
@@ -351,6 +351,18 @@ but without a database, the server does not start.
 - **A phone gets an address only together with its question,** because anyone who has the address can open the image. So phones load it when the question opens, and not earlier.
 - **Only the teacher's laptop gets `next_image`,** the image of the next question, and loads it early. So it is on the projector at once. The warm-up is never announced this way, and has no image.
 - **An image that fails is tried again** after 1, 3, and 8 seconds, and then with a button (`Picture` in `web/src/player/Picture.tsx`). In the recap and in reports, images load only when they come near the screen.
+
+### Cleaning up images
+
+Ten minutes after its start and then once a day, the server deletes what nobody uses (`CleanUp` in `server/internal/images/r2.go`). Only a server with R2 does this.
+
+- **Unused** means in no question of any quiz and in no saved game. Games are never deleted and their reports show the images, so an image that was in a game stays.
+- **It waits 7 days** after the server first saw that nothing uses the image (`unused_since`). A teacher can bring back a question or an image in the editor, and a new upload is not in a saved question yet.
+  A question that is saved with the image starts the wait again, so an image is never deleted while it is being saved.
+- **An upload that stopped halfway** is deleted after one day.
+- **The file goes first, then the row,** so nothing in the bucket is ever unknown. When R2 fails, the log says so and the rest waits for the next day. An image whose time is up loses `stored_at` before that, so no
+  question can start to use it.
+- **Copies can stay for a while** in the cache of Cloudflare and of browsers, because an image may be kept for a year. Clearing that cache would need another key, which the server does not have.
 
 ### Turning images on
 
@@ -465,7 +477,7 @@ Mac and from a Claude project, which needs no database password.
 | `sessions` | Login sessions (only a hash of the token is stored) and when they end |
 | `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation, and the key of its image; backup distractors come with K-031. A quiz belongs to one host (`host_id`); without login, to the computer that runs the server. The sample quiz file is copied here each time it is opened, and belongs to nobody |
 | `presets` | A host's saved presets: name, settings, and whether new quizzes start with it (`for_new`, one per host). Quizzes do not refer to them |
-| `images` | Every file in the bucket `kuis-media`: its key, type, size, width and height, host, and `stored_at`, which is empty until the bucket confirmed it |
+| `images` | Every file in the bucket `kuis-media`: its key, type, size, width and height, host, and `stored_at`, which is empty until the bucket confirmed it, and `unused_since`, for [cleaning up](#cleaning-up-images) |
 | `games` | Code, state, progress, snapshot of questions and settings at play time, and the host when login is on |
 | `players` | Nickname, ID number (`student_id`, empty when not asked or left empty), and final score; the account comes later. Reconnect tokens are stored only as a hash |
 | `answers` | Question, round, option, confidence, time, points of that round |

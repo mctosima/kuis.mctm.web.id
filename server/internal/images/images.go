@@ -57,7 +57,7 @@ type Store interface {
 
 // Owners knows whose images are stored, also while images are off.
 type Owners interface {
-	// OwnImages returns those of the keys that a question of this host may use.
+	// OwnImages returns those of the keys that a question of this host may use. For a while after it, none of them is deleted.
 	OwnImages(ctx context.Context, host int64, keys []string) ([]string, error)
 }
 

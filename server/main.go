@@ -98,6 +98,9 @@ func main() {
 			s.hub.Tick()
 		}
 	}()
+	if r2, ok := pictures.(*images.R2); ok {
+		go cleanImages(r2)
+	}
 	go func() {
 		for range time.Tick(10 * time.Second) {
 			s.hub.Beat(s.address())

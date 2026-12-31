@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"time"
 
 	"kuis/internal/images"
 	"kuis/internal/library"
@@ -40,6 +41,20 @@ func openImages(db *store.Store) (images.Store, error) {
 		return nil, nil
 	}
 	return images.NewMemory(), nil
+}
+
+// cleanImages deletes images that nothing uses anymore, soon after the start and then once a day.
+func cleanImages(r2 *images.R2) {
+	for wait := 10 * time.Minute; ; wait = 24 * time.Hour {
+		time.Sleep(wait)
+		n, err := r2.CleanUp(context.Background())
+		if n > 0 {
+			log.Printf("%d unused images deleted", n)
+		}
+		if err != nil {
+			log.Printf("clean up images: %v", err)
+		}
+	}
 }
 
 // addImage stores the image in the body. It does not go through bounded: sending an image to R2 can take seconds, and
