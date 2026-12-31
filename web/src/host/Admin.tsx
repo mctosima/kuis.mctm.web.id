@@ -23,49 +23,73 @@ export default function Admin() {
   const [done, setDone] = useState('');
   const [revoking, setRevoking] = useState<Applicant | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
+  /** Only the last answer about the list counts, also when it is the answer to a change. */
+  const turn = useRef(0);
 
-  const load = useCallback(() => {
-    setFailed(null);
-    return call<Applicants>('/api/admin/hosts').then(setList, setFailed);
+  /** Whether the list is up to date now. */
+  const load = useCallback(async () => {
+    const mine = ++turn.current;
+    try {
+      const now = await call<Applicants>('/api/admin/hosts');
+      if (mine !== turn.current) return true; // something newer is shown
+      setList(now);
+      setFailed(null);
+      return true;
+    } catch (p) {
+      if (mine === turn.current) setFailed(p as Problem);
+      return false;
+    }
   }, []);
   useEffect(() => void load(), [load]);
   useShownAgain(load);
 
-  const change = async (at: number | 'open', work: () => Promise<string>) => {
+  /** work sends one change, and returns the list with it and what to say. */
+  const change = async (at: number | 'open', work: () => Promise<{ next: (list: Applicants) => Applicants; message: string }>) => {
     if (busy !== null) return;
     setBusy(at);
     setProblem(null);
     setDone('');
     try {
-      const message = await work();
-      await load();
+      const { next, message } = await work();
+      turn.current++;
+      setList((list) => list && next(list));
       setRevoking(null);
       setDone(message);
       if (at !== 'open') setTimeout(() => status.current?.focus({ preventScroll: true })); // its buttons moved to another list
     } catch (p) {
       const { kind } = p as Problem;
-      if (kind === 'request_changed' || kind === 'account_not_found') {
-        await load(); // another window decided
-        setRevoking(null);
-      }
-      setProblem({ at, kind });
+      if (kind === 'login_required') return location.reload();
+      const outdated = kind === 'request_changed' || kind === 'account_not_found'; // another window decided
+      if (outdated) setRevoking(null);
+      // Without the new list, the page says that instead.
+      if (!outdated || (await load())) setProblem({ at, kind });
+      if (outdated) setTimeout(() => document.getElementById('trouble')?.focus());
     }
     setBusy(null);
   };
   const decide = (a: Applicant, decision: Decision) =>
     void change(a.id, async () => {
-      await call(`/api/admin/hosts/${a.id}`, 'POST', { decision, version: a.version });
-      return t.done[decision](a.name, list!.mail);
+      const now = await call<Applicant>(`/api/admin/hosts/${a.id}`, 'POST', { decision, version: a.version });
+      return {
+        next: (list) => ({ ...list, accounts: [now, ...list.accounts.filter((other) => other.id !== a.id)] }), // the latest first
+        message: t.done[decision](a.name, list!.mail),
+      };
     });
   const toggle = (open: boolean) =>
     void change('open', async () => {
       await call('/api/admin/hosts', 'PATCH', { open });
-      return open ? t.opened : t.closed;
+      return { next: (list) => ({ ...list, open }), message: open ? t.opened : t.closed };
     });
+  /** The window that asks before taking access away. It never opens with an old error. */
+  const ask = (a: Applicant | null) => {
+    if (busy !== null) return;
+    setProblem(null);
+    setRevoking(a);
+  };
   const say = (kind: Problem['kind']) => t.problems[kind] ?? offlineText;
   const trouble = (at: number | 'open') =>
     problem?.at === at && (
-      <p role="alert" className="mt-2 text-lg font-semibold text-pretty text-bad">
+      <p id="trouble" role="alert" tabIndex={-1} className="mt-2 text-lg font-semibold text-pretty text-bad">
         {say(problem.kind)}
       </p>
     );
@@ -91,7 +115,7 @@ export default function Admin() {
                   </div>
                   <div className="-mx-5 flex flex-wrap sm:mx-0">{actions(a)}</div>
                 </div>
-                {trouble(a.id)}
+                {!revoking && trouble(a.id)}
               </li>
             ))}
           </ul>
@@ -130,7 +154,7 @@ export default function Admin() {
           {id.loading}
         </p>
       )}
-      {list && failed?.kind !== 'not_admin' && (
+      {list && !['not_admin', 'not_host', 'login_required'].includes(failed?.kind ?? '') && (
         <>
           <p ref={status} role="status" tabIndex={-1} className="mt-3 min-h-7 text-lg text-pretty wrap-anywhere outline-none!">
             {done}
@@ -152,15 +176,15 @@ export default function Admin() {
             </p>
             {trouble('open')}
           </section>
-          {people(t.hosts, t.noHosts, of('approved'), (a) => action(a, t.revoke, () => setRevoking(a), 'text-bad'))}
+          {people(t.hosts, t.noHosts, of('approved'), (a) => action(a, t.revoke, () => ask(a), 'text-bad'))}
           {people(t.others, null, of('refused', 'revoked'), approve)}
           {revoking && (
-            <Modal label={t.revokeTitle(revoking.name)} alert onClose={() => busy === null && setRevoking(null)}>
+            <Modal label={t.revokeTitle(revoking.name)} alert onClose={() => ask(null)}>
               <h2 className="text-2xl font-bold text-balance wrap-anywhere">{t.revokeTitle(revoking.name)}</h2>
               <p className="mt-2 text-lg text-pretty">{t.revokeBody}</p>
               {trouble(revoking.id)}
               <div className="mt-6 flex justify-end gap-2">
-                <HostButton aria-disabled={busy !== null} onClick={() => busy === null && setRevoking(null)}>
+                <HostButton aria-disabled={busy !== null} onClick={() => ask(null)}>
                   {id.host.cancel}
                 </HostButton>
                 <HostButton danger aria-disabled={busy !== null} onClick={() => decide(revoking, 'revoke')}>

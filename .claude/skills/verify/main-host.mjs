@@ -40,7 +40,8 @@ async function open(email, options, path = '/host') {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   page.on('pageerror', (e) => problems.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && !/40[0139]/.test(m.text()) && problems.push(m.text())); // jawaban "tidak" dari server memang diuji
+  // Jawaban "tidak" dari server memang diuji, tetapi hanya untuk alamat permintaan dan halaman Admin.
+  page.on('console', (m) => m.type() === 'error' && !/\/api\/(host-request|admin\/hosts)/.test(m.location().url) && problems.push(`${m.text()} (${m.location().url})`));
   await page.goto(base + path);
   await button(page, 'Masuk dengan Google').click();
   return page;
@@ -53,7 +54,16 @@ const fits = async (p, m) => {
   const size = p.viewportSize();
   for (const width of size.width < 500 ? [320, size.width] : [size.width]) {
     await p.setViewportSize({ ...size, width });
-    const wide = await p.evaluate(() => document.documentElement.scrollWidth);
+    // Juga dengan Inter, yang dipakai perangkat selain Apple dan lebih lebar.
+    const wide = await p.evaluate(async () => {
+      const root = document.documentElement, before = root.scrollWidth, style = document.head.appendChild(document.createElement('style'));
+      style.textContent = '* { font-family: "Inter Variable" !important }';
+      root.getBoundingClientRect();
+      await document.fonts.ready;
+      const inter = root.scrollWidth;
+      style.remove();
+      return Math.max(before, inter);
+    });
     ok(wide <= width, `${m} fits ${width} px (${wide})`);
   }
 };
@@ -122,6 +132,18 @@ await shot(long, 'laptop-ditolak-gelap');
 await long.goto(`${base}/admin`);
 ok(await seen(title(long, 'Permintaanmu belum disetujui')), 'the Admin page is not for others');
 
+// Permintaan ditutup selagi orang ketiga mengisi formulirnya.
+const late = await open('player-telat@example.com', phone);
+await late.getByLabel('Nama lengkap').fill('Telat');
+await late.getByLabel('Sekolah, kampus, atau instansi').fill('SMP Contoh');
+await accept.click();
+await seen(admin.getByText('Permintaan baru tidak diterima lagi.'));
+await button(late, 'Ajukan jadi host').click();
+ok(await seen(late.getByText('sedang tidak menerima permintaan')) && await seen(title(late, 'Akun ini belum bisa membuka kuis')), 'closing it while somebody fills in the form tells them so');
+await late.context().close();
+await accept.click();
+await seen(admin.getByText('Permintaan jadi host sekarang diterima.'));
+
 await button(teacher, 'Periksa lagi').click();
 ok(await seen(title(teacher, 'Kuis saya')) && !(await teacher.getByRole('link', { name: 'Admin' }).count()), 'the new host has "Kuis saya", without a link to the Admin page');
 await teacher.goto(`${base}/admin`);
@@ -130,12 +152,26 @@ await teacher.goto(`${base}/host?kuis=0`);
 await button(teacher, 'Buka ruang tunggu').click();
 await button(teacher, 'Tutup ruang').waitFor();
 
+const listed = await teacher.context().newPage(); // "Kuis saya" di jendela lain, terbuka selama aksesnya dicabut
+await listed.goto(`${base}/host?daftar`);
+await seen(title(listed, 'Kuis saya'));
+
+const box = admin.getByRole('alertdialog'), revoke = box.getByRole('button', { name: 'Cabut akses' });
 await button(admin, 'Cabut akses Rina Hartati').click();
-await seen(admin.getByRole('alertdialog'));
+await admin.route('**/api/admin/hosts/*', (route) => route.abort());
+await revoke.click();
+ok(await seen(box.getByRole('alert')), 'without a connection, the window says that it failed');
+await admin.unroute('**/api/admin/hosts/*');
+await box.getByRole('button', { name: 'Batal' }).click();
+await button(admin, 'Cabut akses Rina Hartati').click();
+ok(await seen(revoke) && (await box.getByRole('alert').count()) === 0, 'and opens again without the old error');
 await shot(admin, 'laptop-admin-cabut');
-await admin.getByRole('alertdialog').getByRole('button', { name: 'Cabut akses' }).click();
-ok(await seen(part(admin, 'Ditolak atau dicabut').getByText('Rina Hartati')) && (await admin.getByRole('alertdialog').count()) === 0, 'taking access away asks first');
+await revoke.click();
+ok(await seen(part(admin, 'Ditolak atau dicabut').getByText('Rina Hartati')) && (await box.count()) === 0, 'taking access away asks first');
 await shot(admin, 'laptop-admin-akhir');
+await teacher.evaluate(() => localStorage.setItem('kuis:login', '"baru"')); // seperti sesudah masuk lagi di jendela lain
+ok(await seen(title(listed, 'Akun ini tidak bisa membuka kuis lagi')), '"Kuis saya" that was still open in another window makes way');
+await listed.close();
 await teacher.goto(`${base}/host`);
 ok(await seen(title(teacher, 'Akun ini tidak bisa membuka kuis lagi')), 'the account cannot host any more');
 const back = teacher.getByRole('link', { name: 'Lanjutkan kuis yang berjalan' });

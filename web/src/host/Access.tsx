@@ -14,12 +14,28 @@ const field = 'mt-2 min-h-12 w-full rounded-xl border-2 border-mute/70 bg-surfac
 export function Access({ email, page, children }: { email: string; page: (title: string, body: ReactNode) => ReactNode; children: ReactNode }) {
   const [now, setNow] = useState<HostRequest | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const load = useCallback(() => {
+  /** Only the last answer counts, also when it is the answer to a request that was sent. */
+  const turn = useRef(0);
+  const show = useCallback((next: HostRequest) => {
+    turn.current++;
+    setNow(next);
     setProblem(null);
-    return call<HostRequest>('/api/host-request').then(setNow, setProblem);
   }, []);
-  useEffect(() => void load(), [load]);
-  useShownAgain(load);
+  /** why: a request was just refused, which may put another text in the place of the form. */
+  const load = useCallback(async (why?: Problem) => {
+    const mine = ++turn.current;
+    try {
+      const next = await call<HostRequest>('/api/host-request');
+      if (mine !== turn.current) return;
+      show(next);
+      setProblem(why ?? null);
+    } catch (p) {
+      if (mine === turn.current) setProblem(p as Problem);
+    }
+  }, [show]);
+  const again = useCallback(() => void load(), [load]);
+  useEffect(again, [again]);
+  useShownAgain(again);
 
   if (!now) {
     if (!problem) return null;
@@ -29,7 +45,7 @@ export function Access({ email, page, children }: { email: string; page: (title:
         <p role="alert" className="mt-4 max-w-[45ch] text-xl font-semibold text-pretty text-bad">
           {t.problems[problem.kind] ?? offlineText}
         </p>
-        <HostButton primary onClick={() => (problem.kind === 'login_required' ? location.reload() : void load())} className="mt-8 min-h-14 px-8 text-xl">
+        <HostButton primary onClick={() => (problem.kind === 'login_required' ? location.reload() : again())} className="mt-8 min-h-14 px-8 text-xl">
           {id.host.retry}
         </HostButton>
         {children}
@@ -39,11 +55,17 @@ export function Access({ email, page, children }: { email: string; page: (title:
 
   const { open, request, again_at } = now;
   const said = (text: string) => <p className="mt-4 max-w-[45ch] text-2xl text-pretty wrap-anywhere">{text}</p>;
+  const alert = problem && (
+    <p role="alert" className="mt-4 max-w-[45ch] text-xl font-semibold text-pretty text-bad">
+      {t.problems[problem.kind] ?? offlineText}
+    </p>
+  );
   if (request.status === 'waiting') {
     return page(
       t.waiting,
       <>
-        {said(t.waitingBody(request, email))}
+        {said(t.waitingBody(request, email, now.mail))}
+        {alert}
         <HostButton primary onClick={() => location.reload()} className="mt-8 min-h-14 px-8 text-xl">
           {t.checkAgain}
         </HostButton>
@@ -52,12 +74,12 @@ export function Access({ email, page, children }: { email: string; page: (title:
     );
   }
   const ended = request.status === 'refused' ? t.refused : request.status === 'revoked' ? t.revoked : null;
-  const wait = again_at !== null && new Date(again_at) > new Date();
-  if (!open || wait) {
+  if (!open || again_at !== null) {
     return page(
       ended?.title ?? id.login.notHost,
       <>
         {said(ended ? [ended.body, open && again_at && t.askAgainFrom(again_at)].filter(Boolean).join(' ') : id.login.notHostBody(email))}
+        {alert}
         {children}
       </>,
     );
@@ -66,13 +88,13 @@ export function Access({ email, page, children }: { email: string; page: (title:
     t.title,
     <>
       {said(ended ? `${ended.body} ${t.askAgainNow}` : t.intro(email))}
-      <Form max={now.answer_max} mail={now.mail} onAsked={setNow} onChanged={load} />
+      <Form max={now.answer_max} mail={now.mail} onAsked={show} onChanged={load} />
       {children}
     </>,
   );
 }
 
-function Form({ max, mail, onAsked, onChanged }: { max: number; mail: boolean; onAsked: (now: HostRequest) => void; onChanged: () => Promise<void> }) {
+function Form({ max, mail, onAsked, onChanged }: { max: number; mail: boolean; onAsked: (now: HostRequest) => void; onChanged: (why?: Problem) => Promise<void> }) {
   const [name, setName] = useState('');
   const [institution, setInstitution] = useState('');
   const [busy, setBusy] = useState(false);
@@ -97,7 +119,8 @@ function Form({ max, mail, onAsked, onChanged }: { max: number; mail: boolean; o
     } catch (p) {
       const { kind } = p as Problem;
       if (kind === 'already_host' || kind === 'login_required') return location.reload(); // approved, or logged out, in the meantime
-      if (kind === 'request_waiting' || kind === 'request_too_soon' || kind === 'requests_closed') await onChanged();
+      if (kind === 'requests_closed') await onChanged(p as Problem);
+      if (kind === 'request_waiting' || kind === 'request_too_soon') await onChanged(); // the page then says it
       setBusy(false);
       refuse(p as Problem);
     }

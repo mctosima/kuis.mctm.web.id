@@ -225,8 +225,8 @@ export const id = {
     ask: 'Ajukan jadi host',
     asking: 'Mengirim…',
     waiting: 'Permintaanmu sedang diperiksa',
-    waitingBody: ({ name, institution, asked_at }: AskedToHost, email: string) =>
-      `Dikirim ${asked_at ? day(asked_at) : ''} atas nama ${name}, ${institution}. Setelah disetujui, masuk lagi dengan ${email} untuk membuat kuis.`,
+    waitingBody: ({ name, institution, asked_at }: AskedToHost, email: string, mail: boolean) =>
+      `Dikirim ${day(asked_at!)} atas nama ${name}, ${institution}. ${mail ? 'Kalau disetujui, kamu mendapat email di' : 'Kalau disetujui, kamu bisa langsung membuat kuis dengan'} ${email}.`,
     checkAgain: 'Periksa lagi',
     refused: { title: 'Permintaanmu belum disetujui', body: 'Pengelola Khuizzz belum menyetujui permintaanmu sebelumnya.' },
     revoked: { title: 'Akun ini tidak bisa membuka kuis lagi', body: 'Pengelola Khuizzz mencabut akses akun ini. Kuis dan laporanmu tetap tersimpan.' },

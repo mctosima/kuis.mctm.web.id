@@ -85,7 +85,9 @@ export function Login({ plain, guest, children }: { plain?: boolean; guest?: Rea
         const left = leaving.current;
         leaving.current = false;
         if (open && !same && now.login && !now.user) return left ? location.replace(listAddress) : setAway('logged_out');
-        if (!open || !same) {
+        // Access was taken away. The editor and the settings stay, because they may hold unsaved text, and say it themselves.
+        const lost = open && !plain && now.may_host !== account?.may_host;
+        if (!open || !same || lost) {
           setAccount(now);
           // Not on the first load, where it may be why the login failed, nor when it says that "Keluar" did not work.
           if (signal && !(left && same)) setProblem(null);
@@ -264,7 +266,7 @@ function AwayScreen({ away, onCheck }: { away: NonNullable<Away>; onCheck: () =>
   return (
     <Modal full label={out ? t.awayTitle : id.appName} onClose={() => {}}>
       <main className="mx-auto flex min-h-dvh max-w-5xl flex-col items-start justify-center px-8 py-12">
-        <Logo className="w-72 text-xl" />
+        <Logo className="w-72 max-w-full text-lg sm:text-xl" />
         <div ref={box} tabIndex={-1} className="mt-10 outline-none!">
           {away === 'checking' ? (
             <p role="status" className="text-xl">
@@ -297,7 +299,7 @@ function AwayScreen({ away, onCheck }: { away: NonNullable<Away>; onCheck: () =>
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col items-start justify-center px-8 py-12">
-      <Logo className="w-72 text-xl" />
+      <Logo className="w-72 max-w-full text-lg sm:text-xl" />
       <h1 className="mt-10 text-4xl font-bold text-balance sm:text-5xl">{title}</h1>
       {children}
     </main>
