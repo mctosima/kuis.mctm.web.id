@@ -282,7 +282,7 @@ func TestDecidingWithoutAnAnswer(t *testing.T) {
 		done()
 	}()
 	waitsForLock(t, db)
-	if _, err := db.Exec(ctx, `select pg_cancel_backend(pid) from pg_locks where locktype = 'advisory' and not granted`); err != nil {
+	if _, err := db.Exec(ctx, `select pg_cancel_backend(pid) `+waiting); err != nil {
 		t.Fatal(err)
 	}
 	arrives(t, decided, "the decision")
@@ -298,10 +298,13 @@ func TestDecidingWithoutAnAnswer(t *testing.T) {
 	role(login.Player)
 }
 
+// waiting finds what waits for a lock of this kind in the database of the tests, and not in another one on the same server.
+const waiting = `from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())`
+
 // waitsForLock returns once something waits for the lock that the test holds.
 func waitsForLock(t *testing.T, db *pgxpool.Pool) {
 	t.Helper()
-	for end := time.Now().Add(10 * time.Second); !one[bool](t, db, `select exists (select from pg_locks where locktype = 'advisory' and not granted)`); time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(10 * time.Second); !one[bool](t, db, `select exists (select `+waiting+`)`); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("nothing waits for the lock")
 		}
