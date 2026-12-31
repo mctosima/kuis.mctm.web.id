@@ -47,11 +47,18 @@ Martin's rules since 2026-12-27. All tests before a merge, his approval before a
 | `/ship` | Claude Code's own skill: push, open the PR, review, fix, watch the checks. It never merges |
 | "PR" | The same result through `/kirim` |
 | "merge" | Merges the PR being discussed. Players see no change yet |
-| "tayangkan" | Merges it, waits for **Release**, says what else is in that release, and gives Martin the link to approve |
-| "deploy" | Gives Martin the link of the waiting release of `main`. Open PRs are not part of it |
+| "tayangkan" | Merges it, waits for **Release**, says what else is in that release, and asks Martin in the chat to approve it: [approving a release](#approving-a-release) |
+| "deploy", "rilis" | Asks the same for the waiting release of `main`. Open PRs are not part of it |
 
 "Oke", "bagus", "lanjut", green checks, or a review without findings are not an order to merge or release. When several PRs are open and it is
 unclear which one he means, ask. Only Martin approves a release.
+
+### Approving a release
+
+Martin's rule since 2026-12-31: he decides in the chat, and the agent presses the button. For each release, the agent asks with a multiple-choice question that names
+what is in it and says that the server restarts, so no quiz should be running. Only after a clear yes to that question does it approve the `production`
+deployment of exactly that run on GitHub, watch it, and check both live addresses. One yes counts for one release. Where the agent cannot
+approve, for example in the cloud, it gives Martin the link.
 
 ## Worktrees
 

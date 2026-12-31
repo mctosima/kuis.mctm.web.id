@@ -31,7 +31,7 @@ merge PRs --> CI --> Release: build once --> Martin presses Approve --> new migr
 ```
 
 - `.github/workflows/release.yml` starts after CI passes on `main`. One release contains every PR merged since the last one. A newer build
-  cancels older ones that still wait. Approval works from a phone or tablet through the protected GitHub environment `production`.
+  cancels older ones that still wait. Martin approves [in the chat](10-development.md#approving-a-release), or himself on GitHub, through the protected environment `production`.
 - **The VM fetches releases; GitHub never logs in to the VM.** The VM is on a private network, and its password must not leave Martin's devices.
   `deploy/kuis-update` looks every minute for the release file, which is attached to the GitHub release named `production`.
 - **The VM runs only the exact image that was approved.** The file names the image by its digest and is signed with a key that only the approved

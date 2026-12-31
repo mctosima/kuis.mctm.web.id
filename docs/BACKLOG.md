@@ -82,7 +82,8 @@ Not planned until Martin approves them.
 | K-100 | Motion in a few places that adds competitive tension, such as the last seconds of the clock, the reveal, and places changing on the leaderboard | A more exciting game. It never delays answering, can be turned off, and respects reduced motion |
 | K-063 | Extra time for chosen players | Accessibility |
 | K-064 | Polls and questions with several correct answers | Both exist in Kahoot and Wayground |
-| K-065 | Homework with a deadline | The largest gap compared with Kahoot and Wayground |
+| K-065 | Self-run mode, without a teacher: players open the quiz by link or code and answer at their own pace, and their scores are saved in the [report](04-reports.md). It can be used as homework with a deadline | Asked for by Martin (2026-12-31), and the largest gap compared with Kahoot and Wayground. A discussion needs a class, so it does not apply here. To decide first: how a player is recognized (name, ID number, or login), how many attempts count, the time limit, and when the answers are shown |
+| K-101 | Random questions: each player gets a number of questions drawn from a larger set, in their own order | Asked for by Martin (2026-12-31). Makes copying harder, mostly in the self-run mode (K-065), because a live game shows everyone the same question. The order of the questions and the options can already be shuffled: [`shuffle_questions` and `shuffle_options`](09-configuration.md); the self-run mode should use them too. To decide first: how scores stay fair when questions differ in difficulty |
 | K-066 | Team mode | Large classes and training |
 | K-067 | Import questions from a spreadsheet | Existing question banks |
 | K-095 | A description of the image, written by the teacher | Players who cannot see the image hear only "Gambar soal" from their screen reader |
