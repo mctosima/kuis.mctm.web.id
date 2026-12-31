@@ -33,7 +33,7 @@ User-visible changes, newest first. The format follows [Keep a Changelog](https:
 - Math and code in questions, options, and explanations (K-020): `$x^2$`, `$$…$$`, and Markdown backticks with colors for 21 programming languages. They show on phones,
   the projector, and in the editor's preview, and prices such as $5 stay text. The editor explains how to write them and says when a formula cannot be shown.
 - A question can have one image, in the question editor (K-019b): choose a photo or drawing, or paste or drop it. The browser makes it small and removes hidden data, such as where a photo was taken.
-  It can be replaced and removed, and the phone preview shows it. Images are still turned off on the real site.
+  It can be replaced and removed, and the phone preview shows it. Images are on at the real site since 2026-12-31.
 - Images show in the game (K-019c): on phones, on the projector, during the discussion, in the recap and the answer key, and in the report. On a phone, a tap opens the image as large as the screen, and
   two fingers enlarge it. An image that does not load is tried again and never blocks answering. Phones get an image only when its question opens, so nobody can look ahead.
 - An image that no quiz and no game uses anymore is deleted after about a week (K-019d), and then no longer counts toward the limits. Images of games that were played stay, for their reports.

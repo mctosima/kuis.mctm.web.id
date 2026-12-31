@@ -366,11 +366,11 @@ Ten minutes after its start and then once a day, the server deletes what nobody 
 
 ### Turning images on
 
-**Do this only after the release with K-019c,** because before it players do not see the images that teachers add. Needed once, by Martin on the laptop. Until then images are off, the
-editor shows nothing of them, and everything else works.
+**Done on 2026-12-31.** The steps are for a new VM or a new key. Without them images are off, the editor shows nothing of them, and everything else works.
 
 1. **Public address:** in Cloudflare, R2 > `kuis-media` > Settings > Custom Domains, add `kuis-media.mctm.web.id`. Leave the `r2.dev` address off.
 2. **Key:** R2 > Manage API tokens > create a token with **Object Read & Write**, only for the bucket `kuis-media`. Cloudflare shows the Access Key ID and the Secret Access Key once.
+   The token value alone is enough too: the Access Key ID is the ID of the token, and the Secret Access Key is the SHA-256 of its value.
 3. **VM:** add three lines to `/etc/kuis/server.env`, without quotes: `R2_ACCOUNT_ID` (on the R2 overview page), `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY`. `R2_PUBLIC_URL` is only
    needed for another address than `https://kuis-media.mctm.web.id`. `kuis-update` passes the whole file to the server, so the script does not change.
 4. Run `kuis-update --now` while no game is running. `docker logs kuis` then says "images are stored in R2".
@@ -556,8 +556,8 @@ Without the flag, the address of the connection itself counts, and this computer
 The R2 limits are shared with Martin's other projects, so check account usage before release. Images are shrunk in
 the browser and uploaded through the Go API, which enforces the 2 GB cap and rejects uploads with a clear message.
 
-**Buckets:** `kuis-media` (question images) and `kuis-backup` (database backups) were created on 2026-12-24. Both are empty and private.
-`kuis-media` gets its public address when [images are turned on](#turning-images-on); `kuis-backup` always stays private. On that day all projects together used about
+**Buckets:** `kuis-media` (question images) and `kuis-backup` (database backups) were created on 2026-12-24.
+`kuis-media` has its public address since [images were turned on](#turning-images-on) on 2026-12-31; `kuis-backup` is still empty and always stays private. On 2026-12-24 all projects together used about
 4 GB of the free 10 GB.
 
 ## Backups

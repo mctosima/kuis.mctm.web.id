@@ -41,6 +41,7 @@ that you know it?*
   and never overwrites what was changed in another window. A phone preview shows each question as players will see it, while you type.
 - **A report after every game.** See how the class answered each question, before and after the discussion, and download each player's results as a CSV file. The number correct stays separate from the game points, so betting never affects a grade.
 - **Math and code.** Write LaTeX between dollar signs and code between backticks, in questions, answers, and explanations. Broken LaTeX never breaks a question.
+- **Images.** Add a photo or drawing to a question. Players see it only when the question opens, and can tap it to enlarge.
 - **Let an AI write the first version.** Copy the prompt into any AI, paste its answer, and check each question before it joins the quiz. No API key or cost.
 - **Speed earns nothing by default.** Time only breaks ties, unless the quiz turns on a speed bonus.
 
@@ -120,7 +121,7 @@ Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.j
 
 - [x] **Prototype:** join, answer, bet, discuss, revote, results
 - [x] **First private release:** database, Google login for hosts, and a site for the first tests
-- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen with presets, math and code, pasting questions from AI, and ID numbers when joining (done), images (built, not yet turned on), betting with a balance
+- [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen with presets, math and code, pasting questions from AI, images, and ID numbers when joining (done), betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** results per question and per player with a CSV file (done), misconception map, follow-up quizzes
 - [ ] **Open to everyone:** other hosts can ask for access
