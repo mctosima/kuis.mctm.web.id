@@ -10,9 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -34,6 +36,9 @@ type Index interface {
 	ImageStored(ctx context.Context, key string) error
 	// ForgetImage is for an image that is certainly not in the bucket.
 	ForgetImage(ctx context.Context, key string) error
+	// UnusedImages takes the images that may be deleted out of use, so that no question can start to use one, and
+	// returns them. It returns each again until it is forgotten.
+	UnusedImages(ctx context.Context) ([]string, error)
 }
 
 // Config is how to reach Cloudflare R2.
@@ -68,7 +73,7 @@ func (s *R2) URL(key string) string { return s.PublicURL + "/" + key }
 
 // Add writes the row first, so nothing in the bucket is ever unknown, and marks it as stored last, so an image without
 // that mark may be missing. When it is not certain whether the bucket has the image, for example because the
-// answer got lost, the row stays without the mark and keeps counting toward the limits until it is cleaned up (K-019d).
+// answer got lost, the row stays without the mark and keeps counting toward the limits until CleanUp.
 func (s *R2) Add(ctx context.Context, host int64, img Image, raw []byte) error {
 	if err := s.index.ReserveImage(ctx, host, img); err != nil {
 		return err
@@ -86,20 +91,43 @@ func (s *R2) Add(ctx context.Context, host int64, img Image, raw []byte) error {
 	return s.index.ImageStored(ctx, img.Key)
 }
 
-// refused means that the image is certainly not in the bucket: R2 said so, or could not be reached at all.
+// CleanUp deletes the images that nothing has used for a while, and those that stopped halfway, and returns how many. The row
+// goes last, so nothing in the bucket is ever unknown. After an error the rest waits for the next time.
+func (s *R2) CleanUp(ctx context.Context) (deleted int, err error) {
+	keys, err := s.index.UnusedImages(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for _, key := range keys {
+		// R2 also says yes when it has no such file, so repeating this is safe.
+		if err := s.send(ctx, http.MethodDelete, key, nil, nil); err != nil {
+			return deleted, err
+		}
+		if err := s.index.ForgetImage(ctx, key); err != nil {
+			return deleted, err
+		}
+		deleted++
+	}
+	return deleted, nil
+}
+
+// refused means that the image is certainly not in the bucket, or still there when it was to be deleted: R2 said so, or could not be reached at all.
 type refused struct{ error }
 
 func (s *R2) put(ctx context.Context, img Image, raw []byte) error {
+	return s.send(ctx, http.MethodPut, img.Key, http.Header{"Content-Type": {img.Type}, "Cache-Control": {cacheControl}}, raw)
+}
+
+func (s *R2) send(ctx context.Context, method, key string, header http.Header, body []byte) error {
 	// Atomic, because the hook may run in another goroutine.
 	var connected atomic.Bool
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected.Store(true) }})
-	r, err := http.NewRequestWithContext(ctx, http.MethodPut, s.endpoint+"/"+bucket+"/"+img.Key, bytes.NewReader(raw))
+	r, err := http.NewRequestWithContext(ctx, method, s.endpoint+"/"+bucket+"/"+key, bytes.NewReader(body))
 	if err != nil {
 		return refused{errors.New("R2_ACCOUNT_ID does not make a valid address")}
 	}
-	r.Header.Set("Content-Type", img.Type)
-	r.Header.Set("Cache-Control", cacheControl)
-	s.sign(r, raw, time.Now())
+	maps.Copy(r.Header, header)
+	s.sign(r, body, time.Now())
 	res, err := s.client.Do(r)
 	if err != nil {
 		var full *url.Error
@@ -107,20 +135,20 @@ func (s *R2) put(ctx context.Context, img Image, raw []byte) error {
 			err = full.Err // the address says nothing about what went wrong
 		}
 		// Errors about DNS and certificates name the host, which contains the account id.
-		err = errors.New("send an image to R2: " + strings.ReplaceAll(err.Error(), s.AccountID, "<account>"))
+		err = errors.New("reach R2: " + strings.ReplaceAll(err.Error(), s.AccountID, "<account>"))
 		if !connected.Load() {
 			return refused{err}
 		}
 		return err
 	}
 	defer res.Body.Close()
-	if res.StatusCode == http.StatusOK {
+	if res.StatusCode == http.StatusOK || res.StatusCode == http.StatusNoContent {
 		return nil
 	}
 	// Only the code: the rest of the answer can repeat the access key.
 	var answer struct{ Code string }
 	_ = xml.NewDecoder(io.LimitReader(res.Body, 4<<10)).Decode(&answer)
-	err = fmt.Errorf("R2 did not store an image: %d %.50q", res.StatusCode, answer.Code)
+	err = fmt.Errorf("R2 refused to %s an image: %d %.50q", method, res.StatusCode, answer.Code)
 	if res.StatusCode >= 400 && res.StatusCode < 500 {
 		return refused{err}
 	}
@@ -136,16 +164,17 @@ func (s *R2) sign(r *http.Request, body []byte, now time.Time) {
 	r.Header.Set("X-Amz-Date", at)
 	r.Header.Set("X-Amz-Content-Sha256", hash)
 
-	const names = "cache-control;content-type;host;x-amz-content-sha256;x-amz-date"
-	request := sha256.Sum256([]byte(strings.Join([]string{
-		r.Method, r.URL.Path, "",
-		"cache-control:" + r.Header.Get("Cache-Control"),
-		"content-type:" + r.Header.Get("Content-Type"),
-		"host:" + r.URL.Host,
-		"x-amz-content-sha256:" + hash,
-		"x-amz-date:" + at, "",
-		names, hash,
-	}, "\n")))
+	headers := map[string]string{"host": r.URL.Host}
+	for name := range r.Header {
+		headers[strings.ToLower(name)] = r.Header.Get(name)
+	}
+	sorted := slices.Sorted(maps.Keys(headers))
+	names := strings.Join(sorted, ";")
+	lines := []string{r.Method, r.URL.Path, ""}
+	for _, name := range sorted {
+		lines = append(lines, name+":"+headers[name])
+	}
+	request := sha256.Sum256([]byte(strings.Join(append(lines, "", names, hash), "\n")))
 	day := at[:8]
 	scope := day + "/auto/s3/aws4_request"
 	key := []byte("AWS4" + s.SecretAccessKey)

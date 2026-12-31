@@ -117,12 +117,21 @@ func TestSignature(t *testing.T) {
 	if got := r.Header.Get("Authorization"); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
+	r = httptest.NewRequest("DELETE", "https://account.r2.cloudflarestorage.com/kuis-media/abc123.png", nil)
+	s.sign(r, nil, time.Date(2026, 12, 27, 3, 4, 5, 0, time.UTC))
+	const wantDelete = "AWS4-HMAC-SHA256 Credential=test-key-id/20261227/auto/s3/aws4_request, " +
+		"SignedHeaders=host;x-amz-content-sha256;x-amz-date, " +
+		"Signature=6ec7f2900e6fc9d873ec5e574baf50e31fe86b505d3178e2144c032b15f8a35a"
+	if got := r.Header.Get("Authorization"); got != wantDelete {
+		t.Errorf("got  %s\nwant %s", got, wantDelete)
+	}
 }
 
 // diary writes down what happens to the rows.
 type diary struct {
 	steps         []string
 	full, unsaved error
+	unused        []string
 }
 
 func (d *diary) ReserveImage(context.Context, int64, Image) error {
@@ -136,6 +145,44 @@ func (d *diary) ImageStored(ctx context.Context, _ string) error {
 func (d *diary) ForgetImage(ctx context.Context, _ string) error {
 	d.steps = append(d.steps, "forget")
 	return ctx.Err()
+}
+func (d *diary) UnusedImages(context.Context) ([]string, error) { return d.unused, d.unsaved }
+
+// A row goes only after its file, so a file that is still in the bucket is never forgotten.
+func TestCleanUp(t *testing.T) {
+	for name, c := range map[string]struct {
+		unsaved error
+		steps   string
+		deleted int
+		says    string
+	}{
+		"both deleted": {nil, "a.png forget b.png forget", 2, ""},
+		"R2 fails":     {nil, "a.png forget b.png", 1, "503"},
+		"no database":  {errors.New("the database is gone"), "", 0, "the database is gone"},
+	} {
+		d := &diary{unused: []string{"a.png", "b.png"}, unsaved: c.unsaved}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			key := strings.TrimPrefix(r.URL.Path, "/kuis-media/")
+			d.steps = append(d.steps, key)
+			if r.Method != "DELETE" || r.ContentLength != 0 || r.Header.Get("Authorization") == "" {
+				t.Errorf("%s %s %v", r.Method, r.URL, r.Header)
+			}
+			if c.says != "" && key == "b.png" {
+				w.WriteHeader(503)
+				return
+			}
+			w.WriteHeader(204)
+		}))
+		s := &R2{Config{AccountID: "my-account"}, d, srv.URL, srv.Client()}
+		n, err := s.CleanUp(t.Context())
+		srv.Close()
+		if got := strings.Join(d.steps, " "); n != c.deleted || got != c.steps {
+			t.Errorf("%s: %d deleted, %s; want %d, %s", name, n, got, c.deleted, c.steps)
+		}
+		if (err != nil) != (c.says != "") || err != nil && !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: error %v, want %q", name, err, c.says)
+		}
+	}
 }
 
 func TestR2(t *testing.T) {
