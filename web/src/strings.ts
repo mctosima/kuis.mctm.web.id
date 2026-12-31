@@ -1,5 +1,5 @@
 // Every word the user sees. To add English, add a second object of this shape.
-import type { ChangedSetting, Level, RevoteScoring } from './types';
+import type { AskedToHost, ChangedSetting, Level, RevoteScoring } from './types';
 
 const number = new Intl.NumberFormat('id-ID');
 const minus = (text: string) => text.replace('-', '−');
@@ -11,6 +11,8 @@ export const numbered = (n: number) => `Soal ${n}`;
 export const spacedCode = (code: string) => `${code.slice(0, 3)}\u00a0${code.slice(3)}`;
 
 const dateAndTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+const dateOnly = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' });
+const day = (time: string) => dateOnly.format(new Date(time));
 const listing = new Intl.ListFormat('id-ID', { type: 'conjunction' });
 
 const revote: Record<RevoteScoring, string> = {
@@ -158,6 +160,7 @@ export const id = {
         points: [
           'Nama, alamat email, dan nomor akun Google-mu. Kata sandimu tidak pernah kami terima.',
           'Waktu pertama dan terakhir kamu masuk.',
+          'Kalau kamu mengajukan diri jadi host: nama dan instansi yang kamu isi, kapan kamu mengajukan, serta kapan dan bagaimana pengelola memutuskannya.',
           'Kuis yang kamu buat di "Kuis saya", beserta soalnya, sampai kamu menghapusnya.',
           'Gambar yang kamu tambahkan ke soal. Siapa pun yang punya alamat gambarnya bisa membukanya. Berkasnya terhapus sekitar seminggu setelah tidak dipakai lagi oleh kuis dan permainan mana pun, tetapi salinan sementara di Cloudflare atau browser bisa bertahan lebih lama. Gambar di permainan yang pernah dibuka tetap tersimpan untuk laporannya.',
           'Preset pengaturan yang kamu simpan, beserta tulisanmu di dalamnya, sampai kamu menghapusnya.',
@@ -178,7 +181,7 @@ export const id = {
           'Pengajar yang membuka kuisnya: laporan berisi nama panggilan, nomor ID, setiap jawabanmu benar atau salah, dan poinmu. Berkas laporan yang diunduh pengajar tersimpan di perangkatnya sendiri, di luar Khuizzz.',
           'Nomor ID tidak dikirim ke layar kelas selama kuis atau ke HP peserta lain.',
           'Pengelola Khuizzz: semua data di atas, untuk menjalankan dan memperbaiki aplikasi.',
-          'Layanan yang kami pakai: Google untuk masuk, Cloudflare untuk mengantar situs dan menyimpan gambar soal, dan Supabase untuk menyimpan data di Seoul, Korea Selatan. Seperti situs lain, layanan ini juga menerima alamat internet (IP) perangkatmu atau server kami.',
+          'Layanan yang kami pakai: Google untuk masuk, Cloudflare untuk mengantar situs dan menyimpan gambar soal, Supabase untuk menyimpan data di Seoul, Korea Selatan, dan Resend untuk mengirim email tentang permintaan jadi host. Email itu berisi nama, instansi, dan alamat email yang mengajukan. Seperti situs lain, layanan ini juga menerima alamat internet (IP) perangkatmu atau server kami.',
         ],
       },
     ],
@@ -210,6 +213,71 @@ export const id = {
       login_failed: 'Google belum bisa memastikan akunmu. Coba masuk lagi.',
       login_expired: 'Proses masuk terlalu lama atau dimulai di jendela lain. Coba masuk lagi.',
       email_unverified: 'Alamat email akun Google ini belum terverifikasi. Verifikasi dulu di Google, atau pakai akun lain.',
+    } as Record<string, string>,
+  },
+
+  access: {
+    title: 'Ajukan jadi host',
+    intro: (email: string) => `Kamu masuk sebagai ${email}. Host bisa membuat kuis dan membukanya untuk kelas. Pengelola Khuizzz memeriksa setiap permintaan.`,
+    name: 'Nama lengkap',
+    institution: 'Sekolah, kampus, atau instansi',
+    sent: (mail: boolean) => `Nama, instansi, dan emailmu dikirim ke pengelola Khuizzz.${mail ? ' Kalau disetujui, kamu mendapat email.' : ''}`,
+    ask: 'Ajukan jadi host',
+    asking: 'Mengirim…',
+    waiting: 'Permintaanmu sedang diperiksa',
+    waitingBody: ({ name, institution, asked_at }: AskedToHost, email: string) =>
+      `Dikirim ${asked_at ? day(asked_at) : ''} atas nama ${name}, ${institution}. Setelah disetujui, masuk lagi dengan ${email} untuk membuat kuis.`,
+    checkAgain: 'Periksa lagi',
+    refused: { title: 'Permintaanmu belum disetujui', body: 'Pengelola Khuizzz belum menyetujui permintaanmu sebelumnya.' },
+    revoked: { title: 'Akun ini tidak bisa membuka kuis lagi', body: 'Pengelola Khuizzz mencabut akses akun ini. Kuis dan laporanmu tetap tersimpan.' },
+    askAgainFrom: (time: string) => `Kamu bisa mengajukan lagi mulai ${dateAndTime.format(new Date(time))}.`,
+    askAgainNow: 'Kamu bisa mengajukan lagi sekarang.',
+    problems: {
+      name_invalid: 'Isi nama lengkapmu.',
+      institution_invalid: 'Isi nama sekolah, kampus, atau instansimu.',
+      requests_closed: 'Pengelola Khuizzz sedang tidak menerima permintaan.',
+      requests_full: 'Permintaan yang menunggu sedang terlalu banyak. Coba lagi besok.',
+      request_waiting: 'Permintaanmu sudah terkirim.',
+      request_too_soon: 'Kamu belum bisa mengajukan lagi.',
+      login_required: 'Sesi masukmu sudah berakhir.',
+      failed: 'Server sedang bermasalah. Coba lagi sebentar lagi.',
+    } as Record<string, string>,
+  },
+
+  admin: {
+    title: 'Admin',
+    waiting: 'Menunggu persetujuan',
+    noneWaiting: 'Tidak ada permintaan yang menunggu.',
+    noneWhileClosed: 'Tidak ada permintaan yang menunggu, dan permintaan baru belum diterima.',
+    accept: 'Terima permintaan jadi host',
+    acceptHelp: 'Kalau menyala, siapa pun yang masuk dengan Google bisa mengajukan diri. Hanya yang kamu setujui yang bisa membuat dan membuka kuis.',
+    noMail: 'Email belum diatur di server, jadi permintaan baru hanya terlihat di halaman ini.',
+    opened: 'Permintaan jadi host sekarang diterima.',
+    closed: 'Permintaan baru tidak diterima lagi. Yang sudah menunggu tetap ada.',
+    hosts: 'Host',
+    noHosts: 'Belum ada host selain kamu.',
+    others: 'Ditolak atau dicabut',
+    account: (name: string, email: string) => `${email} (${name})`,
+    when: ({ status, asked_at, decided_at }: AskedToHost) =>
+      status === 'waiting' ? `Diajukan ${day(asked_at!)}` : `${{ approved: 'Disetujui', refused: 'Ditolak', revoked: 'Dicabut' }[status!]} ${day(decided_at ?? asked_at!)}`,
+    approve: 'Setujui',
+    refuse: 'Tolak',
+    revoke: 'Cabut akses',
+    revoking: 'Mencabut…',
+    revokeTitle: (name: string) => `Cabut akses ${name}?`,
+    revokeBody: 'Akun ini tidak bisa lagi membuat atau membuka kuis. Kuis yang sedang berjalan masih bisa diselesaikan. Kuis dan laporannya tetap tersimpan, dan kembali kalau kamu menyetujuinya lagi.',
+    done: {
+      approve: (name: string, mail: boolean) => `${name} sekarang bisa membuka kuis.${mail ? ' Emailnya sedang dikirim.' : ' Kabari orangnya, karena email belum diatur di server.'}`,
+      refuse: (name: string) => `Permintaan ${name} ditolak.`,
+      revoke: (name: string) => `Akses ${name} sudah dicabut.`,
+    } as Record<'approve' | 'refuse' | 'revoke', (name: string, mail: boolean) => string>,
+    problems: {
+      not_admin: 'Halaman ini hanya untuk pengelola Khuizzz.',
+      not_host: 'Halaman ini hanya untuk pengelola Khuizzz.',
+      login_required: 'Sesi masukmu sudah berakhir.',
+      request_changed: 'Permintaan ini sudah berubah di jendela lain. Daftarnya sudah diperbarui, jadi periksa lagi.',
+      account_not_found: 'Akun ini sudah tidak ada. Daftarnya sudah diperbarui.',
+      failed: 'Server sedang bermasalah. Coba lagi sebentar lagi.',
     } as Record<string, string>,
   },
 

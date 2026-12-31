@@ -5,7 +5,7 @@ import { id } from '../strings';
 import { saved, savedHere, useGame } from '../useGame';
 import { ControlBar } from './ControlBar';
 import { Finish } from './Finish';
-import { HostButton, HostLink, listAddress, resumeAddress } from './HostButton';
+import { adminAddress, HostButton, HostLink, listAddress, resumeAddress } from './HostButton';
 import { Lobby } from './Lobby';
 import { backFromGoogle, Login, loginChange } from './Login';
 import { Paused } from './Paused';
@@ -17,6 +17,7 @@ import { useShownAgain } from './useShownAgain';
 
 const Editor = lazy(() => import('./editor/Editor'));
 const Settings = lazy(() => import('./settings/Settings'));
+const Admin = lazy(() => import('./Admin'));
 const Reports = lazy(() => import('./report/Reports'));
 
 const KEY = 'kuis:host';
@@ -113,6 +114,7 @@ if (location.pathname + location.search === resumeAddress) take(rooms()[0] ?? nu
 
 /** These come first, so opening them never takes over a game that is running in another window. */
 export default function HostApp() {
+  if (location.pathname === adminAddress) return <Login><Admin /></Login>;
   if (report !== null) return <Login>{report === '' ? <Reports /> : <Reports game={report} />}</Login>;
   if (edit === null && adjust === null) return <Host />;
   return (
@@ -210,7 +212,7 @@ function Host() {
   }
   if (!room || gone || refused) {
     return (
-      <Login>
+      <Login guest={<Resume />}>
         <Start onOpen={enter} onReturn={setRoom} />
       </Login>
     );
@@ -252,7 +254,23 @@ function Start({ onOpen, onReturn }: { onOpen: (room: Room) => void; onReturn: (
     if (refusedAfter !== undefined) location.reload();
     else onReturn(room);
   }, [onReturn]);
-  /** Whether this browser has a game that can go on; null until the server has answered. */
+  const running = useRunning();
+  return quiz === null ? <QuizList running={running === true} /> : <Setup quiz={quiz} running={running} onOpen={onOpen} />;
+}
+
+/** For a teacher who lost access: a game that is running can still be finished. */
+function Resume() {
+  return (
+    useRunning() && (
+      <HostLink primary href={resumeAddress} className="mt-8 min-h-14 px-8 text-xl">
+        {id.quizzes.running}
+      </HostLink>
+    )
+  );
+}
+
+/** Whether this browser has a game that can go on; null until the server has answered. */
+function useRunning() {
   const [running, setRunning] = useState<boolean | null>(null);
   const check = useCallback(async () => {
     const ask = async ({ code, token }: Room) => {
@@ -267,5 +285,5 @@ function Start({ onOpen, onReturn }: { onOpen: (room: Room) => void; onReturn: (
   }, []);
   useEffect(() => void check(), [check]);
   useShownAgain(check);
-  return quiz === null ? <QuizList running={running === true} /> : <Setup quiz={quiz} running={running} onOpen={onOpen} />;
+  return running;
 }

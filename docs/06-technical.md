@@ -201,7 +201,7 @@ An account that may not host can ask for it, and the admin decides (K-013). The 
 
 | Request | Who | Sends | Answer |
 |---|---|---|---|
-| `GET /api/host-request` | Everyone who is logged in | | `open`, the account's own `request` (`status`, `name`, `institution`, `asked_at`, `decided_at`, `version`; without `status` when it never asked), `again_at` when it has to wait, and `answer_max` |
+| `GET /api/host-request` | Everyone who is logged in | | `open`, the account's own `request` (`status`, `name`, `institution`, `asked_at`, `decided_at`, `version`; without `status` when it never asked), `again_at` when it has to wait, `answer_max`, and `mail` (whether an approval is mailed) |
 | `POST /api/host-request` | Same | `name` and `institution` | The same as above (201) |
 | `GET /api/admin/hosts` | Admin | | `open`, `mail` (whether mail is on), and `accounts`: those who wait, then the hosts, then the rest, the latest first, at most 500 |
 | `PATCH /api/admin/hosts` | Admin | `open` | `open`. It is off until the admin turns it on |

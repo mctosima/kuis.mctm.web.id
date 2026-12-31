@@ -9,6 +9,7 @@ import { later } from '../editor/parts';
 import { Area, Note, QuestionForm } from '../editor/QuestionForm';
 import { changeType, check, type Question, removeOption } from '../editor/questions.ts';
 import { HostButton } from '../HostButton';
+import { Switch } from '../Switch';
 import { asLevels, parseNumber, type TypedLevel } from './values.ts';
 
 const t = words.settings;
@@ -34,7 +35,7 @@ export interface ControlProps {
   onOpen: (open: boolean) => void;
 }
 
-const controls: Record<string, (props: ControlProps) => ReactNode> = { bool: Switch, int: Int, enum: Enum, text: Text, levels: Levels, question: Warmup };
+const controls: Record<string, (props: ControlProps) => ReactNode> = { bool: OnOff, int: Int, enum: Enum, text: Text, levels: Levels, question: Warmup };
 /** These need the whole width. */
 export const wide = ['text', 'levels', 'question'];
 
@@ -43,21 +44,13 @@ export function Control(props: ControlProps) {
   return One ? <One {...props} /> : <p className="text-mute">{t.unknownType}</p>;
 }
 
-function Switch({ value, id, describedBy, onChange }: ControlProps) {
+function OnOff({ value, id, describedBy, onChange }: ControlProps) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3">
       <span aria-hidden className="text-mute">
         {value ? t.on : t.off}
       </span>
-      <input
-        type="checkbox"
-        role="switch"
-        id={id}
-        checked={value === true}
-        aria-describedby={describedBy}
-        onChange={(e) => onChange(e.target.checked)}
-        className="relative h-8 w-14 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-mute bg-surface before:absolute before:top-1 before:left-1 before:size-5 before:rounded-full before:bg-mute checked:border-accent checked:bg-accent checked:before:left-7 checked:before:bg-on-accent"
-      />
+      <Switch id={id} checked={value === true} aria-describedby={describedBy} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
 }

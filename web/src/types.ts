@@ -323,3 +323,37 @@ export interface SettingsPage extends SettingsState, Pick<QuizContent, 'limits' 
   groups: { key: string; label: string }[];
   settings: Definition[];
 }
+
+/** A request to host, as the account itself sees it. */
+export interface HostRequest {
+  open: boolean;
+  request: AskedToHost;
+  /** When the account can ask again, or null when there is nothing to wait for. */
+  again_at: string | null;
+  answer_max: number;
+  mail: boolean;
+}
+
+export interface AskedToHost {
+  /** Missing when it never asked. */
+  status?: 'waiting' | 'approved' | 'refused' | 'revoked';
+  name: string;
+  institution: string;
+  asked_at?: string;
+  decided_at?: string;
+  version: number;
+}
+
+/** What only the admin sees. */
+export interface Applicants {
+  open: boolean;
+  mail: boolean;
+  accounts: Applicant[];
+}
+
+export interface Applicant extends AskedToHost {
+  id: number;
+  status: NonNullable<AskedToHost['status']>;
+  email: string;
+  google_name: string;
+}

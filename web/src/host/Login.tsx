@@ -5,8 +5,9 @@ import { Logo } from '../Logo';
 import { PrivacyLink } from '../PrivacyLink';
 import { cn } from '../shared';
 import { id } from '../strings';
-import { saved } from '../useGame';
-import { HostButton, HostLink, listAddress } from './HostButton';
+import { saved, savedHere } from '../useGame';
+import { Access } from './Access';
+import { adminAddress, HostButton, HostLink, listAddress } from './HostButton';
 import { Hidden } from './hidden.ts';
 import { Modal } from './Modal';
 
@@ -38,6 +39,9 @@ if (fromGoogle) history.replaceState(null, '', listAddress);
 /** Whether this page was opened by coming back from Google. */
 export const backFromGoogle = fromGoogle !== null;
 
+/** Google always comes back to /masuk. The mail about a request opens the Admin page, so that is where its login has to end. */
+const AFTER = 'kuis:after-login-page';
+
 /** One attempt per page load, also when React mounts twice. */
 let returned: Promise<unknown> | null = null;
 function finishLogin() {
@@ -45,14 +49,19 @@ function finishLogin() {
   const id_token = fromGoogle.get('id_token');
   if (!id_token && !fromGoogle.has('error')) return Promise.resolve(); // the address was opened by hand
   if (!id_token) return Promise.reject({ kind: 'login_failed' } satisfies Problem);
-  return change('/api/login', { id_token, state: fromGoogle.get('state') ?? '' });
+  return change('/api/login', { id_token, state: fromGoogle.get('state') ?? '' }).then(() => {
+    if (savedHere.get(AFTER) !== adminAddress) return;
+    savedHere.set(AFTER, null);
+    location.replace(adminAddress);
+    return new Promise(() => {}); // until this page is gone
+  });
 }
 
 /** Why the page is hidden, or null when it is not: after the browser's back button, and after a login or logout in another window. */
 type Away = 'checking' | 'logged_out' | Problem | null;
 
-/** Shows its children to a teacher who may host, and otherwise the way to log in. plain: without the account at the top. */
-export function Login({ plain, children }: { plain?: boolean; children: ReactNode }) {
+/** Shows its children to a teacher who may host, and otherwise the way to log in. plain: without the account at the top. guest: for an account that may not host. */
+export function Login({ plain, guest, children }: { plain?: boolean; guest?: ReactNode; children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -157,7 +166,11 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
       setProblem(p);
     });
   };
-  const start = () => !busy && run(call<{ url: string }>('/api/login/start', 'POST').then(({ url }) => location.assign(url)));
+  const start = () => {
+    if (busy) return;
+    savedHere.set(AFTER, location.pathname === adminAddress ? adminAddress : null);
+    run(call<{ url: string }>('/api/login/start', 'POST').then(({ url }) => location.assign(url)));
+  };
   /** Without an answer it may have worked, so this window hides like the others, which the browser tells about it. */
   const unsure = (p: Problem) => {
     if (p.kind === 'offline') {
@@ -202,14 +215,18 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
     }
     if (!account.may_host) {
       return (
-        <Page title={t.notHost}>
-          <p className="mt-4 max-w-[45ch] text-2xl text-pretty break-words">{t.notHostBody(account.user.email)}</p>
+        <Access key={account.user.email} email={account.user.email} page={(title, body) => <Page title={title}>{body}</Page>}>
+          {guest}
           {alert}
-          <HostButton primary aria-disabled={busy} onClick={leave} className="mt-8 min-h-14 px-8 text-xl">
-            {t.logout}
-          </HostButton>
-          <JoinLink />
-        </Page>
+          <div className="mt-6 -ml-5 flex flex-wrap items-center gap-x-2">
+            <HostButton aria-disabled={busy} onClick={leave} className="text-xl text-accent">
+              {t.logout}
+            </HostButton>
+            <HostLink href="/" className="text-xl text-accent">
+              {id.host.joinInstead}
+            </HostLink>
+          </div>
+        </Access>
       );
     }
     const own = <Fragment key={account.user.email}>{children}</Fragment>; // nothing stays for the next account
@@ -219,6 +236,7 @@ export function Login({ plain, children }: { plain?: boolean; children: ReactNod
         <header className="flex flex-wrap items-center justify-end gap-x-2 px-6 py-3 sm:absolute sm:inset-x-0 sm:top-0">
           {problem && <p role="alert" className="font-semibold text-bad">{describe(problem)}</p>}
           <p className="min-w-0 truncate text-mute">{account.user.name}</p>
+          {account.user.role === 'admin' && location.pathname !== adminAddress && <HostLink href={adminAddress}>{id.admin.title}</HostLink>}
           <HostButton aria-disabled={busy} onClick={leave}>
             {t.logout}
           </HostButton>

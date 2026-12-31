@@ -219,6 +219,7 @@ func (s *server) routes(web string) http.Handler {
 	mux.HandleFunc("GET /{$}", page)
 	mux.HandleFunc("GET /host", page)
 	mux.HandleFunc("GET /masuk", page) // Google sends the teacher back here
+	mux.HandleFunc("GET /admin", page)
 	mux.HandleFunc("GET /privasi", page)
 	mux.Handle("GET /", http.FileServer(http.Dir(web)))
 	policy := "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" + s.imageOrigin() + "; connect-src 'self' ws: wss:; frame-ancestors 'none'"
