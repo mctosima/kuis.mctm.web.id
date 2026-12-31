@@ -23,8 +23,8 @@ Di cloud (Claude project atau web): bila agen tidak bisa membuka PR, Martin mene
 
 Kata "lanjut", "oke", "bagus", atau CI yang hijau bukan perintah merge atau deploy. Ragu: tanya lewat AskUserQuestion.
 
-**Pengecualian:** PR yang hanya berisi dokumen di `docs/` (termasuk backlog) boleh di-merge tanpa perintah, hanya lewat `deploy/merge-docs.sh <nomor>`,
-lalu dilaporkan. Ditolak: tunggu "merge", lalu pakai cara di tabel. Bila Martin meminta "commit", "PR", atau `/ship`, berhenti di sana. Rilis tetap
+**Pengecualian:** PR yang hanya berisi catatan (`docs/BACKLOG.md`, `docs/CHANGELOG.md`) boleh di-merge tanpa perintah, hanya lewat `deploy/merge-docs.sh <nomor>`,
+lalu dilaporkan. CI masih berjalan: tunggu, lalu ulangi. Ditolak karena hal lain: tunggu "merge", lalu pakai cara di tabel. Bila Martin meminta "commit", "PR", atau `/ship`, berhenti di sana. Rilis tetap
 menunggu persetujuan Martin.
 
 ## 2. Sebelum commit
