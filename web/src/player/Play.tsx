@@ -3,9 +3,10 @@ import { type ReactNode, useState } from 'react';
 import { Campfire, Desert } from '../Desert';
 import { justMoved } from '../rich/load.ts';
 import { RichText } from '../rich/RichText';
-import { cn, Letter } from '../shared';
+import { Clock, cn, Letter } from '../shared';
 import { gain, id, score, spacedCode } from '../strings';
 import type { GameState } from '../types';
+import { justTakenAway, ZoomImage } from './Picture';
 import { page, QuestionBody, QuestionHeader } from './Question';
 
 interface Props {
@@ -26,10 +27,10 @@ export function Play({ state, deadline, send }: Props) {
         {tag}
         {state.phase === 'revote' && <>, {id.revoteTag.toLowerCase()}</>}
       </QuestionHeader>
-      {(state.phase === 'question' || state.phase === 'revote') && <Answer state={state} send={send} />}
+      {(state.phase === 'question' || state.phase === 'revote') && <Answer state={state} deadline={deadline} send={send} />}
       {state.phase === 'paused' && <Paused />}
       {state.phase === 'closed' && <Closed state={state} />}
-      {state.phase === 'discussion' && <Discussion state={state} />}
+      {state.phase === 'discussion' && <Discussion state={state} deadline={deadline} />}
       {state.phase === 'result' && <Result state={state} />}
     </main>
   );
@@ -56,23 +57,27 @@ function Lobby({ state }: { state: GameState }) {
   );
 }
 
-function Answer({ state, send }: Omit<Props, 'deadline'>) {
+function Answer({ state, deadline, send }: Props) {
   const { question, levels, me } = state;
   const [pick, setPick] = useState(me!.answer?.option ?? null);
   if (!question) return null;
   if (me!.answer?.locked) return <Locked state={state} />;
 
   const shown = [question.text, ...question.options];
+  /** The buttons have only just come under the finger. */
+  const tooSoon = () => justMoved(shown) || justTakenAway();
   if (pick === null || !levels) {
     return (
       <QuestionBody
         text={<RichText text={question.text} />}
+        image={question.image}
+        clock={<Clock deadline={deadline} />}
         options={question.options.map((option) => (
           <RichText text={option} />
         ))}
         lettersOnly={question.text === ''}
         onPick={(i) => {
-          if (justMoved(shown)) return;
+          if (tooSoon()) return;
           setPick(i);
           send({ type: 'answer', option: i });
         }}
@@ -95,7 +100,7 @@ function Answer({ state, send }: Omit<Props, 'deadline'>) {
           <li key={level.label}>
             <button
               type="button"
-              onClick={() => !justMoved(shown) && send({ type: 'answer', option: pick, level: i })}
+              onClick={() => !tooSoon() && send({ type: 'answer', option: pick, level: i })}
               className="w-full rounded-2xl bg-tile px-4 py-3.5 text-left shadow-sm hover:bg-tile/70 active:bg-line"
             >
               <span className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -180,7 +185,7 @@ function Paused() {
   );
 }
 
-function Discussion({ state }: { state: GameState }) {
+function Discussion({ state, deadline }: Omit<Props, 'send'>) {
   return (
     <Centered>
       <h1 role="status" className="text-3xl font-bold text-balance">
@@ -191,6 +196,7 @@ function Discussion({ state }: { state: GameState }) {
           <RichText text={state.question!.text} />
         </p>
       )}
+      {state.question!.image && <ZoomImage src={state.question!.image} className="h-40" clock={<Clock deadline={deadline} />} />}
       <OwnAnswer state={state} label={t.firstAnswer} />
       {state.revote_scoring && <p className="text-pretty text-mute">{id.revoteScoring[state.revote_scoring]}</p>}
     </Centered>

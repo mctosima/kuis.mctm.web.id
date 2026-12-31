@@ -36,6 +36,15 @@ Other phone screens: lobby, waiting for others, discussion, write a bluff, quest
 
 The question also appears on the phone, so students at the back can still read it.
 
+**The image of a question** stands below its text, in a space of fixed height, so nothing moves when it arrives. It also shows during the discussion and in the recap.
+
+- A tap opens it as large as the screen, still with the clock. Another tap or two fingers enlarge it further, and one finger moves it. "Tutup", Escape, or the back gesture of Android closes it,
+  and so does the end of the question. When the game closes it, taps on the answers do not count for a moment (0.6 seconds), so a tap meant for the image never answers.
+  A lost connection is announced there too. The magnifier stands beside the image, because it could cover what the question is about.
+- An image that does not load is tried three more times by itself, and then a button offers to try again. Answering never waits for it.
+- When a quiz shows its questions only on the class screen (`question_on_phone`), the phone gets the image only in the recap.
+- Images have a white background, also in dark mode, because drawings with transparent parts are often black.
+
 ## Laptop and projector
 
 ```
@@ -56,6 +65,10 @@ the main button is **Diskusikan**.
 
 On screens narrower than 768 px the control bar has several rows, with the main button in the last one. The clock and the warm-up guide move
 below the text beside them, because a page that is wider than the phone pushes the bar out of sight.
+
+An image stands to the left of the options. With the leaderboard, and in a discussion with more than four options, it goes next to the question instead, so the options keep the full width. Beside an
+image, many or long options are set smaller. On a small projector (1280 x 720), options of about 100 characters, or a very long question with long or many options, can still reach below the control bar, as they do
+without an image, and then the teacher scrolls. The final answer key shows the images too.
 
 The class sees everything on this screen. Never show the correct answer, the distribution, or a student ID here
 before it is meant to be public.

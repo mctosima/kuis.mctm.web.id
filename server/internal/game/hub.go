@@ -89,12 +89,17 @@ type Hub struct {
 	limits  Limits
 	rec     Recorder
 	now     func() time.Time
+	images  string // see ShowImages
 }
 
 // NewHub starts without games. A nil recorder keeps them in memory only.
 func NewHub(l Limits, rec Recorder) *Hub {
 	return &Hub{games: map[string]*Game{}, opening: map[string]bool{}, limits: l, rec: rec, now: time.Now}
 }
+
+// ShowImages gives the address of all images, which goes in front of the key of each. Without it, games show none.
+// Call it before Restore.
+func (h *Hub) ShowImages(base string) { h.images = base }
 
 // Session ties one connection to a game; player is nil for the teacher.
 type Session struct {
@@ -114,6 +119,7 @@ func (h *Hub) Create(ctx context.Context, q Quiz, host int64) (code, token strin
 	if err != nil {
 		return "", "", err
 	}
+	g.images = h.images
 	if h.rec != nil {
 		if g.id, err = h.rec.CreateGame(ctx, g.record(q)); err != nil {
 			return "", "", err

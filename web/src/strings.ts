@@ -81,6 +81,13 @@ export const id = {
   warmupNote: 'Pemanasan, tidak dinilai',
   questionOf: (n: number, total: number) => `Soal ${n} dari ${total}`,
   questionImage: 'Gambar soal',
+  image: {
+    enlarge: 'Perbesar gambar soal',
+    larger: 'Perbesar',
+    smaller: 'Perkecil',
+    close: 'Tutup',
+    failed: 'Gambar belum termuat. Coba lagi.',
+  },
   revoteTag: 'Jawab ulang',
   paused: 'Kuis dijeda',
   multiplier: (n: number) => (n === 0 ? 'Tidak dinilai' : `Poin ×${n}`),

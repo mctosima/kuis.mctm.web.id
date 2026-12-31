@@ -1,6 +1,7 @@
 import { ImagePlus, LoaderCircle, RefreshCw, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
-import { QuestionImage } from '../../player/Question';
+import { Picture } from '../../player/Picture';
+import { cn } from '../../shared';
 import { id } from '../../strings';
 import { HostButton, HostLink } from '../HostButton';
 import { Note } from './QuestionForm';
@@ -45,7 +46,11 @@ export function ImageField({ src, upload, unknown, address, onFile, onCancel, on
       />
       {(src || upload?.failed === null) && (
         <div className="relative w-fit max-w-full min-w-48">
-          {src ? <QuestionImage key={src} src={src} className={upload && 'opacity-40'} /> : <div className="h-52 w-72 max-w-full rounded-xl bg-tile" />}
+          {src ? (
+            <div className={cn('flex h-52 items-center', upload && 'opacity-40')}>
+              <Picture key={src} src={src} className="max-h-full max-w-full" />
+            </div>
+          ) : <div className="h-52 w-72 max-w-full rounded-xl bg-tile" />}
           {upload?.failed === null && (
             <div className="absolute inset-0 flex items-center justify-center">
               <span className="flex items-center gap-2 rounded-full bg-tile px-4 py-2 font-medium">

@@ -31,6 +31,7 @@ func (h *Hub) Restore(ctx context.Context) (int, error) {
 			log.Printf("game %d is not opened again: %v", s.ID, err)
 			continue
 		}
+		g.images = h.images
 		h.keepRecording(g)
 		// A finished game without scores stays so: the server stopped before everything was stored, and answers may
 		// be missing. New scores would hide that from its report.

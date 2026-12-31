@@ -29,7 +29,8 @@ type Report struct {
 type QuestionReport struct {
 	Number     int           `json:"number"` // as shown in the game
 	Text       string        `json:"text"`
-	Options    []string      `json:"options"` // in the order of the projector, like everything else here
+	Image      string        `json:"image,omitempty"` // its address
+	Options    []string      `json:"options"`         // in the order of the projector, like everything else here
 	Correct    int           `json:"correct"`
 	Multiplier int           `json:"multiplier"`
 	Rounds     []RoundReport `json:"rounds"` // two after a revote
@@ -54,8 +55,8 @@ type PlayerReport struct {
 }
 
 // NewReport counts a finished game. It rebuilds the game as after a restart, so the points and what counts as correct
-// come from the same code as while it was played.
-func NewReport(s SavedGame) (Report, error) {
+// come from the same code as while it was played. images is the start of the addresses of images, or empty when they are off.
+func NewReport(s SavedGame, images string) (Report, error) {
 	// Settings that a newer version stored must not make an old report unreadable.
 	s.Settings = settings.Known(s.Settings)
 	s.Items = slices.Clone(s.Items)
@@ -66,6 +67,7 @@ func NewReport(s SavedGame) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
+	g.images = images
 	r := Report{
 		ID: s.ID, Title: s.Title, OpenedAt: s.OpenedAt, Changed: settings.Changes(s.Settings), GradeRound: g.rules.GradeRound, Incomplete: s.Incomplete,
 		Letters: !g.optionsDiffer(), Questions: []QuestionReport{}, Players: make([]PlayerReport, len(g.players)),
@@ -93,7 +95,9 @@ func NewReport(s SavedGame) (Report, error) {
 		if !g.counts(it) {
 			continue
 		}
-		r.Questions = append(r.Questions, it.report(r.Total))
+		q := it.report(r.Total)
+		q.Image = g.imageOf(it)
+		r.Questions = append(r.Questions, q)
 		for _, p := range g.players {
 			row, marks := at[p], it.marks(p)
 			row.Marks = append(row.Marks, marks)

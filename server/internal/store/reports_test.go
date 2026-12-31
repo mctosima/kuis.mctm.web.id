@@ -103,7 +103,7 @@ func TestReportsBelongToTheirHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := game.NewReport(saved)
+	r, err := game.NewReport(saved, "")
 	if err != nil || r.Title != "Laporan uji satu" || r.IDLabel != "NIM" || len(r.Players) != 2 || len(r.Questions) != 1 {
 		t.Fatalf("%+v, %v", r, err)
 	}

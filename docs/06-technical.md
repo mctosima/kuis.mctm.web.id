@@ -303,13 +303,13 @@ Only for the owner of the quiz, with the same refusals as for its questions, bec
 ## Images
 
 `POST /api/images` stores an image for a host. The body is the file itself. Only a host may send one, with the same refusals as for quizzes. The answer (201) has `key`, `url`, `width`, and
-`height`. The question editor uses it; the game does not show images yet (K-019c), and no message to a phone or the projector names one.
+`height`. The question editor uses it, and [the game](#images-in-a-game) shows the images.
 
 - **Only JPEG and PNG,** at most 500 KB and 1600 pixels on the longest side. The server looks at the bytes, not at what the browser says, and reads only the start of the file, because
   decoding a whole image takes many times its size in memory. So a file that is damaged further on is accepted, and hidden data, such as the place where a photo was taken, is not
   removed: [the browser](#in-the-browser) draws every image anew before it sends it.
 - **The address tells nothing.** The key is random (130 bits) and does not come from the quiz, the host, or the file name. Everyone who has the address can load the image, so a
-  phone must not get the address of a coming question (K-019c).
+  phone never gets the address of a coming question.
 - **A question has the key in `image`,** or no such field. A copy of a quiz has the same keys, so several questions can use one file.
 - **The editor adds `?host=`** with the `host` of its quiz, as for the [presets](#presets), so an image never goes to the next teacher on a shared laptop: `other_account` (403).
 - **An image never changes,** so browsers keep it for a year.
@@ -342,11 +342,19 @@ but without a database, the server does not start.
   150 KB, and one with transparent parts as long as the server takes it. Otherwise it becomes a JPEG on white.
 - **A file over 40 MB or 70 megapixels is refused before it is decoded,** because it could take all the memory of a phone. A file that the browser cannot read, such as HEIC in Chrome, gets a message.
 - **An upload belongs to its question,** not to its place in the list. It lands there after moving the question or opening another one, and also in a deleted question that is brought back.
-- **The space for an image has a fixed height,** so nothing moves when it arrives (`QuestionImage` in `web/src/player/Question.tsx`, for the preview now and the game later).
+- **The space for an image has a fixed height,** so nothing moves when it arrives (`ZoomImage` in `web/src/player/Picture.tsx`, for the preview and the game).
+
+### Images in a game
+
+- **The server sends whole addresses,** in `image` of the question, of the recap entries, of the answer key, and of the questions in a report. It makes them from the stored key and `R2_PUBLIC_URL` when it
+  sends them (`hub.ShowImages`, before games are restored), so another address needs no change to saved games. While images are off, `image` is left out everywhere.
+- **A phone gets an address only together with its question,** because anyone who has the address can open the image. So phones load it when the question opens, and not earlier.
+- **Only the teacher's laptop gets `next_image`,** the image of the next question, and loads it early. So it is on the projector at once. The warm-up is never announced this way, and has no image.
+- **An image that fails is tried again** after 1, 3, and 8 seconds, and then with a button (`Picture` in `web/src/player/Picture.tsx`). In the recap and in reports, images load only when they come near the screen.
 
 ### Turning images on
 
-**Do this only after the release with K-019c.** Before that, teachers could add images in the editor that players do not see. Needed once, by Martin on the laptop. Until then images are off, the
+**Do this only after the release with K-019c,** because before it players do not see the images that teachers add. Needed once, by Martin on the laptop. Until then images are off, the
 editor shows nothing of them, and everything else works.
 
 1. **Public address:** in Cloudflare, R2 > `kuis-media` > Settings > Custom Domains, add `kuis-media.mctm.web.id`. Leave the `r2.dev` address off.

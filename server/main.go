@@ -67,17 +67,20 @@ func main() {
 	if db != nil {
 		rec, quizzes = db, db
 	}
+	pictures, err := openImages(db)
+	if err != nil {
+		log.Fatalf("images: %v", err)
+	}
 	hub := game.NewHub(game.DefaultLimits, rec)
+	if pictures != nil {
+		hub.ShowImages(pictures.URL(""))
+	}
 	if err := restore(hub); err != nil {
 		log.Fatalf("continue saved games: %v", err)
 	}
 	accounts, err := openLogin(loginSite(*public, port), db)
 	if err != nil {
 		log.Fatalf("login: %v", err)
-	}
-	pictures, err := openImages(db)
-	if err != nil {
-		log.Fatalf("images: %v", err)
 	}
 	var owners images.Owners = db
 	if own, ok := pictures.(*images.Memory); ok {

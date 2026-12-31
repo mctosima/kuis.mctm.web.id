@@ -32,7 +32,8 @@ type State struct {
 }
 
 type QuestionView struct {
-	Text       string   `json:"text"` // empty when question_on_phone is off
+	Text       string   `json:"text"`            // empty when question_on_phone is off
+	Image      string   `json:"image,omitempty"` // its address, under the same rule
 	Options    []string `json:"options"`
 	Letters    bool     `json:"letters"`
 	Multiplier int      `json:"multiplier"`
@@ -70,6 +71,7 @@ type PlayerView struct {
 type RecapEntry struct {
 	Number  int    `json:"number"`
 	Text    string `json:"text"` // shortened when the quiz is very long
+	Image   string `json:"image,omitempty"`
 	Answer  string `json:"answer"`
 	Level   string `json:"level"`
 	Sure    bool   `json:"sure"` // answered at the highest level
@@ -88,6 +90,7 @@ type HostView struct {
 	AddTimeStep    int          `json:"add_time_step"`
 	AutoAdvance    bool         `json:"auto_advance"`
 	Last           bool         `json:"last"`
+	NextImage      string       `json:"next_image,omitempty"`    // never sent to phones: see nextImage
 	Distributions  [][]int      `json:"distributions,omitempty"` // per round, by display position
 	Leaderboard    []ScoreRow   `json:"leaderboard,omitempty"`
 	Podium         []ScoreRow   `json:"podium,omitempty"`
@@ -107,6 +110,29 @@ type ScoreRow struct {
 	Name   string `json:"name"`
 	Total  int    `json:"total"`
 	Gained int    `json:"gained"`
+}
+
+// imageOf is the address of the image of a question. Whoever has it can see the image, so it goes out with the question and not before.
+func (g *Game) imageOf(it *item) string {
+	if g.images == "" || it.q.Image == "" {
+		return ""
+	}
+	return g.images + it.q.Image
+}
+
+// nextImage lets the teacher's laptop load the image of the next question early, so it is on the projector at once. A phone
+// does not get it: its owner could look at a coming question.
+func (g *Game) nextImage() string {
+	from := g.at + 1
+	if g.phase == lobby || g.phase == paused {
+		from = g.at
+	}
+	for _, it := range g.items[min(from, len(g.items)):] {
+		if !it.warmup {
+			return g.imageOf(it)
+		}
+	}
+	return ""
 }
 
 func (g *Game) remaining(now time.Time) *int64 {
@@ -152,6 +178,8 @@ func (g *Game) baseState(p *player, now time.Time) State {
 	}
 	if !onScreen {
 		q.Text = ""
+	} else {
+		q.Image = g.imageOf(it)
 	}
 	s.Question = q
 	if it.rules.ConfidenceEnabled {
@@ -231,7 +259,7 @@ func (g *Game) recap(p *player) []RecapEntry {
 		if it.recapText == "" {
 			g.fillRecapTexts()
 		}
-		e := RecapEntry{Number: number, Text: it.recapText}
+		e := RecapEntry{Number: number, Text: it.recapText, Image: g.imageOf(it)}
 		a := it.lastAnswer(p)
 		if a != nil {
 			e.Answer = it.q.Options[a.option]
@@ -265,11 +293,12 @@ func (g *Game) hostState(now time.Time) State {
 		}
 		h.Players = append(h.Players, seat)
 	}
-	if g.phase == lobby || g.phase == paused {
-		return s
-	}
 	if g.phase == finished {
 		g.fillFinish(h)
+		return s
+	}
+	h.NextImage = g.nextImage()
+	if g.phase == lobby || g.phase == paused {
 		return s
 	}
 	it := g.current()
@@ -307,7 +336,7 @@ func (g *Game) fillFinish(h *HostView) {
 		}
 		number++
 		if it.revealed && it.rules.RevealCorrect == "at_end" {
-			h.Key = append(h.Key, RecapEntry{Number: number, Text: it.q.Text, Correct: it.q.Options[it.q.Correct-1]})
+			h.Key = append(h.Key, RecapEntry{Number: number, Text: it.q.Text, Image: g.imageOf(it), Correct: it.q.Options[it.q.Correct-1]})
 		}
 	}
 }

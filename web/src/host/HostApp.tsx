@@ -146,6 +146,11 @@ function Host() {
     if (gone) forget(room!);
   }, [gone, room]);
 
+  const nextImage = state?.host?.next_image;
+  useEffect(() => {
+    if (nextImage) new Image().src = nextImage; // so it is there at once when its question opens
+  }, [nextImage]);
+
   const why = stopped?.reason;
   const lostFinal = refused && why === 'login_required' && state?.phase === 'finished';
   useEffect(() => {

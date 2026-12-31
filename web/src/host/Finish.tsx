@@ -1,5 +1,6 @@
 import { Desert } from '../Desert';
 import { Hat } from '../Logo';
+import { Picture } from '../player/Picture';
 import { RichText } from '../rich/RichText';
 import { cn, wearsHat } from '../shared';
 import { id, score } from '../strings';
@@ -71,6 +72,11 @@ export function Finish({ state }: { state: GameState }) {
                   <strong className="font-semibold text-good">
                     <RichText text={e.correct} />
                   </strong>
+                  {e.image && (
+                    <div className="my-3 flex h-[24vh] items-center">
+                      <Picture src={e.image} lazy className="max-h-full max-w-full" />
+                    </div>
+                  )}
                 </li>
               ))}
             </ol>

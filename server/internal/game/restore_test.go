@@ -53,6 +53,7 @@ func (tb *table) restart() {
 	tb.clock = tb.clock.Add(time.Second)
 	hub := NewHub(tb.hub.limits, tb.hub.rec)
 	hub.now = func() time.Time { return tb.clock }
+	hub.ShowImages(tb.hub.images)
 	if n, err := hub.Restore(tb.t.Context()); err != nil || n != 1 {
 		tb.t.Fatalf("%d games restored, err %v", n, err)
 	}
@@ -199,6 +200,19 @@ func TestClaimRisesWithEveryWindow(t *testing.T) {
 	}
 	if !strings.Contains(tb.host.all[0], `"claim":`) {
 		t.Error("the teacher's first state has no claim")
+	}
+}
+
+func TestImagesAfterARestart(t *testing.T) {
+	tb := playWith(t, &fakeRecorder{}, `{`+noWarmup+`}`, "Ani")
+	tb.press("start")
+	tb.restart()
+	if ani := tb.conns["Ani"].last; ani.Question != nil || tb.host.last.Host.NextImage != "https://gambar/"+picture {
+		t.Errorf("paused: %+v, %+v", ani.Question, tb.host.last.Host)
+	}
+	tb.press("resume")
+	if q := tb.conns["Ani"].last.Question; q == nil || q.Image != "https://gambar/"+picture {
+		t.Errorf("resumed: %+v", q)
 	}
 }
 
