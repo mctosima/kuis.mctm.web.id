@@ -104,7 +104,7 @@ laptop ──┘                       └─ settings (defaults.json + quiz)
 - **No peeking.** During a game, the correct answer is not sent to any browser before the reveal, so it cannot be found in the developer tools. Only the owner of a quiz can read its answers, to edit them.
 - **Saved means saved.** With a database connected, a phone confirms an answer only after it is stored. Without one, games stay in memory.
 - **Reconnects are safe.** A phone that drops or reloads returns to the same question with the same score.
-- **Teachers log in with Google.** When the server has a Google client ID, only the admin can open a game. Without one, only the computer that runs it can.
+- **Teachers log in with Google.** When the server has a Google client ID, only the admin and the accounts that they approved can open a game. Without one, only the computer that runs it can.
 - **Restarts are safe too.** With a database connected, a game is paused when the server restarts, and the teacher continues it with one button.
 
 | Folder | What is inside |
@@ -124,7 +124,7 @@ Run the tests with `go test ./...` in `server/` and `npm test` in `web/` (Node.j
 - [ ] **Quizzes and accounts:** own quizzes, question editor with a live phone preview, settings screen with presets, math and code, pasting questions from AI, images, and ID numbers when joining (done), betting with a balance
 - [ ] **Bluffs:** players write false answers to fool each other, plus optional power-ups
 - [ ] **Reports:** results per question and per player with a CSV file (done), misconception map, follow-up quizzes
-- [ ] **Open to everyone:** other hosts can ask for access
+- [ ] **Open to everyone:** other hosts can ask for access (done, but still turned off at the live site)
 
 See the [backlog](docs/BACKLOG.md) for details, the [changelog](docs/CHANGELOG.md) for what is new, and the
 [development rules](docs/10-development.md) for how changes are made.

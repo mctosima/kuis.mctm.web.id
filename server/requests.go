@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"kuis/internal/login"
 	"kuis/internal/mail"
@@ -69,7 +70,11 @@ func (s *server) hostRequest(w http.ResponseWriter, r *http.Request, u login.Use
 		unavailable(w, "read a request to host", err)
 		return
 	}
-	reply(w, http.StatusOK, map[string]any{"open": open, "request": last, "again_at": last.AskAgain(), "answer_max": login.MaxAnswer})
+	again := last.AskAgain()
+	if again != nil && !time.Now().Before(*again) {
+		again = nil // so that no page has to trust the clock of its device
+	}
+	reply(w, http.StatusOK, map[string]any{"open": open, "request": last, "again_at": again, "answer_max": login.MaxAnswer, "mail": s.mail != nil})
 }
 
 func (s *server) askToHost(w http.ResponseWriter, r *http.Request, u login.User) {
@@ -102,7 +107,7 @@ func (s *server) askToHost(w http.ResponseWriter, r *http.Request, u login.User)
 			"Ada yang ingin membuka kuis di Khuizzz.\n\nNama: %s\nInstitusi: %s\nAkun Google: %s\n\nSetujui atau tolak di halaman Admin:\n%s/admin\n",
 			name, institution, u.Email, loginSite(s.publicURL, s.port)))
 	}
-	reply(w, http.StatusCreated, map[string]any{"open": true, "request": now, "again_at": nil, "answer_max": login.MaxAnswer})
+	reply(w, http.StatusCreated, map[string]any{"open": true, "request": now, "again_at": nil, "answer_max": login.MaxAnswer, "mail": s.mail != nil})
 }
 
 func (s *server) listApplicants(w http.ResponseWriter, r *http.Request, _ login.User) {

@@ -12,6 +12,8 @@ export type Problem = {
     | 'preset_not_found' | 'preset_limit' | 'preset_name_invalid' | 'preset_name_taken' | 'preset_invalid' | 'other_account'
     | 'image_type' | 'image_too_large' | 'image_dimensions' | 'image_limit' | 'image_storage_full' | 'images_off'
     | 'report_not_found' | 'report_saving' | 'report_broken'
+    | 'requests_closed' | 'already_host' | 'request_waiting' | 'request_too_soon' | 'requests_full' | 'name_invalid' | 'institution_invalid'
+    | 'account_not_found' | 'request_changed' | 'not_admin'
     | 'login_required' | 'not_host' | 'login_failed' | 'login_expired' | 'email_unverified' | 'wrong_address';
   detail?: string;
   /** What is wrong in which question, with quiz_unfinished and questions_invalid. */

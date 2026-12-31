@@ -22,6 +22,8 @@ const look = ({ primary, danger }: Look, className?: string) =>
 export const listAddress = '/host?daftar';
 export const settingsAddress = (quiz: number | string) => `/host?atur=${encodeURIComponent(quiz)}`;
 
+export const adminAddress = '/admin';
+
 /** Without a number, the list of all finished games. */
 export const reportAddress = (game?: number) => (game === undefined ? '/host?laporan' : `/host?laporan=${game}`);
 

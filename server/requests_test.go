@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"sync"
@@ -188,4 +189,26 @@ func TestRequestsCountPerAddress(t *testing.T) {
 	b.want("POST", "/api/host-request", 401, "login_required")
 	b.want("GET", "/api/host-request", 429, "failed")
 	b.want("POST", "/api/host-request", 429, "failed")
+}
+
+// refusedBefore answers as if a request was refused that long ago.
+type refusedBefore struct {
+	*login.Memory
+	ago time.Duration
+}
+
+func (r *refusedBefore) HostRequest(context.Context, int64) (login.Request, error) {
+	at := time.Now().Add(-r.ago)
+	return login.Request{Status: login.Refused, AskedAt: &at, DecidedAt: &at}, nil
+}
+
+// The page shows the form as soon as again_at is null, and does not look at the clock of the device.
+func TestWaitingEnds(t *testing.T) {
+	last := &refusedBefore{login.NewMemory(), login.AskAgainAfter - time.Minute}
+	srv, google := mailServer(t, last, &fakeMail{})
+	ani := newTeacher(t, srv)
+	ani.logIn(google, "ani@example.com")
+	ani.wantBody("GET", "/api/host-request", nil, 200, `"again_at":"`)
+	last.ago = login.AskAgainAfter + time.Minute
+	ani.wantBody("GET", "/api/host-request", nil, 200, `"again_at":null`)
 }

@@ -83,7 +83,8 @@ before it is meant to be public.
 | Quiz settings (Pengaturan kuis) | Common settings first, the rest under "Lanjutan": [how it works](#quiz-settings). [Presets](#presets) are at the top |
 | Reports (Laporan) | List of finished games, then results per question and per player, and a CSV file: [how it works](#reports). The misconception map comes with K-032 |
 | Profile (Profil) | Name, photo, game history, delete account |
-| Admin (Admin, Martin only) | Host requests, host list, server and R2 usage |
+| Request to host (Ajukan jadi host) | What an account sees that may not host: [how it works](#request-to-host-and-admin) |
+| Admin (Admin, Martin only) | Host requests, the list of hosts, and the switch for requests: [how it works](#request-to-host-and-admin). Server and R2 usage come with K-102 |
 
 ### Question editor
 
@@ -206,6 +207,18 @@ At `/host?laporan`, and `/host?laporan=12` for one game. What it counts is in [0
 - **The warning about personal data stands above both views,** so the teacher reads it before choosing "Per peserta" or "Unduh CSV".
 - On phones the ID number stands below the name instead of in its own column.
 - The list shows 50 games at a time. "Tampilkan yang lebih lama" adds the next ones.
+
+### Request to host and Admin
+
+Built with Apple's guidelines (Martin's choice of 2026-12-31) and the colors above. The rules for people are in [05-player-and-host-rules.md](05-player-and-host-rules.md#asking-to-host).
+
+- **The form takes the place of "Akun ini belum bisa membuka kuis"** after logging in, so there is nothing to look for. It has two fields, name and institution, and says who receives them.
+- **One page shows where a request stands:** waiting, with "Periksa lagi", refused, or access taken away, with the time from which the account can ask again.
+- **A teacher who lost access** still finds "Lanjutkan kuis yang berjalan" there while a game runs.
+- **The Admin page is at `/admin`,** linked from "Kuis saya" of the admin and from the mail about a request. Requests that wait come first, then the switch, the hosts, and the accounts that were refused or lost access.
+- **Only taking access away asks first,** because it hits a teacher who may be preparing a class. A refusal can be undone with "Setujui" in the last list.
+- **A page that is out of date** does not decide anything: it shows the new list and asks the admin to look again.
+- Without mail on the server, the page says so, and after an approval it asks the admin to tell the person.
 
 ## Visual rules
 
