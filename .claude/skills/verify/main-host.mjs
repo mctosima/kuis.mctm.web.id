@@ -30,10 +30,12 @@ for (const end = Date.now() + 120_000; !(await fetch(`${base}/version`).then((r)
 }
 
 const browser = await chromium.launch({ executablePath: chrome(), args: argumen });
-async function open(email, options, path = '/host') {
+/** cancel: batal sekali di halaman Google, lalu masuk. */
+async function open(email, options, path = '/host', cancel = false) {
   const context = await browser.newContext({ locale: 'id-ID', deviceScaleFactor: 2, ...options });
   await context.route('https://accounts.google.com/**', async (route) => { // Google: langsung kembali ke /masuk
     const q = new URL(route.request().url()).searchParams;
+    if (cancel) { cancel = false; return route.fulfill({ status: 302, headers: { location: `${q.get('redirect_uri')}#${new URLSearchParams({ error: 'access_denied', state: q.get('state') })}` } }); }
     const token = await fetch(`${base}/test/google?${new URLSearchParams({ email, nonce: q.get('nonce') })}`).then((r) => r.text());
     await route.fulfill({ status: 302, headers: { location: `${q.get('redirect_uri')}#${new URLSearchParams({ id_token: token, state: q.get('state') })}` } });
   });
@@ -43,7 +45,9 @@ async function open(email, options, path = '/host') {
   // Jawaban "tidak" dari server memang diuji, tetapi hanya untuk alamat permintaan dan halaman Admin.
   page.on('console', (m) => m.type() === 'error' && !/\/api\/(host-request|admin\/hosts)/.test(m.location().url) && problems.push(`${m.text()} (${m.location().url})`));
   await page.goto(base + path);
+  const twice = cancel;
   await button(page, 'Masuk dengan Google').click();
+  if (twice) { await page.waitForURL('**/host?daftar'); await button(page, 'Masuk dengan Google').click(); }
   return page;
 }
 const button = (p, name) => p.getByRole('button', { name, exact: true });
@@ -69,14 +73,15 @@ const fits = async (p, m) => {
 };
 const shot = async (p, name) => { await fits(p, name); await p.screenshot({ path: join(out, `${name}.png`), fullPage: true }); };
 const phone = { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }, laptop = { viewport: { width: 1280, height: 800 } };
+const focus = (p) => p.evaluate(() => document.activeElement?.id || document.activeElement?.getAttribute('role') || document.activeElement?.tagName);
 const part = (p, name) => p.locator('section', { has: p.getByRole('heading', { level: 2, name: new RegExp(`^${name}`) }) });
 
 const teacher = await open('player-rina@example.com', phone);
 ok(await seen(title(teacher, 'Akun ini belum bisa membuka kuis')) && !(await teacher.getByLabel('Nama lengkap').count()), 'while it is closed, there is no form');
 await shot(teacher, 'hp-ditutup');
 
-const admin = await open('admin@example.com', laptop, '/admin');
-ok(await seen(title(admin, 'Admin')) && new URL(admin.url()).pathname === '/admin', 'the link in the mail still opens the Admin page after logging in');
+const admin = await open('admin@example.com', laptop, '/admin', true);
+ok(await seen(title(admin, 'Admin')) && new URL(admin.url()).pathname === '/admin', 'the link in the mail still opens the Admin page after logging in, also after cancelling once');
 const accept = admin.getByRole('switch', { name: 'Terima permintaan jadi host' });
 ok(!(await accept.isChecked()), 'it is closed at first');
 await shot(admin, 'laptop-admin-kosong');
@@ -100,6 +105,7 @@ await button(teacher, 'Ajukan jadi host').click();
 ok(await seen(teacher.getByText('Isi nama sekolah, kampus, atau instansimu.')), 'and so is an empty institution');
 await shot(teacher, 'hp-formulir-salah');
 ok(await ask(teacher, 'Rina Hartati', 'SMA Negeri 1 Contoh'), 'a request is sent');
+ok(await focus(teacher) === 'page-title', 'and the keyboard goes to the new title');
 await teacher.reload();
 ok(await seen(teacher.getByText('SMA Negeri 1 Contoh')), 'and still waits after a reload');
 await shot(teacher, 'hp-menunggu');
@@ -120,10 +126,16 @@ await stale.goto(`${base}/admin`);
 await seen(title(stale, 'Admin'));
 await seen(stale.getByText('Rina Hartati'));
 await shot(stale, 'hp-admin-gelap');
+const fresh = await open('player-baru@example.com', phone); // sesudah halaman Admin dibuka
+await seen(title(fresh, 'Ajukan jadi host'));
+ok(await ask(fresh, 'Budi Baru', 'SMK Contoh'), 'somebody else asks in the meantime');
+await fresh.context().close();
 await button(admin, 'Setujui Rina Hartati').click();
 ok(await seen(part(admin, 'Host').getByText('Rina Hartati')) && await seen(admin.getByText('Rina Hartati sekarang bisa membuka kuis.')), 'approving moves the account to the hosts');
+ok(await seen(part(admin, 'Menunggu persetujuan').getByText('Budi Baru')), 'and shows who asked in the meantime');
 await button(stale, 'Tolak Rina Hartati').click();
 ok(await seen(stale.getByText('sudah berubah di jendela lain')) && await seen(part(stale, 'Host').getByText('Rina Hartati')), 'a page that is out of date cannot refuse it any more, and shows the new list');
+ok(await focus(stale) === 'trouble', 'and the keyboard goes to the reason');
 await button(admin, `Tolak ${'N'.repeat(100)}`).click();
 ok(await seen(part(admin, 'Ditolak atau dicabut').getByText('N'.repeat(100))), 'refusing works');
 await button(long, 'Periksa lagi').click();
@@ -168,6 +180,7 @@ ok(await seen(revoke) && (await box.getByRole('alert').count()) === 0, 'and open
 await shot(admin, 'laptop-admin-cabut');
 await revoke.click();
 ok(await seen(part(admin, 'Ditolak atau dicabut').getByText('Rina Hartati')) && (await box.count()) === 0, 'taking access away asks first');
+ok(await focus(admin) === 'status', 'and the keyboard goes to the result, not to the closed window');
 await shot(admin, 'laptop-admin-akhir');
 await teacher.evaluate(() => localStorage.setItem('kuis:login', '"baru"')); // seperti sesudah masuk lagi di jendela lain
 ok(await seen(title(listed, 'Akun ini tidak bisa membuka kuis lagi')), '"Kuis saya" that was still open in another window makes way');
@@ -177,6 +190,8 @@ ok(await seen(title(teacher, 'Akun ini tidak bisa membuka kuis lagi')), 'the acc
 const back = teacher.getByRole('link', { name: 'Lanjutkan kuis yang berjalan' });
 ok(await seen(back), 'but is offered the running game');
 await shot(teacher, 'hp-dicabut');
+await teacher.goto(`${base}/host?laporan`);
+ok(await seen(back), 'also on the address of the reports');
 await back.click();
 ok(await seen(button(teacher, 'Tutup ruang')), 'and can go on with it');
 

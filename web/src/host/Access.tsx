@@ -1,5 +1,6 @@
 // What an account sees that may not open quizzes: the form to ask for it, or where its request stands.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { call, offlineText, type Problem } from '../api';
 import { PrivacyLink } from '../PrivacyLink';
 import { id } from '../strings';
@@ -33,6 +34,11 @@ export function Access({ email, page, children }: { email: string; page: (title:
       if (mine === turn.current) setProblem(p as Problem);
     }
   }, [show]);
+  /** The form is gone, so the keyboard and the screen reader go to what took its place. */
+  const asked = (next: HostRequest) => {
+    flushSync(() => show(next));
+    document.getElementById('page-title')?.focus();
+  };
   const again = useCallback(() => void load(), [load]);
   useEffect(again, [again]);
   useShownAgain(again);
@@ -88,7 +94,7 @@ export function Access({ email, page, children }: { email: string; page: (title:
     t.title,
     <>
       {said(ended ? `${ended.body} ${t.askAgainNow}` : t.intro(email))}
-      <Form max={now.answer_max} mail={now.mail} onAsked={show} onChanged={load} />
+      <Form max={now.answer_max} mail={now.mail} onAsked={asked} onChanged={load} />
       {children}
     </>,
   );

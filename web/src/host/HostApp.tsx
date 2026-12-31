@@ -114,11 +114,11 @@ if (location.pathname + location.search === resumeAddress) take(rooms()[0] ?? nu
 
 /** These come first, so opening them never takes over a game that is running in another window. */
 export default function HostApp() {
-  if (location.pathname === adminAddress) return <Login><Admin /></Login>;
-  if (report !== null) return <Login>{report === '' ? <Reports /> : <Reports game={report} />}</Login>;
+  if (location.pathname === adminAddress) return <Login guest={<Resume />}><Admin /></Login>;
+  if (report !== null) return <Login guest={<Resume />}>{report === '' ? <Reports /> : <Reports game={report} />}</Login>;
   if (edit === null && adjust === null) return <Host />;
   return (
-    <Login plain>
+    <Login plain guest={<Resume />}>
       {edit !== null ? <Editor quiz={edit} /> : <Settings quiz={adjust!} />}
     </Login>
   );

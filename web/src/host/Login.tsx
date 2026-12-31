@@ -170,7 +170,8 @@ export function Login({ plain, guest, children }: { plain?: boolean; guest?: Rea
   };
   const start = () => {
     if (busy) return;
-    savedHere.set(AFTER, location.pathname === adminAddress ? adminAddress : null);
+    if (location.pathname === adminAddress) savedHere.set(AFTER, adminAddress);
+    else if (!fromGoogle) savedHere.set(AFTER, null); // otherwise the login was cancelled or refused, and this is the next try
     run(call<{ url: string }>('/api/login/start', 'POST').then(({ url }) => location.assign(url)));
   };
   /** Without an answer it may have worked, so this window hides like the others, which the browser tells about it. */
@@ -300,7 +301,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col items-start justify-center px-8 py-12">
       <Logo className="w-72 max-w-full text-lg sm:text-xl" />
-      <h1 className="mt-10 text-4xl font-bold text-balance sm:text-5xl">{title}</h1>
+      <h1 id="page-title" tabIndex={-1} className="mt-10 text-4xl font-bold text-balance outline-none! sm:text-5xl">{title}</h1>
       {children}
     </main>
   );

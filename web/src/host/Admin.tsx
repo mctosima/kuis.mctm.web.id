@@ -1,6 +1,7 @@
 // The Admin page, /admin: who asked to host, who is a host, and whether others can ask. The server checks every request again.
 import { ChevronLeft } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { call, offlineText, type Problem } from '../api';
 import { id } from '../strings';
 import type { Applicant, Applicants } from '../types';
@@ -52,20 +53,26 @@ export default function Admin() {
     try {
       const { next, message } = await work();
       turn.current++;
-      setList((list) => list && next(list));
-      setRevoking(null);
-      setDone(message);
-      if (at !== 'open') setTimeout(() => status.current?.focus({ preventScroll: true })); // its buttons moved to another list
+      flushSync(() => {
+        setList((list) => list && next(list));
+        setRevoking(null);
+        setDone(message);
+        setBusy(null);
+      });
+      if (at !== 'open') status.current?.focus({ preventScroll: true }); // its buttons moved to another list
+      void load(); // somebody else may have asked in the meantime
     } catch (p) {
       const { kind } = p as Problem;
       if (kind === 'login_required') return location.reload();
       const outdated = kind === 'request_changed' || kind === 'account_not_found'; // another window decided
-      if (outdated) setRevoking(null);
-      // Without the new list, the page says that instead.
-      if (!outdated || (await load())) setProblem({ at, kind });
-      if (outdated) setTimeout(() => document.getElementById('trouble')?.focus());
+      const fresh = !outdated || (await load());
+      flushSync(() => {
+        if (outdated) setRevoking(null);
+        if (fresh) setProblem({ at, kind }); // without the new list, the page says that instead
+        setBusy(null);
+      });
+      if (outdated) document.getElementById('trouble')?.focus();
     }
-    setBusy(null);
   };
   const decide = (a: Applicant, decision: Decision) =>
     void change(a.id, async () => {
