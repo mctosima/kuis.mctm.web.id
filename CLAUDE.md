@@ -39,8 +39,8 @@ Full rules: [docs/10-development.md](docs/10-development.md). The essentials:
 - **`/ship` opens the PR,** reviews it, fixes it, and watches the checks. When Martin says "PR", do the same with `/kirim`. At most 3 PRs are open at once.
 - **Merge and release only when Martin says so,** for the PR being discussed: "merge" merges it, "tayangkan" merges it and asks Martin in the
   chat to approve the release; after a clear yes, the agent presses Approve. "Oke", "lanjut", or green checks are not such an order: [what Martin's words mean](docs/10-development.md#what-martins-words-mean).
-- **Exception: a PR with only files in `docs/`** (backlog included) may be merged by the agent without Martin's word once the checks pass, and is
-  then reported: [the exception](docs/10-development.md#docs-only-prs). Rules, skills, and code still wait for "merge".
+- **Exception: a PR with only notes** (`docs/BACKLOG.md`, `docs/CHANGELOG.md`) may be merged by the agent without Martin's word, only through
+  `deploy/merge-docs.sh <number>`, and is then reported: [the exception](docs/10-development.md#notes-only-prs).
 - **Worktrees only in `.claude/worktrees/<name>`,** removed after the merge with `deploy/clean-worktrees.sh`.
 - **In the cloud** (Claude project or web), Martin presses **Create PR** when the agent cannot open one, and `CLAUDE.local.md` is not available:
   [differences](docs/10-development.md#working-in-the-cloud).

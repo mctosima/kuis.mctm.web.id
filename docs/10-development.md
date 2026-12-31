@@ -19,7 +19,7 @@ Approved by Martin on 2026-12-24. They apply to everyone who changes this repo, 
 | 2. Branch | `main` always works. No direct changes: every change starts on its own branch, such as `feat/…`, `fix/…`, `docs/…`, `ci/…` |
 | 3. Build | One small feature per pull request (PR). Split anything that can be used or reviewed on its own. See [Keeping it fast](#keeping-it-fast) |
 | 4. Verify | Run `/verify`: the tests and browser scripts of what changed, and a look at phone and laptop screens. GitHub runs all of them |
-| 5. PR | Martin types `/ship`, or the agent opens the PR when he asks. At most 3 PRs are open. The agent merges only when Martin says so, except [docs-only PRs](#docs-only-prs) |
+| 5. PR | Martin types `/ship`, or the agent opens the PR when he asks. At most 3 PRs are open. The agent merges only when Martin says so, except [notes-only PRs](#notes-only-prs) |
 | 6. Checks | GitHub Actions must pass before a merge. The `main` branch is protected, so GitHub enforces this |
 | 7. Review | A reviewer other than the author checks the code before the merge. See [Code review](#code-review) |
 | 8. Release | Collect several merged PRs into one build and deploy. Release a single PR only for an urgent fix |
@@ -53,11 +53,11 @@ Martin's rules since 2026-12-27. All tests before a merge, his approval before a
 "Oke", "bagus", "lanjut", green checks, or a review without findings are not an order to merge or release. When several PRs are open and it is
 unclear which one he means, ask. Only Martin approves a release.
 
-### Docs-only PRs
+### Notes-only PRs
 
-Martin's rule since 2026-12-31: the agent may merge a PR without his word when every file in it is in `docs/` (backlog included) and the checks
-pass, and then reports it. Check the list first with `gh pr diff <number> --name-only`. This file holds the working rules, so a change to it
-still waits for "merge", like `CLAUDE.md`, the skills, and code. If Martin asked to stop at "commit" or "PR", stop there. The release still
+Martin's rule since 2026-12-31: the agent may merge a PR without his word when it has only notes (`docs/BACKLOG.md`, `docs/CHANGELOG.md`), and
+then reports it. The only way is `deploy/merge-docs.sh <number>`, which checks the files, the target, and the checks on GitHub. Checks still running:
+wait and try again. Refused for another reason: the PR waits for "merge", like all other documents, code, `CLAUDE.md`, and the skills. If Martin asked for "commit", "PR", or `/ship`, stop there. The release still
 waits for his approval.
 
 ### Approving a release
