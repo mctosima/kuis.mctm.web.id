@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"kuis/internal/game"
 	"kuis/internal/images"
@@ -191,4 +192,33 @@ func TestUnusedImages(t *testing.T) {
 	check("the quiz is gone", "halfway", "none")
 	later(8)
 	check("and the time is up, except for the game", "back", "halfway", "none", "quiz")
+}
+
+// A server that stops does not wait for a clean-up that is still reading the games.
+func TestCloseStopsTheCleanUp(t *testing.T) {
+	s, db := testStore(t)
+	tx, err := db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), `lock table kuis.games in access exclusive mode`); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan error, 1)
+	go func() {
+		_, err := s.UnusedImages(context.Background())
+		ended <- err
+	}()
+	for s.desk.Stat().AcquiredConns() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	start := time.Now()
+	closeStore(t, s)
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("closing took %v", took)
+	}
+	if err := <-ended; err == nil {
+		t.Error("the clean-up went on")
+	}
 }

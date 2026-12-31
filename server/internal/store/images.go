@@ -69,7 +69,8 @@ func (s *Store) OwnImages(ctx context.Context, host int64, keys []string) (own [
 		own, err = pgx.CollectRows(rows, pgx.RowTo[string])
 		return err
 	})
-	return own, s.desk.SendBatch(ctx, batch).Close()
+	err = s.desk.SendBatch(ctx, batch).Close()
+	return own, err
 }
 
 // UnusedImages first writes down since when each image is unused. The wait after that is for teachers who bring back a question
@@ -78,6 +79,7 @@ func (s *Store) OwnImages(ctx context.Context, host int64, keys []string) (own [
 func (s *Store) UnusedImages(ctx context.Context) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, cleanUpTimeout)
 	defer cancel()
+	defer context.AfterFunc(s.ctx, cancel)() // Close does not wait for it
 	var keys []string
 	batch := &pgx.Batch{}
 	batch.Queue(`
@@ -93,7 +95,8 @@ func (s *Store) UnusedImages(ctx context.Context) ([]string, error) {
 		keys, err = pgx.CollectRows(rows, pgx.RowTo[string])
 		return err
 	})
-	return keys, s.desk.SendBatch(ctx, batch).Close()
+	err := s.desk.SendBatch(ctx, batch).Close()
+	return keys, err
 }
 
 func (s *Store) changeImage(ctx context.Context, sql, key string) error {
