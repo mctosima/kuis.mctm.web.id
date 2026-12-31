@@ -210,7 +210,7 @@ An account that may not host can ask for it, and the admin decides (K-013). The 
 - **Refused with:** `requests_closed` (403), `already_host`, `request_waiting`, `request_too_soon` (with `again_at`), `requests_full`, and `request_changed` (409), `name_invalid` and `institution_invalid` (400),
   `account_not_found` (404), and `not_admin` (403). `request_changed` means that the page is out of date, for example because another window decided. The same decision again is not an error.
 - **A decision counts at once,** also in windows that are already open, because the role changes in the database and in the copy of the accounts together. A login at the same moment finishes first.
-  When the database gives no answer, the server reads the role again, and takes the access away for now if it cannot.
+  When the database gives no answer to a decision that was sent, the server reads the role again. If it cannot, somebody who was losing access has none for now.
 - **Limits:** one request per account, 7 days between a refusal and the next request, at most 100 that wait, and per address the same limit as [logins](#limits-per-address). This is server configuration, not a host setting.
 - **A teacher who lost access can finish a running game:** `POST /api/games/check` and the socket still work for the owner of a game, and nothing else does.
 - **Mail** goes through Resend: to `ADMIN_EMAIL` for each request, and to the account when it is approved. At most 30 a day, because the free 100 a day are shared with other projects, and at most 20 of them about

@@ -100,7 +100,7 @@ func (s *Store) Decide(ctx context.Context, user int64, seen int, d login.Decisi
 	defer cancel()
 	s.accounts.roles.Lock()
 	defer s.accounts.roles.Unlock()
-	role := login.Player
+	role, sent := login.Player, false
 	err = pgx.BeginFunc(ctx, s.desk, func(tx pgx.Tx) error {
 		var next login.Status
 		batch := &pgx.Batch{}
@@ -129,13 +129,14 @@ func (s *Store) Decide(ctx context.Context, user int64, seen int, d login.Decisi
 			on conflict (user_id) do update set status = excluded.status, decided_at = excluded.decided_at, version = r.version + 1
 			returning `+asked, user, a.Name, a.Institution, next,
 		).QueryRow(func(row pgx.Row) error { return row.Scan(requestInto(&a.Request)...) })
+		sent = true
 		return tx.SendBatch(ctx, batch).Close()
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = login.ErrNoApplicant
 	}
 	if err != nil {
-		if !errors.Is(err, login.ErrNoApplicant) && !errors.Is(err, login.ErrDecision) {
+		if sent { // before that, nothing can have changed
 			s.unsureRole(user, d)
 		}
 		return login.Applicant{}, false, err
@@ -144,7 +145,7 @@ func (s *Store) Decide(ctx context.Context, user int64, seen int, d login.Decisi
 	return a, changed, nil
 }
 
-// unsureRole is for a decision without an answer from the database, which may have stored it all the same. When the role cannot be read
+// unsureRole is for a decision that was sent without an answer from the database, which may have stored it all the same. When the role cannot be read
 // either, somebody who was losing access has none, until the admin tries again or the account logs in.
 func (s *Store) unsureRole(user int64, d login.Decision) {
 	ctx, cancel := context.WithTimeout(s.ctx, deskTimeout)

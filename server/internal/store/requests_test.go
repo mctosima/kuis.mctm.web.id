@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"kuis/internal/login"
 )
 
@@ -253,28 +255,57 @@ func TestDecidingWithoutAnAnswer(t *testing.T) {
 	if _, err := tx.Exec(ctx, oneAtATime); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.Exec(ctx, `update kuis.users set role = 'player' where id = $1`, u.ID); err != nil {
-		t.Fatal(err)
-	}
+	s.accounts.setRole(u.ID, login.Player) // an approval, so that the role can only come from the database
 	checked, done := signal()
-	go func() { s.unsureRole(u.ID, login.Revoke); done() }()
-	time.Sleep(200 * time.Millisecond)
+	go func() { s.unsureRole(u.ID, login.Approve); done() }()
+	waitsForLock(t, db)
+	role(login.Player)
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	arrives(t, checked, "the role")
-	role(login.Player)
-	s.accounts.setRole(u.ID, login.Host)
+	role(login.Host)
+
+	// Somebody else keeps the lock until the decision gives up. It was never sent, so nobody loses access.
+	tx, err = db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, oneAtATime); err != nil {
+		t.Fatal(err)
+	}
+	decided, done := signal()
+	go func() {
+		if _, _, err := s.Decide(ctx, u.ID, 0, login.Revoke); err == nil {
+			t.Error("no error")
+		}
+		done()
+	}()
+	waitsForLock(t, db)
+	if _, err := db.Exec(ctx, `select pg_cancel_backend(pid) from pg_locks where locktype = 'advisory' and not granted`); err != nil {
+		t.Fatal(err)
+	}
+	arrives(t, decided, "the decision")
+	role(login.Host)
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
 
 	s.desk.Close()
-	if _, _, err := s.Decide(ctx, u.ID, 0, login.Approve); err == nil {
-		t.Fatal("no error")
-	}
+	s.unsureRole(u.ID, login.Approve)
 	role(login.Host) // nobody loses access because of an approval
-	if _, _, err := s.Decide(ctx, u.ID, 0, login.Revoke); err == nil {
-		t.Fatal("no error")
-	}
+	s.unsureRole(u.ID, login.Revoke)
 	role(login.Player)
+}
+
+// waitsForLock returns once something waits for the lock that the test holds.
+func waitsForLock(t *testing.T, db *pgxpool.Pool) {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); !one[bool](t, db, `select exists (select from pg_locks where locktype = 'advisory' and not granted)`); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("nothing waits for the lock")
+		}
+	}
 }
 
 // After the admin heard that it is closed, no request may come in.
