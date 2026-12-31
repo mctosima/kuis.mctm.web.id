@@ -55,7 +55,7 @@ const player = (name, student_id) => new Promise((ready, fail) => {
   ws.onmessage = ({ data }) => { received.push(data); const m = JSON.parse(data); if (m.type === 'error') fail(new Error(`${name}: ${m.error}`)); if (m.type === 'state') { p.last = m; ready(p); } };
   ws.onerror = () => fail(new Error(`${name}: no connection`));
 });
-async function until(what, m) { for (const end = Date.now() + 10_000; !what(); await new Promise((r) => setTimeout(r, 25))) if (Date.now() > end) throw new Error(`timeout: ${m}`); }
+async function until(what, m, ms = 10_000) { for (const end = Date.now() + ms; !what(); await new Promise((r) => setTimeout(r, 25))) if (Date.now() > end) throw new Error(`timeout: ${m}`); }
 const main = async (name) => { const before = host.last.phase_id; await host.getByRole('button', { name: new RegExp(`^${name}`) }).click(); await until(() => host.last.phase_id !== before && phone.last.phase_id === host.last.phase_id, name); };
 
 // Satu peserta lewat halaman masuk yang sebenarnya, yang lain langsung.
@@ -67,7 +67,14 @@ await phone.getByRole('button', { name: 'Masuk', exact: true }).click();
 await phone.locator('#student-id').fill('00123RAHASIA');
 await phone.getByRole('button', { name: 'Masuk', exact: true }).click();
 await phone.getByText('Halo, Rani').waitFor();
-const tap = async (option, level) => { await phone.waitForTimeout(150); await phone.locator('main ul button').nth(option).click(); await phone.getByText('Seberapa yakin?').waitFor(); await phone.locator('main ul button').nth(level).click(); await until(() => phone.last.me.answer?.locked, 'Rani answers'); };
+// Rumus yang terlambat menggeser jawaban, jadi ponsel mengabaikan ketukan sesaat sesudahnya. Seperti orang, ketuk lagi.
+const press = async (n, done, m) => { for (let i = 0; i < 10; i++) { await phone.locator('main ul button').nth(n).click(); if (await done()) return; } throw new Error(`the phone ignores taps: ${m}`); };
+const soon = (what) => until(what, '', 700).then(() => true, () => false);
+const tap = async (option, level) => {
+  await phone.waitForTimeout(150);
+  await press(option, () => phone.getByText('Seberapa yakin?').waitFor({ timeout: 700 }).then(() => true, () => false), 'an option');
+  await press(level, () => soon(() => phone.last.me.answer?.locked), 'a level');
+};
 
 const nasty = '=1+1;"a"', trap = '=HYPERLINK("http://rahasia.example";"x")';
 const bima = await player('Bima', '00123RAHASIA'), long = await player('Sari', '12345678901234567890'), evil = await player(nasty, trap), silent = await player('Dimas', '');
