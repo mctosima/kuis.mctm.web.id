@@ -64,6 +64,7 @@ type Accounts interface {
 	// Session returns ErrNoSession when it does not exist or has ended.
 	Session(ctx context.Context, tokenHash []byte) (User, error)
 	SignOut(ctx context.Context, tokenHash []byte) error
+	Requests
 }
 
 var (
@@ -218,6 +219,12 @@ func (l *Login) User(r *http.Request) (User, error) {
 	u, err := l.accounts.Session(r.Context(), hash(token))
 	return l.withRole(u), err
 }
+
+// Requests is where the requests to host are.
+func (l *Login) Requests() Requests { return l.accounts }
+
+// AdminEmail is where the admin gets mail.
+func (l *Login) AdminEmail() string { return l.cfg.AdminEmail }
 
 // HasSession reports whether the browser sent a session, real or not.
 func (l *Login) HasSession(r *http.Request) bool { return l.read(r, "session") != "" }

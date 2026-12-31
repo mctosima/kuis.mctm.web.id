@@ -94,6 +94,23 @@ func (s *server) hostOnly(next hostHandler) http.HandlerFunc {
 	if s.login == nil {
 		return teacherOnly(func(w http.ResponseWriter, r *http.Request) { next(w, r, 0) })
 	}
+	return s.accountOnly("not_host", login.User.MayHost, func(w http.ResponseWriter, r *http.Request, u login.User) { next(w, r, u.ID) })
+}
+
+type accountHandler func(w http.ResponseWriter, r *http.Request, u login.User)
+
+// adminOnly is for ADMIN_EMAIL. It needs login to be on.
+func (s *server) adminOnly(next accountHandler) http.HandlerFunc {
+	return s.accountOnly("not_admin", func(u login.User) bool { return u.Role == login.Admin }, next)
+}
+
+// anyAccount is for everyone who is logged in. Such a request can reach the database, so it counts per address like a login.
+func (s *server) anyAccount(next accountHandler) http.HandlerFunc {
+	return s.limitLogin(s.accountOnly("", func(login.User) bool { return true }, next))
+}
+
+// accountOnly lets through accounts that may do this, and tells the others why not.
+func (s *server) accountOnly(refusal string, may func(login.User) bool, next accountHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u, err := s.user(r)
 		switch {
@@ -103,10 +120,10 @@ func (s *server) hostOnly(next hostHandler) http.HandlerFunc {
 			tooMany(w)
 		case err != nil:
 			unavailable(w, "check a session", err)
-		case !u.MayHost():
-			reply(w, http.StatusForbidden, map[string]string{"error": "not_host"})
+		case !may(u):
+			reply(w, http.StatusForbidden, map[string]string{"error": refusal})
 		default:
-			next(w, r, u.ID)
+			next(w, r, u)
 		}
 	}
 }

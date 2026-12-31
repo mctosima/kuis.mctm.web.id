@@ -20,7 +20,7 @@ const deskTimeout = 8 * time.Second
 // would compete with the answers of a class. The copy is right because only one
 // server runs per database.
 type accounts struct {
-	desk chan struct{} // holds one token: accounts use one connection at a time
+	roles sync.RWMutex // held by a login from reading the role until it is in the copy, and by Decide to change it
 
 	mu       sync.Mutex
 	users    map[int64]login.User
@@ -55,6 +55,8 @@ func loadAccounts(ctx context.Context, pool *pgxpool.Pool) (*accounts, error) {
 func (s *Store) SignIn(ctx context.Context, p login.Profile, tokenHash []byte, lasts time.Duration) (u login.User, err error) {
 	ctx, cancel := patient(ctx)
 	defer cancel()
+	s.accounts.roles.RLock()
+	defer s.accounts.roles.RUnlock()
 	batch := &pgx.Batch{}
 	batch.Queue(`delete from kuis.sessions where expires_at <= now()`)
 	batch.Queue(`

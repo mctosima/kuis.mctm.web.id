@@ -62,12 +62,16 @@ func loginServer(t *testing.T, quizFile ...string) (*httptest.Server, fakeGoogle
 }
 
 func loginServerFor(t *testing.T, accounts login.Accounts, quizFile ...string) (*httptest.Server, fakeGoogle) {
+	return mailServer(t, accounts, nil, quizFile...)
+}
+
+func mailServer(t *testing.T, accounts login.Accounts, mail mailer, quizFile ...string) (*httptest.Server, fakeGoogle) {
 	google := newFakeGoogle(t)
 	l := login.New(login.Config{
 		ClientID: "client", AdminEmail: "Admin@example.com", Site: testSite,
 		Keys: &oidc.StaticKeySet{PublicKeys: []crypto.PublicKey{google.key.Public()}},
 	}, accounts)
-	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: append(quizFile, "sample-quiz.json")[0], quizzes: library.NewMemory(), publicURL: testSite, port: "0", login: l}
+	s := &server{hub: game.NewHub(game.DefaultLimits, nil), quizFile: append(quizFile, "sample-quiz.json")[0], quizzes: library.NewMemory(), publicURL: testSite, port: "0", login: l, mail: mail}
 	srv := httptest.NewTLSServer(s.routes(t.TempDir()))
 	t.Cleanup(srv.Close)
 	return srv, google

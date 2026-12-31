@@ -93,7 +93,7 @@ container, which must publish `127.0.0.1:$PORT` to 3109 itself.
 | `CLOUDFLARE_API_TOKEN`, limited to deploying this site, and `CLOUDFLARE_ACCOUNT_ID` | GitHub environment `production` | K-040 |
 | `RELEASE_SIGNING_KEY`, which proves to the VM that a release was approved | GitHub environment `production` | K-040 |
 | `GOOGLE_CLIENT_ID`, `ADMIN_EMAIL` | Settings file on the VM, readable only by root | K-012 |
-| `RESEND_API_KEY` | Same file | K-013 |
+| `RESEND_API_KEY`, for the mail about [requests to host](#requests-to-host). Without it no mail is sent. `MAIL_FROM` is only needed for another sender than `Khuizzz <khuizzz@mctm.web.id>` | Same file | K-013 |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, limited to the bucket `kuis-media`: [steps](#turning-images-on) | Same file | K-019a |
 | `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | GitHub environment `production`, only for migrations (set on 2026-12-24) | Now |
 | `KUIS_DB_URL`, `KUIS_DB_PASSWORD`, for the limited role `kuis_server` | Settings file on the VM, readable only by root | K-040 |
@@ -171,10 +171,10 @@ development, only the computer that runs the server can open the teacher page.
 - **There is no client secret.** Google sends only an ID token, in the part of the address that servers and logs never see, and the page removes it at once.
 - **An answer from Google counts once, within 10 minutes, and only in the browser that asked for it.** State and nonce come from a secret in a cookie.
 - **An account is recognized by Google's own number,** because an email address can change. Only the admin is recognized by a verified address.
-- A new account is a `player` and cannot open games. The role `host` comes with host requests (K-013); the server's database role cannot give it yet.
+- A new account is a `player` and cannot open games. The admin makes it a `host`, and can undo that: [requests to host](#requests-to-host).
 - **A session lasts 14 days** or until "Keluar". Only a hash of its token is stored. The cookie belongs to the API address and scripts cannot read it.
 - **A running game belongs to the account that opened it.** Its token stays in the browser, so on a shared laptop the next teacher has it too. When a teacher's
-  window connects (`host`), the server therefore also checks the session and refuses with `login_required`, `not_host`, or `not_yours`. The page then shows the
+  window connects (`host`), the server therefore also checks the session and refuses with `login_required`, `not_host`, or `not_yours`. A teacher who lost access may still finish the game that is running. The page then shows the
   login or the start page, but keeps the game, so its teacher can continue after logging in again. `POST /api/games/check` answers `"other": true` for
   a game that is still running but belongs to another account, and the page does not offer it. After a restart, `games.host_id` tells whose game it is.
 - **Logging out closes every window of that login that shows a game or its final screen, at once.** A new login in the same browser does the same.
@@ -194,6 +194,25 @@ development, only the computer that runs the server can open the teacher page.
   by hand in `users` or `sessions` therefore counts after the next login or restart.
 - Logging in and out, and "Kuis saya", share two database connections of their own, so they cannot hold up the answers of a class.
 - To try it on a computer: `GOOGLE_CLIENT_ID=… ADMIN_EMAIL=… go run .` in `server/`, then open `http://localhost:3109/host`.
+
+## Requests to host
+
+An account that may not host can ask for it, and the admin decides (K-013). The rules for people are in [05-player-and-host-rules.md](05-player-and-host-rules.md#asking-to-host). They exist only while login is on.
+
+| Request | Who | Sends | Answer |
+|---|---|---|---|
+| `GET /api/host-request` | Everyone who is logged in | | `open`, the account's own `request` (`status`, `name`, `institution`, `asked_at`, `decided_at`; without `status` when it never asked), `again_at` when it has to wait, and `answer_max` |
+| `POST /api/host-request` | Same | `name` and `institution` | The same as above (201) |
+| `GET /api/admin/hosts` | Admin | | `open`, `mail` (whether mail is on), and `accounts`: those who wait, then the hosts, then the rest, the latest first, at most 500 |
+| `PATCH /api/admin/hosts` | Admin | `open` | `open`. It is off until the admin turns it on |
+| `POST /api/admin/hosts/{id}` | Admin | `decision`: `approve`, `refuse`, or `revoke` | The account |
+
+- **Refused with:** `requests_closed` (403), `already_host`, `request_waiting`, `request_too_soon` (with `again_at`), `requests_full`, and `request_changed` (409), `name_invalid` and `institution_invalid` (400),
+  `account_not_found` (404), and `not_admin` (403). `request_changed` means that the decision no longer fits, for example because another window decided. The same decision again is not an error.
+- **A decision counts at once,** also in windows that are already open, because the role changes in the database and in the copy of the accounts together. A login at the same moment finishes first.
+- **Limits:** one request per account, 7 days between a refusal and the next request, at most 100 that wait, and per address the same limit as [logins](#limits-per-address). This is server configuration, not a host setting.
+- **Mail** goes through Resend: to `ADMIN_EMAIL` for each request, and to the account when it is approved. At most 30 a day, because the free 100 a day are shared with other projects. The server tries 4 times
+  in 11 minutes, and mail that is still waiting is lost when it stops. Nothing depends on it: the Admin page shows every request. The log never has an address.
 
 ## Quizzes
 
@@ -473,7 +492,8 @@ Mac and from a Claude project, which needs no database password.
 | Table | Content |
 |---|---|
 | `users` | Google account number, email, name, role (player or host; the admin is only in `ADMIN_EMAIL`), last login |
-| `host_requests` | Requester, institution, status |
+| `host_requests` | Per account that asked to host: the name and institution as typed, status (`waiting`, `approved`, `refused`, `revoked`), when it asked, and when the admin decided |
+| `site` | One row with what the admin turns on for the whole site: `requests_open` |
 | `sessions` | Login sessions (only a hash of the token is stored) and when they end |
 | `quizzes`, `questions` | Quiz settings, question content, correct answer, explanation, and the key of its image; backup distractors come with K-031. A quiz belongs to one host (`host_id`); without login, to the computer that runs the server. The sample quiz file is copied here each time it is opened, and belongs to nobody |
 | `presets` | A host's saved presets: name, settings, and whether new quizzes start with it (`for_new`, one per host). Quizzes do not refer to them |
@@ -494,7 +514,8 @@ before the phone is told it was saved.
   [question editor](#editing-questions) is separate from the game, and sends it only to the logged-in owner of the quiz.
 - Only the owning host can control a game, and see, change, open, or delete a quiz or a preset, or read a [report](#reports). For another host it does not exist.
 - A host can have 200 quizzes and 20 presets, and the size of a quiz is limited, to protect the free database. This is server configuration, not a host setting.
-- The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server.
+- The Admin page is only for the Google account set in `ADMIN_EMAIL` on the server. Every request of that page is checked there again. The database can store only `player` and `host`, so nobody becomes an
+  admin through it.
 - Connections, wrong codes, and login requests are [limited per address](#limits-per-address), but loosely, because a whole class usually shares one Wi-Fi address.
 - Google's keys are fetched at most once a minute (5 seconds after a failure or an answer without a usable key), however many tokens with a made-up key arrive. In between, the known keys keep working.
 - The server checks the type and size of an [image](#images) by its bytes, and its address cannot be guessed. User text is always rendered as text, never as HTML or code. The one exception is the HTML that KaTeX makes from a [formula](#math-and-code).
