@@ -5,6 +5,7 @@ import { PrivacyLink } from '../PrivacyLink';
 import { id } from '../strings';
 import type { HostRequest } from '../types';
 import { HostButton } from './HostButton';
+import { useShownAgain } from './useShownAgain';
 
 const t = id.access;
 const field = 'mt-2 min-h-12 w-full rounded-xl border-2 border-mute/70 bg-surface px-4 text-xl aria-invalid:border-bad';
@@ -18,6 +19,7 @@ export function Access({ email, page, children }: { email: string; page: (title:
     return call<HostRequest>('/api/host-request').then(setNow, setProblem);
   }, []);
   useEffect(() => void load(), [load]);
+  useShownAgain(load);
 
   if (!now) {
     if (!problem) return null;

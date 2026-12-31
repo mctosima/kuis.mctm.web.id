@@ -298,7 +298,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col items-start justify-center px-8 py-12">
       <Logo className="w-72 text-xl" />
-      <h1 className="mt-10 text-5xl font-bold text-balance">{title}</h1>
+      <h1 className="mt-10 text-4xl font-bold text-balance sm:text-5xl">{title}</h1>
       {children}
     </main>
   );

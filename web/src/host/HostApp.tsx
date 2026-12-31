@@ -262,7 +262,7 @@ function Start({ onOpen, onReturn }: { onOpen: (room: Room) => void; onReturn: (
 function Resume() {
   return (
     useRunning() && (
-      <HostLink primary href={resumeAddress} className="mt-8 min-h-14 px-8 text-xl">
+      <HostLink primary href={resumeAddress} className="mt-8 min-h-14 px-8 text-center text-xl whitespace-normal!">
         {id.quizzes.running}
       </HostLink>
     )

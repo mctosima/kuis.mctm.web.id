@@ -48,7 +48,15 @@ async function open(email, options, path = '/host') {
 const button = (p, name) => p.getByRole('button', { name, exact: true });
 const title = (p, name) => p.getByRole('heading', { level: 1, name });
 const seen = (l) => l.first().waitFor().then(() => true, () => false);
-const fits = async (p, m) => ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${m} fits the screen`);
+/** Di HP juga pada layar tersempit. Dibandingkan dengan lebar yang diminta, karena browser HP memperkecil halaman yang terlalu lebar. */
+const fits = async (p, m) => {
+  const size = p.viewportSize();
+  for (const width of size.width < 500 ? [320, size.width] : [size.width]) {
+    await p.setViewportSize({ ...size, width });
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth);
+    ok(wide <= width, `${m} fits ${width} px (${wide})`);
+  }
+};
 const shot = async (p, name) => { await fits(p, name); await p.screenshot({ path: join(out, `${name}.png`), fullPage: true }); };
 const phone = { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }, laptop = { viewport: { width: 1280, height: 800 } };
 const part = (p, name) => p.locator('section', { has: p.getByRole('heading', { level: 2, name: new RegExp(`^${name}`) }) });
