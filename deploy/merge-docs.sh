@@ -58,9 +58,9 @@ done < "$changes"
 # Statuses and jobs together. A single one that is red, cancelled, or unfinished stops the merge, also when the tests passed on the laptop.
 # The required ones must be green; other jobs may be skipped. An older cancelled result also stops the merge.
 status="$(api --paginate "repos/{owner}/{repo}/commits/$sha/status?per_page=100" | jq -s '[.[].statuses[] | {name: .context, ok: (.state == "success"), green: (.state == "success")}]')"
-jobs="$(api --paginate "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" | jq -s '[.[].check_runs[] | {name: .name, ok: (.status == "completed" and (.conclusion | IN("success", "skipped", "neutral"))), green: (.conclusion == "success")}]')"
+jobs="$(api --paginate "repos/{owner}/{repo}/commits/$sha/check-runs?filter=all&per_page=100" | jq -s '[.[].check_runs[] | {name: .name, ok: (.status == "completed" and (.conclusion | IN("success", "skipped", "neutral"))), green: (.conclusion == "success")}]')"
 missing="$(jq -rn --argjson s "$status" --argjson j "$jobs" --argjson required "$REQUIRED" \
-  '($s + $j) as $all | [($all[] | select(.ok | not) | .name), ($required - [$all[] | select(.green) | .name])[]] | unique | join(", ")')"
+  '($s + $j) as $all | [($all[] | select(.ok | not) | .name), ($required[] | . as $w | select([$all[] | select(.name == $w) | .green] | (length > 0 and all) | not))] | unique | join(", ")')"
 [ -z "$missing" ] || refuse "not green or missing: $missing"
 
 echo "PR #$n has notes only and all checks are green on ${sha:0:7}."
