@@ -128,7 +128,13 @@ await seen(stale.getByText('Rina Hartati'));
 await shot(stale, 'hp-admin-gelap');
 const fresh = await open('player-baru@example.com', phone); // sesudah halaman Admin dibuka
 await seen(title(fresh, 'Ajukan jadi host'));
+const double = await fresh.context().newPage(); // formulir yang sama di jendela kedua
+await double.goto(`${base}/host`);
+await double.getByLabel('Nama lengkap').fill('Budi Baru');
+await double.getByLabel('Sekolah, kampus, atau instansi').fill('SMK Contoh');
 ok(await ask(fresh, 'Budi Baru', 'SMK Contoh'), 'somebody else asks in the meantime');
+await button(double, 'Ajukan jadi host').click();
+ok(await seen(title(double, 'Permintaanmu sedang diperiksa')) && await focus(double) === 'page-title', 'sending it again in another window shows that it waits, and the keyboard goes there');
 await fresh.context().close();
 await button(admin, 'Setujui Rina Hartati').click();
 ok(await seen(part(admin, 'Host').getByText('Rina Hartati')) && await seen(admin.getByText('Rina Hartati sekarang bisa membuka kuis.')), 'approving moves the account to the hosts');
@@ -152,6 +158,7 @@ await accept.click();
 await seen(admin.getByText('Permintaan baru tidak diterima lagi.'));
 await button(late, 'Ajukan jadi host').click();
 ok(await seen(late.getByText('sedang tidak menerima permintaan')) && await seen(title(late, 'Akun ini belum bisa membuka kuis')), 'closing it while somebody fills in the form tells them so');
+ok(await focus(late) === 'page-title', 'and the keyboard goes there');
 await late.context().close();
 await accept.click();
 await seen(admin.getByText('Permintaan jadi host sekarang diterima.'));

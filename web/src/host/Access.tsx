@@ -22,14 +22,18 @@ export function Access({ email, page, children }: { email: string; page: (title:
     setNow(next);
     setProblem(null);
   }, []);
-  /** why: a request was just refused, which may put another text in the place of the form. */
-  const load = useCallback(async (why?: Problem) => {
+  /** refused: why a request was just refused, which may put another text in the place of the form. */
+  const load = useCallback(async (refused?: Problem) => {
     const mine = ++turn.current;
     try {
       const next = await call<HostRequest>('/api/host-request');
       if (mine !== turn.current) return;
-      show(next);
-      setProblem(why ?? null);
+      const put = () => {
+        show(next);
+        if (refused?.kind === 'requests_closed') setProblem(refused); // the page says the other reasons by itself
+      };
+      if (refused) flushSync(put); // the form then looks whether it is still there
+      else put();
     } catch (p) {
       if (mine === turn.current) setProblem(p as Problem);
     }
@@ -100,7 +104,7 @@ export function Access({ email, page, children }: { email: string; page: (title:
   );
 }
 
-function Form({ max, mail, onAsked, onChanged }: { max: number; mail: boolean; onAsked: (now: HostRequest) => void; onChanged: (why?: Problem) => Promise<void> }) {
+function Form({ max, mail, onAsked, onChanged }: { max: number; mail: boolean; onAsked: (now: HostRequest) => void; onChanged: (refused: Problem) => Promise<void> }) {
   const [name, setName] = useState('');
   const [institution, setInstitution] = useState('');
   const [busy, setBusy] = useState(false);
@@ -125,8 +129,10 @@ function Form({ max, mail, onAsked, onChanged }: { max: number; mail: boolean; o
     } catch (p) {
       const { kind } = p as Problem;
       if (kind === 'already_host' || kind === 'login_required') return location.reload(); // approved, or logged out, in the meantime
-      if (kind === 'requests_closed') await onChanged(p as Problem);
-      if (kind === 'request_waiting' || kind === 'request_too_soon') await onChanged(); // the page then says it
+      if (kind === 'requests_closed' || kind === 'request_waiting' || kind === 'request_too_soon') {
+        await onChanged(p as Problem);
+        if (!form.current) return document.getElementById('page-title')?.focus();
+      }
       setBusy(false);
       refuse(p as Problem);
     }
