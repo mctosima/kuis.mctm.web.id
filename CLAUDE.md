@@ -3,12 +3,12 @@
 Live classroom quiz with confidence betting, discuss-and-revote, and player-written bluffs.
 Read [docs/README.md](docs/README.md) first; it links to every design document.
 
-## Status (2026-12-27)
+## Status (2026-12-31)
 
 - **Phase 1, the prototype, is done:** Martin tested and approved it on 2026-12-24. See [docs/07-phases.md](docs/07-phases.md)
-  for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Live at `kuis.mctm.web.id` since 2026-12-24; only the admin can host. Two empty, private R2 buckets exist:
-  `kuis-media` and `kuis-backup`.
-- Phase 2, quizzes and accounts, has started: games are saved in the database (K-010) and continue after a restart (K-011), and teachers log in with Google (K-012), tried with real accounts, have their own quizzes (K-014), write questions in the editor with a live phone preview (K-074 to K-076), change the settings of a quiz (K-016), use math and code in questions (K-020), and paste questions from an AI (K-018). A quiz can ask players for an ID number (K-025), and presets fill in its settings, also for new quizzes (K-017). Finished games have a report per question and per player, with a CSV file (K-033). The first private release (K-040) is done: Martin played it on the tablet and a real phone on 2026-12-25. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
+  for what it covers and leaves out. **Public** repo: `mctosima/kuis.mctm.web.id`. Live at `kuis.mctm.web.id` since 2026-12-24; only the admin can host. Two R2 buckets exist:
+  `kuis-media` (question images, public address) and `kuis-backup` (private, still empty).
+- Phase 2, quizzes and accounts, has started: games are saved in the database (K-010) and continue after a restart (K-011), and teachers log in with Google (K-012), tried with real accounts, have their own quizzes (K-014), write questions in the editor with a live phone preview (K-074 to K-076), change the settings of a quiz (K-016), use math and code in questions (K-020), paste questions from an AI (K-018), and add an image to a question (K-019, on at the real site since 2026-12-31). A quiz can ask players for an ID number (K-025), and presets fill in its settings, also for new quizzes (K-017). Finished games have a report per question and per player, with a CSV file (K-033). The first private release (K-040) is done: Martin played it on the tablet and a real phone on 2026-12-25. All planned work is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ## Code
 
