@@ -33,12 +33,18 @@ git fetch -q origin "refs/pull/$n/head" || refuse "the commit of the PR could no
 git cat-file -e "$sha^{commit}" 2>/dev/null || refuse "the commit of the PR could not be fetched"
 git fetch -q origin "refs/heads/$main" || refuse "the main branch could not be fetched"
 base="$(git rev-parse FETCH_HEAD)"
+# A copy in an old worktree, or one being edited, may allow more than the approved one.
+git show "$base:deploy/merge-docs.sh" 2>/dev/null | cmp -s - "$0" || refuse "this script differs from the one on the main branch; update it first"
 result="$(git merge-tree --write-tree "$base" "$sha" 2>/dev/null)" || refuse "it conflicts with the main branch (or git is older than 2.38)"
 changes="$(mktemp)"; trap 'rm -f "$changes"' EXIT
 fork="$(git merge-base "$base" "$sha")" || refuse "the point where the PR branched off was not found"
 ! git diff --quiet --ignore-submodules=none "$base" "$result" || refuse "there are no changes"
 for ends in "$fork $sha" "$base $result"; do
   git diff --raw -z --no-renames --ignore-submodules=none --no-relative "${ends% *}" "${ends#* }" >> "$changes" || refuse "the changes could not be read"
+done
+# A commit that was undone later still enters the history, so every commit is checked too.
+for c in $(git rev-list --no-merges "$base..$sha"); do
+  git diff-tree -r --root --no-commit-id --raw -z --no-renames --ignore-submodules=none "$c" >> "$changes" || refuse "the changes could not be read"
 done
 other=""
 while IFS= read -r -d '' info && IFS= read -r -d '' f; do
@@ -48,9 +54,9 @@ done < "$changes"
 [ -z "$other" ] || refuse "not a note that may be merged without his word:$other"
 
 # Statuses and jobs together. A single one that is red, cancelled, or unfinished stops the merge, also when the tests passed on the laptop.
-# The required ones must be green; other jobs may be skipped.
+# The required ones must be green; other jobs may be skipped. Of a job that ran again, the last run counts.
 status="$(api --paginate "repos/{owner}/{repo}/commits/$sha/status?per_page=100" | jq -s '[.[].statuses[] | {name: .context, ok: (.state == "success"), green: (.state == "success")}]')"
-jobs="$(api --paginate "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" | jq -s '[.[].check_runs[] | {name: .name, ok: (.status == "completed" and (.conclusion | IN("success", "skipped", "neutral"))), green: (.conclusion == "success")}]')"
+jobs="$(api --paginate "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" | jq -s '[[.[].check_runs[]] | group_by(.name)[] | max_by(.id) | {name: .name, ok: (.status == "completed" and (.conclusion | IN("success", "skipped", "neutral"))), green: (.conclusion == "success")}]')"
 missing="$(jq -rn --argjson s "$status" --argjson j "$jobs" --argjson required "$REQUIRED" \
   '($s + $j) as $all | [($all[] | select(.ok | not) | .name), ($required - [$all[] | select(.green) | .name])[]] | unique | join(", ")')"
 [ -z "$missing" ] || refuse "not green or missing: $missing"
